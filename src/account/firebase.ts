@@ -1,24 +1,29 @@
 /**
- * The account service on Firebase (ADR-063): Google sign-in, and Firestore (the Lite SDK: no
- * realtime, no cache of its own; the app has its own database) for the invite list, profiles
- * and the account copy. Only loaded by a build that carries a Firebase config.
+ * The account service on Firebase (ADR-063, ADR-066): Google sign-in for anyone, and Firestore
+ * (the Lite SDK: no realtime, no cache of its own; the app has its own database) for profiles,
+ * the account copy, blocked addresses and the daily counts. Only loaded by a build that
+ * carries a Firebase config.
  *
  * Opening never waits on the network once the account has been let in on this device: the
- * last answer is kept, the app opens on it at once, and the list is asked again in the
- * background. A removed invite therefore takes effect at the next open with a connection.
- * The server rules (firebase/firestore.rules) are what enforce the list; this only follows them.
+ * last answer is kept, the app opens on it at once, and the server is asked again in the
+ * background. A block therefore takes effect at the next open with a connection.
+ * The server rules (firebase/firestore.rules) are what enforce everything; this only follows them.
+ *
+ * A guest has no account. Only so that a daily count can be written under an id the rules can
+ * check, Firebase's anonymous sign-in is run in the background the first time a count is
+ * sent; an anonymous user is "signed out" to the rest of the app.
  */
 import { type FirebaseOptions, initializeApp } from 'firebase/app';
 import {
-  type Auth, browserPopupRedirectResolver, connectAuthEmulator, getRedirectResult, GoogleAuthProvider,
-  indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User,
+  type Auth, browserPopupRedirectResolver, connectAuthEmulator, deleteUser, getRedirectResult, GoogleAuthProvider,
+  indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithRedirect, signOut, type User,
 } from 'firebase/auth';
 import {
-  collection, connectFirestoreEmulator, deleteDoc, doc, type Firestore, getDoc, getDocs, getFirestore, runTransaction, setDoc,
+  collection, connectFirestoreEmulator, deleteDoc, doc, type Firestore, getDoc, getDocs, getFirestore, query, runTransaction, setDoc, where,
 } from 'firebase/firestore/lite';
 import type { CopyManifest, CopyStore } from './copy';
 import { preferRedirect } from './install';
-import { type Access, type AccountService, type CopyInfo, firstName, type Invite, normEmail, type Profile } from './types';
+import { type Access, type AccountService, ANON_KEY, type CopyInfo, firstName, normEmail, type Profile, type UsageDay, usageId } from './types';
 
 export interface FirebaseSetup {
   config: FirebaseOptions;
@@ -29,8 +34,10 @@ export interface FirebaseSetup {
 }
 
 const ACCESS_KEY = 'ct.access';
+/** An account whose deletion waits on a fresh sign-in (Google asks for one before removing an entry). */
+const DELETING_KEY = 'ct.deleting';
 const CHECK_TIMEOUT_MS = 10_000;
-const MAX_CHUNKS = 64;
+const MAX_CHUNKS = 16;
 
 /** The answer kept from the last open, whoever it was for: the app opens on it at once. */
 function bootAccess(): Access {
@@ -62,10 +69,10 @@ function cached(uid: string): Access | null {
 }
 function remember(a: Access): void {
   try {
-    if (a.kind === 'allowed' || a.kind === 'not-invited') localStorage.setItem(ACCESS_KEY, JSON.stringify(a));
+    if (a.kind === 'allowed' || a.kind === 'blocked') localStorage.setItem(ACCESS_KEY, JSON.stringify(a));
     else if (a.kind === 'signed-out') localStorage.removeItem(ACCESS_KEY);
   } catch {
-    // Storage blocked: the list is asked every time.
+    // Storage blocked: the server is asked every time.
   }
 }
 
@@ -90,39 +97,71 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   // answer comes first, and Firebase's own (which can take a minute on a dead connection) follows.
   let current: Access = setup.emulators && typeof localStorage === 'undefined' ? { kind: 'checking' } : bootAccess();
   let redirectError: string | undefined;
+  /** An account just found deleted: said once, with the sign-out that follows. */
+  let goneUid: string | undefined;
+  let anonymous: Promise<string | null> | null = null;
   const emit = (a: Access) => {
     current = a;
     remember(a);
     listeners.forEach((l) => l(a));
   };
 
-  async function ask(user: User): Promise<Access> {
+  /** What the server says of this person. `deleted`: let in on this device before, and the profile is gone. */
+  async function ask(user: User, before: Access | null): Promise<Access | 'deleted'> {
     const email = normEmail(user.email ?? '');
-    if (!email || !user.emailVerified) return { kind: 'not-invited', uid: user.uid, email };
-    const [adminSnap, inviteSnap] = await Promise.all([getDoc(doc(fs, 'admins', email)), getDoc(doc(fs, 'invites', email))]);
+    if (!email || !user.emailVerified) return { kind: 'blocked', uid: user.uid, email };
+    const [adminSnap, blockedSnap] = await Promise.all([getDoc(doc(fs, 'admins', email)), getDoc(doc(fs, 'blocked', email))]);
     const admin = adminSnap.exists();
-    const invite = inviteSnap.exists() ? (inviteSnap.data() as Invite) : null;
-    if (!admin && !invite) return { kind: 'not-invited', uid: user.uid, email };
+    if (!admin && blockedSnap.exists()) return { kind: 'blocked', uid: user.uid, email };
     const ref = doc(fs, 'users', user.uid);
     const snap = await getDoc(ref);
     let profile = snap.exists() ? (snap.data() as Profile) : null;
     if (!profile) {
+      // A profile is made only on a sign-in this device has no answer for. With one, a missing
+      // profile means the account was deleted on another device, and it is not made again.
+      if (before?.kind === 'allowed') return 'deleted';
       profile = {
-        uid: user.uid, email, name: invite?.name ?? firstName(user.displayName, email), chesscom: null, createdAt: Date.now(),
+        uid: user.uid, email, name: firstName(user.displayName, email), chesscom: null, createdAt: Date.now(),
         lastSeenAt: Date.now(), appVersion: __APP_VERSION__, onboarded: false, copyAt: null,
       };
       await setDoc(ref, profile);
     }
-    return { kind: 'allowed', uid: user.uid, email, name: invite?.name || profile.name, admin, onboarded: !!profile.onboarded };
+    return { kind: 'allowed', uid: user.uid, email, name: profile.name, admin, onboarded: !!profile.onboarded };
+  }
+
+  /** The account is gone: forget it here and say so, so the device goes on as a guest with its practice. */
+  async function gone(uid: string): Promise<void> {
+    try {
+      localStorage.removeItem(ACCESS_KEY);
+    } catch {
+      // Storage blocked: nothing was kept.
+    }
+    goneUid = uid;
+    await signOut(auth).catch(() => {});
+    if (current.kind !== 'signed-out' || current.deletedUid !== uid) emit({ kind: 'signed-out', deletedUid: uid });
+  }
+
+  function deletionPending(uid: string): boolean {
+    try {
+      return localStorage.getItem(DELETING_KEY) === uid;
+    } catch {
+      return false;
+    }
   }
 
   async function check(user: User): Promise<void> {
+    // The fresh sign-in a deletion was waiting for: finish it before anything else.
+    if (deletionPending(user.uid)) {
+      if ((await erase(user)) === 'done') return;
+    }
     const before = cached(user.uid);
     if (before) emit(before);
     if (typeof navigator !== 'undefined' && navigator.onLine === false && before) return;
     try {
-      const fresh = await withTimeout(ask(user), CHECK_TIMEOUT_MS);
-      if (auth.currentUser?.uid === user.uid) emit(fresh);
+      const fresh = await withTimeout(ask(user, before), CHECK_TIMEOUT_MS);
+      if (auth.currentUser?.uid !== user.uid) return;
+      if (fresh === 'deleted') await gone(user.uid);
+      else emit(fresh);
     } catch (e) {
       if (!before) emit({ kind: 'error', message: navigator.onLine === false ? 'You are offline. Connect once to sign in.' : (e as Error).message });
     }
@@ -135,12 +174,46 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     });
   }
   onAuthStateChanged(auth, (user) => {
-    if (!user) emit({ kind: 'signed-out', ...(redirectError ? { error: redirectError } : {}) });
-    else void check(user);
+    // A guest's background id is not an account.
+    if (!user || user.isAnonymous) {
+      // The background id belongs to the session that got it.
+      if (!user) anonymous = null;
+      emit({ kind: 'signed-out', ...(redirectError ? { error: redirectError } : {}), ...(goneUid ? { deletedUid: goneUid } : {}) });
+      goneUid = undefined;
+    } else void check(user);
   });
 
   const chunkRef = (uid: string, i: number) => doc(fs, 'users', uid, 'copy', 'manifest', 'chunks', String(i));
   const manifestRef = (uid: string) => doc(fs, 'users', uid, 'copy', 'manifest');
+
+  /** Everything of the person on the server, then the sign-in entry itself. */
+  async function erase(user: User): Promise<'done' | 'reauth'> {
+    const uid = user.uid;
+    const mine = await getDocs(query(collection(fs, 'usage'), where('uid', '==', uid)));
+    for (const d of mine.docs) await deleteDoc(d.ref);
+    for (let i = 0; i < MAX_CHUNKS; i++) await deleteDoc(chunkRef(uid, i));
+    await deleteDoc(manifestRef(uid));
+    await deleteDoc(doc(fs, 'users', uid));
+    try {
+      await deleteUser(user);
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'auth/requires-recent-login') throw e;
+      // What was saved is gone already; the entry goes at the next sign-in, which finishes this.
+      try {
+        localStorage.setItem(DELETING_KEY, uid);
+      } catch {
+        // Storage blocked: the person is asked to sign in and delete again.
+      }
+      return 'reauth';
+    }
+    try {
+      localStorage.removeItem(DELETING_KEY);
+    } catch {
+      // Storage blocked: nothing was kept.
+    }
+    await gone(uid);
+    return 'done';
+  }
 
   const copyStore = (uid: string): CopyStore => ({
     async readManifest() {
@@ -200,18 +273,52 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       await setDoc(doc(fs, 'users', uid), p, { merge: true });
     },
     copyStore,
-    async listInvites() {
-      return (await getDocs(collection(fs, 'invites'))).docs.map((d) => d.data() as Invite);
+    async countId() {
+      const user = auth.currentUser;
+      if (user && !user.isAnonymous) return user.uid;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return user?.uid ?? null;
+      anonymous ??= (async () => {
+        try {
+          const uid = auth.currentUser?.uid ?? (await signInAnonymously(auth)).user.uid;
+          try {
+            // Kept for the rows of the account this device may sign in to later.
+            localStorage.setItem(ANON_KEY, uid);
+          } catch {
+            // Storage blocked: the guest and the account are then two people in the counts.
+          }
+          return uid;
+        } catch {
+          anonymous = null;
+          return null;
+        }
+      })();
+      const uid = await anonymous;
+      // Signed in to an account meanwhile: that is the id.
+      return auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : uid;
+    },
+    async writeUsage(rows) {
+      for (const r of rows) await setDoc(doc(fs, 'usage', usageId(r)), r);
+    },
+    async deleteAccount() {
+      const user = auth.currentUser;
+      if (!user || user.isAnonymous) return 'done';
+      return erase(user);
     },
     async listProfiles() {
       return (await getDocs(collection(fs, 'users'))).docs.map((d) => d.data() as Profile);
     },
-    async invite(name, email) {
-      const e = normEmail(email);
-      await setDoc(doc(fs, 'invites', e), { email: e, name: name.trim(), invitedAt: Date.now() } satisfies Invite);
+    async listUsage(fromDayNum) {
+      return (await getDocs(query(collection(fs, 'usage'), where('dayNum', '>=', fromDayNum)))).docs.map((d) => d.data() as UsageDay);
     },
-    async removeInvite(email) {
-      await deleteDoc(doc(fs, 'invites', normEmail(email)));
+    async listBlocked() {
+      return (await getDocs(collection(fs, 'blocked'))).docs.map((d) => d.id).sort();
+    },
+    async block(email) {
+      const e = normEmail(email);
+      await setDoc(doc(fs, 'blocked', e), { email: e, at: Date.now() });
+    },
+    async unblock(email) {
+      await deleteDoc(doc(fs, 'blocked', normEmail(email)));
     },
     async copyInfo(uid): Promise<CopyInfo | null> {
       const s = await getDoc(manifestRef(uid));
@@ -222,7 +329,7 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     async deleteCopyOf(uid) {
       const s = await getDoc(manifestRef(uid));
       const n = s.exists() ? (s.data() as CopyManifest).chunks : 0;
-      for (let i = 0; i < Math.min(Math.max(n, 1) + 8, MAX_CHUNKS); i++) await deleteDoc(chunkRef(uid, i));
+      for (let i = 0; i < Math.min(Math.max(n, 1) + 8, 64); i++) await deleteDoc(chunkRef(uid, i));
       await deleteDoc(manifestRef(uid));
     },
   };

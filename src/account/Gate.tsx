@@ -73,7 +73,7 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   // Another account, or none, after the app was opened on one: start clean.
   useEffect(() => {
     if (!opened) return;
-    if ((access.kind === 'allowed' && access.uid !== opened.uid) || access.kind === 'signed-out' || access.kind === 'not-invited') window.location.reload();
+    if ((access.kind === 'allowed' && access.uid !== opened.uid) || access.kind === 'signed-out' || access.kind === 'blocked') window.location.reload();
   }, [access, opened]);
 
   const allowedUid = access.kind === 'allowed' ? access.uid : null;
@@ -119,7 +119,7 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   if (access.kind === 'signed-out' && !browserOk) return <InstallFirst onBrowser={() => setBrowserOk(true)} />;
   if (access.kind === 'checking') return <Splash />;
   if (access.kind === 'signed-out') return <Welcome service={service} error={access.error} />;
-  if (access.kind === 'not-invited') return <NotInvited service={service} uid={access.uid} email={access.email} />;
+  if (access.kind === 'blocked') return <NotInvited service={service} uid={access.uid} email={access.email} />;
   if (access.kind === 'error') return <AccessError service={service} message={access.message} />;
   if (!opened || opened.uid !== access.uid) return <Splash />;
   if (opened.phase === 'restoring') return <Restoring />;
