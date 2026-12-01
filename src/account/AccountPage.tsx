@@ -10,6 +10,7 @@ import { href } from '../app/router';
 import { useDb } from '../app/store';
 import { getMeta, setMeta } from '../db/db';
 import { RemoteCopy } from '../ui/Data';
+import { ShareButton } from '../ui/Share';
 import { useAccount } from './context';
 import { COPY_AT, COPY_ERROR } from './copy';
 import { KeepProgress, InstallCard } from './KeepProgress';
@@ -94,6 +95,12 @@ export function AccountPage() {
       )}
 
       <InstallCard where="account" />
+
+      <section className="card" data-testid="account-share">
+        <h2>Pass it on</h2>
+        <p className="muted small">Anyone can use it, free, with no account.</p>
+        <ShareButton />
+      </section>
 
       {account.admin && <a className="button big" data-testid="manage-access" href={href('admin')}>Admin: who uses the app</a>}
       {account.admin && <RemoteCopy />}

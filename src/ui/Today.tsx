@@ -4,6 +4,7 @@ import { useAccount } from '../account/context';
 import { greeting } from '../account/greeting';
 import { InstallCard, KeepProgress } from '../account/KeepProgress';
 import { bumpTally, sessionFinished } from '../account/usage';
+import { ShareButton } from './Share';
 import { type Learner, useDb, useDueReviews, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
@@ -125,6 +126,7 @@ function Summary({ session, learner }: { session: SessionRecord; learner: Learne
         <a className="button" href={href('progress')}>See progress</a>
       </div>
       <KeepProgress where="summary" />
+      <p className="summary-share"><ShareButton quiet /></p>
     </section>
   );
 }

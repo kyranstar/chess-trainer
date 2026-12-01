@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
+import { APP_DESCRIPTION, socialTags } from './src/app/socialTags';
 
 export default defineConfig({
   base: './',
@@ -10,13 +11,15 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 800 },
   plugins: [
     react(),
+    // A published build says what a shared link shows (ADR-066); a local build has no address to name.
+    { name: 'social-tags', transformIndexHtml: () => socialTags(process.env.VITE_PUBLIC_URL) },
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Chess Trainer',
         short_name: 'Trainer',
-        description: 'Personal offline-first chess coach',
+        description: APP_DESCRIPTION,
         display: 'standalone',
         orientation: 'any',
         start_url: './',

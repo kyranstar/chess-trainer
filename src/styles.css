@@ -819,3 +819,7 @@ button.lesson-name { justify-content: flex-start; text-align: left; font-weight:
 .people .name { font-weight: 700; }
 .people .actions { grid-column: 1 / -1; }
 .admin-foot { font-size: 0.82rem; color: var(--muted); }
+
+/* Sharing the app: a plain button where it is the point of the card, a quiet link under a summary. */
+button.share.link.quiet { color: var(--muted); min-height: 2.75rem; }
+.summary-share { margin: 0; text-align: center; }

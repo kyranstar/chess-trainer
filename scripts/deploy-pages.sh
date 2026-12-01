@@ -27,7 +27,8 @@ cd "$ROOT"
 rm -rf "$OUT" && mkdir -p "$OUT"
 # Built straight into data/deploy so dist/ (which the tests serve) never holds a personalised build.
 npx tsc --noEmit
-VITE_FIREBASE_CONFIG="${FIREBASE_CONFIG:-}" VITE_REVIEW_REPO="${REVIEW_REPO:-}" npx vite build --outDir "$OUT" --emptyOutDir
+# VITE_PUBLIC_URL: where this build is published, for the share button and for what a shared link shows (ADR-066).
+VITE_PUBLIC_URL="https://$OWNER.github.io/$REPO/" VITE_FIREBASE_CONFIG="${FIREBASE_CONFIG:-}" VITE_REVIEW_REPO="${REVIEW_REPO:-}" npx vite build --outDir "$OUT" --emptyOutDir
 git archive --format=tar.gz --prefix=chess-trainer/ -o "$OUT/source.tar.gz" HEAD
 touch "$OUT/.nojekyll"
 cat > "$OUT/README.md" <<TXT

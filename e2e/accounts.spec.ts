@@ -628,3 +628,30 @@ test('the admin blocks an account, deletes its saved progress, and unblocks it',
   await expect(sam.getByTestId('account-block')).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).blocked)).not.toContain(SAM);
 });
+
+test('the share button: the link is copied where there is no share sheet, and the share sheet gets the app\'s name and address where there is one', async ({ page, context }, info) => {
+  await fakeAccounts(page, SAM, { tourDone: true });
+  // A share sheet that notes what it was given (a desktop browser has none; a phone's cannot be driven).
+  await page.addInitScript(() => {
+    (window as unknown as { __shared: unknown[] }).__shared = [];
+    if (localStorage.getItem('ct.sheet')) Object.defineProperty(navigator, 'share', { value: async (d: unknown) => void (window as unknown as { __shared: unknown[] }).__shared.push(d), configurable: true });
+    else Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+  });
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await openApp(page, '#/account');
+  const share = page.getByTestId('account-share').getByTestId('share');
+  await expect(share).toHaveText('Share Chess Trainer');
+  if (info.project.name === 'desktop-chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await share.click();
+    await expect(share).toHaveText('Link copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('http://localhost:4173/');
+    await expect(share).toHaveText('Share Chess Trainer', { timeout: 5_000 });
+  }
+  await page.evaluate(() => localStorage.setItem('ct.sheet', '1'));
+  await page.reload();
+  await openApp(page, '#/account');
+  await page.getByTestId('account-share').getByTestId('share').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toEqual([{ title: 'Chess Trainer', text: 'Chess Trainer: ten minutes a day. A short lesson, positions to solve, and a check on what stuck.', url: 'http://localhost:4173/' }]);
+});
