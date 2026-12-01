@@ -45,5 +45,8 @@ Done: exact king-and-pawn-versus-king table computed and validated here; win/hol
 ## Accounts for invited friends — BUILT 2026-11-20 (ADR-063, owner request)
 Google sign-in, an invite list enforced on the server with an admin page, a greeting by name, the Chess.com link on first open, an install guide (first on iPhone, so sign-in happens once), per-account data with a copy in the account, settings and removals that travel, and the owner's flags on any screen. Not verified by the builder: a friend's real sign-in and sign-in inside the installed iPhone app.
 
+## Open to anyone — BUILT 2026-12-01 (ADR-066, owner request)
+The invite list is gone. A new device opens on a welcome screen and a tour of three short steps (one real mate in one, how a day goes, Chess.com if they play there); practice is kept on the device from the first tap as a guest; Google sign-in is asked for after practice and takes the guest's practice over; a first day is ten minutes; nothing empty is shown; a share button and a link preview; "What is saved" with account deletion; "Erase this device"; daily counts and an admin dashboard with blocking. Not verified by the builder: a stranger's real Google sign-in from a guest on a phone, and the installed iPhone app. Open: Lichess games for people who do not play on Chess.com.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

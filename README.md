@@ -1,8 +1,8 @@
 # Chess Trainer
 
-A personal, offline-first chess coach for one learner on an iPhone. It teaches concepts
-from human-written sources, practises them on unseen positions, schedules review, and
-reports only what the recorded attempts support.
+An offline-first chess coach, built for a phone and open to anyone: no account is needed to
+start (ADR-066). It teaches concepts from human-written sources, practises them on unseen
+positions, schedules review, and reports only what the recorded attempts support.
 
 Start with `docs/STATE.md` for what works today and what does not. The product contract is
 in `CLAUDE.md`, `AGENTS.md` and `docs/`.

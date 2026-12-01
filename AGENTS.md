@@ -32,6 +32,6 @@
 - Review policies are versioned. A change to scheduling algorithm must never retroactively corrupt history.
 
 ## Security and cost
-- No credential harvesting, membership cookies, paid API keys or private user data in source control or remote logging.
+- No credential harvesting, membership cookies, paid API keys or private user data in source control or remote logging. The one thing sent for the owner's dashboard is the daily count of ADR-066 (`UsageDay` in `src/account/types.ts`): counts only, its fields listed and bounded in the server rules; it is not a place for anything else.
 - Optional future sync needs conflict-safe append-only event identity, retries, idempotency, authentication, encryption in transit, and exportability.
 - Test plan must be runnable locally without cloud credentials or hosted endpoints.

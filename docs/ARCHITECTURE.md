@@ -19,7 +19,8 @@
 - No secrets, premium account credentials, or private progress uploaded to static hosting.
 
 ## Accounts (ADR-063)
-- Optional at build time: with a Firebase config (`data/deploy.env`), Google sign-in, an invite list enforced by Firestore rules (`firebase/firestore.rules`), and an account copy of the backup per account in Firestore; without it the app runs with no accounts as before. Practice stays local-first: the phone is the working copy, the copy is merged on open and sent when practice changes, never in the way of a session. The sign-in helper is self-hosted at the root of `kyranstar.github.io` (repository `kyranstar/kyranstar.github.io`, synced weekly by a GitHub Action).
+- Since ADR-066 the published app is open to anyone: a guest practises with no account (a local database from the first tap), Google sign-in is optional, the admin can block an address, and each device sends a daily count (`src/account/usage.ts`) that the admin page sums (`src/account/dashboard.ts`). A guest's count is written under a Firebase anonymous id obtained in the background; nothing waits on it.
+- Optional at build time: with a Firebase config (`data/deploy.env`), Google sign-in, access enforced by Firestore rules (`firebase/firestore.rules`), and an account copy of the backup per account in Firestore; without it the app runs with no accounts as before. Practice stays local-first: the phone is the working copy, the copy is merged on open and sent when practice changes, never in the way of a session. The sign-in helper is self-hosted at the root of `kyranstar.github.io` (repository `kyranstar/kyranstar.github.io`, synced weekly by a GitHub Action).
 
 ## Later optional sync
 - Cloudflare Worker + D1 or similarly low-cost backend; privacy review before adoption; append-only client-generated event IDs, idempotent writes, cursors, deterministic conflict policy, proper auth and TLS. Local-first operations never block on network.

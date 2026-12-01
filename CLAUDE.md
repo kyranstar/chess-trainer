@@ -12,7 +12,8 @@ Read `AGENTS.md`, `docs/STATE.md`, `docs/PRODUCT.md`, `docs/ROADMAP.md`, and the
 6. Leave the repository in a reproducible state: changed files, passing/failing checks, known issues, next explicit task. Do not hide failing tests or claim unverified success.
 
 ## Non-negotiable product invariants
-- One user, iPhone and Mac, 30 minutes/day by default; offline-first PWA, local-only privacy by default, no mandatory paid API, hosting optional/free if used.
+- Open to anyone since ADR-066 (2026-11-30): nobody needs an account to start, Google sign-in is optional and keeps progress across devices, and the owner is the admin. Built for a phone first; 30 minutes/day for the owner, 10 offered to a new person; offline-first PWA; no mandatory paid API; hosting free.
+- Privacy: practice stays on the device and, when a person signs in, in a copy in their own account. Nothing else leaves the device except the daily count (ADR-066): counts and a few facts about the device, listed and bounded in `firebase/firestore.rules`, never a position, a move, a game, a Chess.com name or an address, and stated to the person on the "What is saved" page. Any new field in that count is a decision for the owner and a change to that page.
 - Real new learning each day, from rights-cleared human-authored content; avoid an endless-only-review experience.
 - Chess.com/Chessreps membership content is LINKED, not mirrored; imports require permitted exports or explicit permission. Never scrape, bypass controls, or fabricate course content.
 - No LLM in the teaching, content-labeling, correctness, or feedback critical path. Engine output is evidence for concrete positions, not a substitute for an instructor.

@@ -1,6 +1,8 @@
 # Product specification — Chess Trainer
 
 ## North star
+*Since ADR-066 (2026-11-30) the trainer is open to anyone: no account is needed to start, a short tour is the way in, and the owner sees daily counts on an admin page. What follows was written for one user and still describes what the app teaches and how.*
+
 A personally useful chess coach that teaches new chess concepts in a coherent progression and measures whether those concepts improve unseen problem-solving and real games. It is not simply a repertoire memorizer or puzzle queue.
 
 ## Product structure

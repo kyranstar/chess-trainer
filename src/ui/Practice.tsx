@@ -80,7 +80,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
       <div className="actions">
         <a className="button primary big" data-testid="practice-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
       </div>
-      <p className="muted small">The app picks: what is due again, your own games, new positions. Or choose below.</p>
+      <p className="muted small">The app picks: what is due again, {games && games.length === 0 ? '' : 'your own games, '}new positions. Or choose below.</p>
 
       {games && games.length === 0 ? (
         // No games on the device: one row saying how they get here, in place of three with nothing behind them (ADR-066).
