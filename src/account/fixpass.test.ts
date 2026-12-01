@@ -59,7 +59,7 @@ describe('a copy from a newer version of the app', () => {
     store.manifest = { ...store.manifest!, rev: 9, schemaVersion: SCHEMA_VERSION + 1 };
     await syncOnce(b, store, 'pull', T0 + 1);
     expect(await getMeta(b, COPY_ERROR)).toBe('newer-app');
-    await syncOnce(b, store, 'tick', T0 + 300_000);
+    await syncOnce(b, store, 'tick', T0 + 900_000);
     expect(await getMeta(b, COPY_ERROR)).toBe('newer-app');
   });
 });

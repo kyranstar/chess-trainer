@@ -178,6 +178,8 @@ export async function demoteSettings(db: TrainerDB): Promise<void> {
   });
 }
 
+const DELETE_WAIT_MS = 4_000;
+
 function endGuest(storage: Storage2): void {
   storage.removeItem(GUEST_KEY);
   storage.removeItem(GUEST_DB_KEY);
@@ -217,8 +219,11 @@ export async function takeGuest(uid: string, admin: boolean, storage: Storage2 =
   } finally {
     guestDb.close();
   }
-  await deleteDb(guest);
-  endGuest(storage);
+  // Its rows are in the account's database now. Deleting it waits on any other tab that still
+  // holds it open, which a suspended tab never lets go of: the wait is bounded, and a guest
+  // database left behind is merged again (to no effect) and deleted at a later open.
+  const deleted = await Promise.race([deleteDb(guest).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), DELETE_WAIT_MS))]);
+  if (deleted) endGuest(storage);
   return { name: target, how: 'merged' };
 }
 

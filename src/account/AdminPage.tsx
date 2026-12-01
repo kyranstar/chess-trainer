@@ -19,6 +19,9 @@ import { dayNumOf } from './usage';
 
 interface Loaded { usage: UsageDay[]; profiles: Profile[]; blocked: string[]; copies: Record<string, CopyInfo | null>; at: number }
 
+/** How long a count row is kept. */
+const KEEP_DAYS = 365;
+
 const PLATFORM_NAME = { ios: 'iPhone or iPad', android: 'Android', mac: 'Mac', other: 'Other' } as const;
 
 function Tile({ label, value, sub, testid }: { label: string; value: number; sub?: string; testid: string }) {
@@ -45,6 +48,8 @@ export function AdminPage() {
     if (!account?.admin) return;
     setBusy(true);
     try {
+      // Counts are not kept for good: rows older than a year go, a few hundred at a time, whenever this page is opened.
+      void account.service.pruneUsage(today - KEEP_DAYS).catch(() => {});
       const [usage, profiles, blocked] = await Promise.all([account.service.listUsage(today - 89), account.service.listProfiles(), account.service.listBlocked()]);
       // A blocked account's saved progress can be deleted; whether there is any is asked only for those.
       const copies: Record<string, CopyInfo | null> = {};
@@ -75,13 +80,22 @@ export function AdminPage() {
 
   if (!admin || !account) return null;
 
+  /** A block, an unblock or a deleted copy: only what it changed is read again (the counts are several thousand reads, and are not changed by it). */
   async function act(fn: () => Promise<void>) {
+    if (!account || !data) return;
     setBusy(true);
     try {
       await fn();
-      await load();
+      const blocked = await account.service.listBlocked();
+      const copies: Record<string, CopyInfo | null> = {};
+      await Promise.all(data.profiles.filter((p) => blocked.includes(p.email)).map(async (p) => {
+        copies[p.uid] = await account.service.copyInfo(p.uid).catch(() => null);
+      }));
+      setData({ ...data, blocked, copies });
+      setError(null);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
       setBusy(false);
     }
   }
@@ -108,12 +122,12 @@ export function AdminPage() {
           </section>
 
           <section className="pcard is-static" data-testid="admin-per-day">
-            <h2>
-              People per day
+            <div className="pcard-headrow">
+              <h2>People per day</h2>
               <span className="span-pick" role="group" aria-label="How many days">
                 {([30, 90] as const).map((n) => <button key={n} className={n === span ? 'chip is-on' : 'chip'} aria-pressed={n === span} data-testid={`admin-span-${n}`} onClick={() => setSpan(n)}>{n} days</button>)}
               </span>
-            </h2>
+            </div>
             <PeopleBars days={view.days} />
           </section>
 
@@ -137,18 +151,18 @@ export function AdminPage() {
           <section className="pcard is-static" data-testid="admin-splits">
             <h2>How they use it<span className="meta">{view.splits.people} {view.splits.people === 1 ? 'person' : 'people'} in the last 30 days</span></h2>
             {view.splits.people === 0 ? <p className="pcard-empty">Nobody in the last 30 days.</p> : (
-              <div className="split">
+              <div className="usage-split">
                 <h3>Where</h3>
-                <p className="split-row"><span>Home Screen app</span><strong>{share(view.splits.installed[0], view.splits.people)}</strong></p>
-                <p className="split-row"><span>In the browser</span><strong>{share(view.splits.installed[1], view.splits.people)}</strong></p>
+                <p className="usage-row"><span>Home Screen app</span><strong>{share(view.splits.installed[0], view.splits.people)}</strong></p>
+                <p className="usage-row"><span>In the browser</span><strong>{share(view.splits.installed[1], view.splits.people)}</strong></p>
                 <h3>Device</h3>
                 {(Object.keys(PLATFORM_NAME) as (keyof typeof PLATFORM_NAME)[]).filter((k) => view.splits.platform[k] > 0).map((k) => (
-                  <p className="split-row" key={k}><span>{PLATFORM_NAME[k]}</span><strong>{share(view.splits.platform[k], view.splits.people)}</strong></p>
+                  <p className="usage-row" key={k}><span>{PLATFORM_NAME[k]}</span><strong>{share(view.splits.platform[k], view.splits.people)}</strong></p>
                 ))}
                 <h3>Chess.com</h3>
-                <p className="split-row"><span>Linked</span><strong>{share(view.splits.chesscom[0], view.splits.people)}</strong></p>
+                <p className="usage-row"><span>Linked</span><strong>{share(view.splits.chesscom[0], view.splits.people)}</strong></p>
                 <h3>App version</h3>
-                {view.splits.versions.map(([v, n]) => <p className="split-row" key={v}><span>{v}</span><strong>{share(n, view.splits.people)}</strong></p>)}
+                {view.splits.versions.map(([v, n]) => <p className="usage-row" key={v}><span>{v}</span><strong>{share(n, view.splits.people)}</strong></p>)}
               </div>
             )}
           </section>
@@ -170,8 +184,8 @@ export function AdminPage() {
                       </p>
                     </div>
                     {!r.self && (r.blocked
-                      ? <button data-testid="account-unblock" disabled={busy} onClick={() => void act(() => account.service.unblock(r.email))}>Unblock</button>
-                      : <button data-testid="account-block" disabled={busy} onClick={() => void act(() => account.service.block(r.email))}>Block</button>)}
+                      ? <button data-testid="account-unblock" aria-label={`Unblock ${r.name}`} disabled={busy} onClick={() => void act(() => account.service.unblock(r.email))}>Unblock</button>
+                      : <button data-testid="account-block" aria-label={`Block ${r.name}`} disabled={busy} onClick={() => void act(() => account.service.block(r.email))}>Block</button>)}
                     {r.blocked && copy && (
                       <div className="actions">
                         {confirming !== r.uid
@@ -195,7 +209,7 @@ export function AdminPage() {
           </section>
 
           <section className="pcard is-static" data-testid="admin-share">
-            <h2>Pass it on</h2>
+            <h2>Share</h2>
             <ShareButton />
           </section>
 

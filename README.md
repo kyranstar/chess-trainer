@@ -47,12 +47,15 @@ The full command list, including the opening-book build, is in `docs/STATE.md`.
 
 Serve `dist/` over HTTPS (any static host), open it in Safari, Share → Add to Home Screen,
 and open it once while online so the practice pack installs. After that it runs with no
-network. Progress lives only in that Home Screen app's storage: use Progress → Download
-backup to keep a copy.
+network. Without an account, progress lives only in that Home Screen app's storage: use
+Progress → Download backup to keep a copy. Signed in (the published app), a copy is saved to
+the account.
 
 With a Chess.com username set (Progress → Your games), the app reads that player's public
 ratings and games from Chess.com's public API whenever it is opened and analyses new games
-on the device. That is the only outside service it contacts, and nothing is uploaded.
+on the device. A build without accounts contacts nothing else and uploads nothing. The
+published app also has optional Google sign-in (a copy of the person's progress in their
+account) and sends a small daily count of use; the app's "What is saved" page says exactly what.
 
 ## Licence
 

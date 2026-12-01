@@ -95,10 +95,14 @@ export interface AccountService {
   deleteAccount(uid: string): Promise<'done' | 'reauth'>;
   /** The answer as it stands, without waiting: what the app opens on. */
   now(): Access;
+  /** Deletes every count row kept under the id this device counts under (a guest's anonymous id, or the account's). How many went. */
+  deleteCounts(): Promise<number>;
   // The admin's:
   listProfiles(): Promise<Profile[]>;
   /** The newest rows first, from a day on, and at most `max` of them (a bound on what one look at the admin page can cost). */
   listUsage(fromDayNum: number, max?: number): Promise<UsageDay[]>;
+  /** Deletes count rows of days before `beforeDayNum`, at most `max` at a time (counts are not kept for good). How many went. */
+  pruneUsage(beforeDayNum: number, max?: number): Promise<number>;
   listBlocked(): Promise<string[]>;
   block(email: string): Promise<void>;
   unblock(email: string): Promise<void>;

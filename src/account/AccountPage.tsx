@@ -97,8 +97,7 @@ export function AccountPage() {
       <InstallCard where="account" />
 
       <section className="card" data-testid="account-share">
-        <h2>Pass it on</h2>
-        <p className="muted small">Anyone can use it, free, with no account.</p>
+        <h2>Share</h2>
         <ShareButton />
       </section>
 

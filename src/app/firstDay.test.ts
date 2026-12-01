@@ -14,11 +14,13 @@ describe('how long a session is offered', () => {
     expect(defaultLength({ finishedSessions: 3, role: 'member', chosen: 45 })).toBe(45);
     expect(defaultLength({ finishedSessions: 3, role: 'admin', chosen: 10 })).toBe(10);
   });
-  it('after a finished session with nothing chosen, thirty', () => {
-    expect(defaultLength({ finishedSessions: 1, role: 'member', chosen: undefined })).toBe(30);
+  it('ten stays the offer on later days until the person chooses a length: the tour said "Ten minutes a day"', () => {
+    expect(defaultLength({ finishedSessions: 1, role: 'member', chosen: undefined })).toBe(10);
+    expect(defaultLength({ finishedSessions: 40, role: 'member', chosen: undefined })).toBe(10);
   });
   it('a stored length that is not one of the offered ones is ignored', () => {
     expect(defaultLength({ finishedSessions: 0, role: 'member', chosen: 17 })).toBe(10);
-    expect(defaultLength({ finishedSessions: 2, role: 'member', chosen: 0 })).toBe(30);
+    expect(defaultLength({ finishedSessions: 2, role: 'member', chosen: 0 })).toBe(10);
+    expect(defaultLength({ finishedSessions: 2, role: 'admin', chosen: 0 })).toBe(30);
   });
 });

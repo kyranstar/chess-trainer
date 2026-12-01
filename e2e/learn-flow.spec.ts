@@ -54,7 +54,7 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await expect(page.getByTestId('engine-reply')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('engine-reply')).toHaveAttribute('data-line', /\S+/);
   // With it the engine's number for the wrong move, and for the best one without naming it (ADR-054).
-  await expect(page.getByTestId('wrong-eval')).toHaveText(/^([+−]\d+\.\d+|0\.00|[+−]M) for you(; the best move gives ([+−]\d+\.\d+|0\.00|\+M))?\.$/);
+  await expect(page.getByTestId('wrong-eval')).toHaveText(/^(([+−]\d+\.\d+|0\.00) for you|Mate against you|Mate for you)(; the best move gives ([+−]\d+\.\d+|0\.00|mate))?\.$/);
   // One reply and no more (ADR-065): what follows it is stepped by hand.
   await expect(page.getByTestId('line-steps')).toHaveAttribute('data-step', '2');
   await expect(page.getByTestId('line-steps')).toHaveAttribute('data-playing', 'false');

@@ -68,15 +68,25 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
 
   // First run: copy the practice pack into local storage. Later runs are a cheap manifest check.
   useEffect(() => {
-    void (async () => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = async (n: number) => {
       try {
         const st = await packStatus(db);
         if (st.state === 'missing' || navigator.onLine) await installPack(db);
-        setPackError(null);
+        if (live) setPackError(null);
       } catch (e) {
-        if ((await packStatus(db)).state === 'missing') setPackError((e as Error).message);
+        if ((await packStatus(db)).state !== 'missing' || !live) return;
+        // A download that failed is tried again by itself (5, 15, 60 seconds, then every minute): a person must not be left to find the reload button.
+        if (navigator.onLine) timer = setTimeout(() => void attempt(n + 1), [5_000, 15_000, 60_000][Math.min(n, 2)]);
+        else setPackError((e as Error).message);
       }
-    })();
+    };
+    void attempt(0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [db, online]);
 
   let page;

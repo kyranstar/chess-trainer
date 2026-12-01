@@ -123,6 +123,10 @@ describe('profiles and the account copy', () => {
     await assertFails(setDoc(doc(anon(), 'users', 'u-anon'), { uid: 'u-anon', email: '' }));
     await assertFails(setDoc(doc(anon(), 'users', 'u-anon', 'copy', 'manifest'), { rev: 1 }));
   });
+  it('chunks are read one at a time, never listed (a list would hand out 16 MiB a request)', async () => {
+    await assertSucceeds(getDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
+    await assertFails(getDocs(collection(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks')));
+  });
   it('a copy chunk numbered 16 is refused; 0 and 15 are accepted', async () => {
     const chunk = (i: string) => setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', i), { rev: 2, i: Number(i), data: 'abc' });
     await assertSucceeds(chunk('0'));
@@ -229,7 +233,7 @@ describe('daily counts', () => {
       ['two days ahead', usage('u-anon', { dayNum: TODAY + 2 })],
       ['an extra field', { ...mine, fen: 'x' }],
       ['a missing field', (() => { const { answers: _a, ...rest } = mine; return rest; })()],
-      ['too many answers', usage('u-anon', { answers: 100_001 })],
+      ['too many answers', usage('u-anon', { answers: 3001 })],
       ['negative answers', usage('u-anon', { answers: -1 })],
       ['answers not a whole number', usage('u-anon', { answers: 1.5 })],
       ['more minutes than a day has', usage('u-anon', { minutes: 1441 })],
@@ -250,6 +254,17 @@ describe('daily counts', () => {
       const ref = id ? doc(anon(), 'usage', id) : usageRef(anon(), row);
       await assertFails(setDoc(ref, r)).catch(() => { throw new Error(`accepted: ${why}`); });
     }
+  });
+  it('a row says truthfully whether it is a guest\'s, and its numbers are what a day can hold (the audit of ADR-066)', async () => {
+    // An anonymous id is a guest; an account is not.
+    await assertFails(setDoc(usageRef(anon(), usage('u-anon', { guest: false })), usage('u-anon', { guest: false })));
+    await assertFails(setDoc(usageRef(sam(), usage('u-sam', { guest: true })), usage('u-sam', { guest: true })));
+    for (const over of [{ answers: 3001 }, { lessonSteps: 3001 }, { started: 201 }, { finished: 201 }]) {
+      const r = usage('u-anon', over);
+      await assertFails(setDoc(usageRef(anon(), r), r)).catch(() => { throw new Error(`accepted: ${JSON.stringify(over)}`); });
+    }
+    const most = usage('u-anon', { answers: 3000, lessonSteps: 3000, started: 200, finished: 200, minutes: 1440 });
+    await assertSucceeds(setDoc(usageRef(anon(), most), most));
   });
   it('nobody signed out writes a usage row', async () => {
     const r = usage('u-anon');

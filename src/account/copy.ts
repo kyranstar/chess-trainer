@@ -14,7 +14,7 @@
  */
 import { exportBackup, importBackup, serializeBackup } from '../db/backup';
 import { getDeviceId, getMeta, SCHEMA_VERSION, setMeta, type TrainerDB } from '../db/db';
-import { dataSignature, decodeRemoteFile, gzipBase64, REMOTE_MIN_INTERVAL_MS } from '../db/remote';
+import { dataSignature, decodeRemoteFile, gzipBase64 } from '../db/remote';
 
 export interface CopyManifest {
   rev: number;
@@ -122,7 +122,22 @@ export async function pushCopy(db: TrainerDB, store: CopyStore, now: number): Pr
  * its notice stays for the Account page. A device with no practice of its own sends nothing.
  * Returns the time of a write that happened, for the profile.
  */
-export async function syncOnce(db: TrainerDB, store: CopyStore, kind: 'pull' | 'tick' | 'hidden', now: number, lastPush = 0): Promise<{ pushedAt?: number }> {
+/**
+ * While the app is in front the copy is sent at most this often; when the app goes to the
+ * background it is sent at once. A session's clock changes the data every few seconds, and
+ * each send uploads the whole copy and costs several writes: sent every two minutes, a few
+ * hundred people would use up the free plan's daily writes (the scale audit of ADR-066).
+ * What is not yet sent is on the device, so nothing is lost by waiting.
+ */
+export const COPY_TICK_MS = 10 * 60_000;
+
+/** How long to wait after so many sends in a row have failed (a daily quota used up, a server down): never every half minute. */
+export function backoffMs(failures: number): number {
+  if (failures <= 0) return 0;
+  return [5, 15, 60][Math.min(failures, 3) - 1]! * 60_000;
+}
+
+export async function syncOnce(db: TrainerDB, store: CopyStore, kind: 'pull' | 'tick' | 'hidden', now: number, lastPush = 0): Promise<{ pushedAt?: number; failed?: true }> {
   if (kind === 'pull') {
     const r = await pullCopy(db, store);
     if (r.heldBack) {
@@ -133,12 +148,13 @@ export async function syncOnce(db: TrainerDB, store: CopyStore, kind: 'pull' | '
   }
   if ((await getMeta<string>(db, COPY_ERROR)) === 'newer-app') return {};
   if (await hasNoPractice(db)) return {};
-  if (kind === 'tick' && now - lastPush < REMOTE_MIN_INTERVAL_MS) return {};
+  if (kind === 'tick' && now - lastPush < COPY_TICK_MS) return {};
   const before = await getMeta<number>(db, COPY_AT);
   const r = await pushCopy(db, store, now);
   if (!r.ok) {
     await setMeta(db, COPY_ERROR, r.reason === 'error' ? (r.detail ?? 'error') : r.reason);
-    return {};
+    // Offline is not a failure of the service: it is tried again when the connection is back.
+    return r.reason === 'offline' ? {} : { failed: true };
   }
   await db.meta.delete(COPY_ERROR);
   return r.at !== before ? { pushedAt: r.at } : {};

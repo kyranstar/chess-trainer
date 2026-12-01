@@ -137,7 +137,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .sheet-subject { font-weight: 400; display: block; }
 .sheet-why { color: var(--muted); font-size: 0.9rem; margin-top: 0.15rem; }
 .sheet-notice { font-size: 0.9rem; margin-top: 0.3rem; background: var(--pencil-soft); padding: 0.35rem 0.5rem; border-radius: 4px; }
-.sheet-time { font-variant-numeric: tabular-nums; font-size: 0.95rem; white-space: nowrap; padding-top: 0.1rem; }
+.sheet-time { font-variant-numeric: tabular-nums; font-size: 0.95rem; text-align: right; padding-top: 0.1rem; }
 .sheet-row.is-current { background: var(--pencil-soft); }
 .sheet-row.is-done .sheet-time::before { content: '✓ '; color: var(--good); font-weight: 700; }
 .sheet-row.is-done .sheet-why, .sheet-row.is-skipped .sheet-title { color: var(--muted); }
@@ -806,11 +806,11 @@ button.lesson-name { justify-content: flex-start; text-align: left; font-weight:
 .steps .step-n .muted { font-weight: 500; }
 .steps .step-track { grid-column: 1 / -1; height: 0.55rem; background: var(--paper); border-radius: 999px; overflow: hidden; }
 .steps .step-bar { display: block; height: 100%; background: var(--ch-a); border-radius: 999px; min-width: 2px; }
-.split { display: flex; flex-direction: column; gap: 0.15rem; }
-.split-row { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.3rem 0; font-size: 0.92rem; }
-.split-row + .split-row { border-top: 1px solid var(--rule); }
-.split-row strong { font-variant-numeric: tabular-nums; }
-.split h3 { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin: 0.5rem 0 0; text-transform: uppercase; letter-spacing: 0.05em; }
+.usage-split { display: flex; flex-direction: column; gap: 0.15rem; }
+.usage-row { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.3rem 0; font-size: 0.92rem; }
+.usage-row + .usage-row { border-top: 1px solid var(--rule); }
+.usage-row strong { font-variant-numeric: tabular-nums; }
+.usage-split h3 { font-size: 0.8rem; font-weight: 700; color: var(--muted); margin: 0.5rem 0 0; text-transform: uppercase; letter-spacing: 0.05em; }
 .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .people li { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.6rem; padding: 0.65rem 0; align-items: center; }
 .people li + li { border-top: 1px solid var(--rule); }
@@ -833,3 +833,16 @@ button.share.link.quiet { color: var(--muted); min-height: 2.75rem; }
 .about a { overflow-wrap: anywhere; }
 .about-onboard { justify-content: flex-start !important; padding-top: calc(1rem + env(safe-area-inset-top)); }
 .about-onboard button.back { align-self: flex-start; background: none; border: 0; padding: 0.4rem 0; min-height: 2.75rem; }
+
+/* From the accessibility audit (ADR-066): targets a finger can hit, marks that can be seen, headings that take the focus. */
+.welcome-foot button.link, .keep-line button.link, .about-counts button.link, .admin-head button.link, .admin-foot a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.account-link { width: 2.75rem; height: 2.75rem; }
+.span-pick .chip { min-height: 2.75rem; }
+.pcard-headrow { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.tour-dots span { box-shadow: inset 0 0 0 1px var(--muted); }
+.tour-dots span.is-on { box-shadow: none; }
+textarea, input:not([type]), input[type='number'], input[type='url'], input[type='text'], input[type='email'], input[type='password'], select { border-color: var(--muted); }
+.tour-ask { margin: 0; line-height: 1.3; }
+.tour h1:focus, .tour-ask:focus, .link-chesscom h1:focus { outline: none; }
+.tour-actions button.link.quiet-link { align-self: center; }
+@media (prefers-reduced-motion: reduce) { *::before, *::after { animation: none !important; transition: none !important; } }

@@ -127,7 +127,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
       </section>
 
       <section className="concept-group">
-        <h2>From your openings</h2>
+        <h2>Opening tactics</h2>
         <ul className="concept-list">
           {openings.map((s) => row(s.concept.id, `Tactics from the ${OPENING_NAMES[conceptOpenings(s.concept)[0]!] ?? s.concept.title}`, metaFor(s.concept.id, s.evidence.n, s.evidence.successes), { concept: s.concept.id }))}
         </ul>

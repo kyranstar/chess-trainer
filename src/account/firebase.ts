@@ -120,6 +120,13 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   let awaitingRedirect = !setup.emulators && redirectPending();
   /** The person asked to sign out: the sign-out that follows is theirs, not an account that went away. */
   let leaving = false;
+  /**
+   * This page started on an account's kept answer. Then no anonymous id is ever made on it,
+   * whatever Firebase says later: if Firebase fails to read the saved session at start-up it
+   * reports nobody, the kept answer is cleared, and an anonymous sign-in made after that
+   * would be saved over the Google session (the lifecycle audit of ADR-066).
+   */
+  const bootedAsAccount = keptAllowed() !== null;
   const emit = (a: Access) => {
     if (a.kind === 'allowed' || a.kind === 'blocked') awaitingRedirect = false;
     current = a;
@@ -179,8 +186,9 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   }
 
   async function check(user: User): Promise<void> {
-    // The fresh sign-in a deletion was waiting for: finish it before anything else.
-    if (deletionPending(user.uid)) {
+    // The fresh sign-in a deletion was waiting for: finish it before anything else. On the way
+    // back from Google it is left to the redirect's own result (above).
+    if (deletionPending(user.uid) && !awaitingRedirect) {
       try {
         if ((await erase(user)) === 'done') return;
       } catch {
@@ -205,10 +213,19 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     const settled = () => {
       if (!awaitingRedirect) return;
       awaitingRedirect = false;
-      listeners.forEach((l) => l(current));
+      // A new object, so that whoever is listening draws again: the wait is over, the answer is the same.
+      const again = { ...current };
+      listeners.forEach((l) => l(again));
     };
     setTimeout(settled, REDIRECT_WAIT_MS);
     void getRedirectResult(auth, browserPopupRedirectResolver).then((result) => {
+      // A deletion was waiting for this fresh sign-in: it is finished with the user that came
+      // back. (The same account restored from the device a moment earlier carries an old
+      // token, which Google refuses for removing a sign-in, and no new answer follows it.)
+      if (result?.user && deletionPending(result.user.uid)) {
+        void erase(result.user).catch(() => {}).finally(settled);
+        return;
+      }
       // With a result, the account's own answer follows and ends the wait.
       if (!result) settled();
     }, (e: { code?: string; message?: string }) => {
@@ -292,6 +309,8 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       });
     },
     async write(expectedRev, m, chunks) {
+      // An account being deleted is not written to: chunks put back now would outlive it.
+      if (erasing) throw new Error('This account is being deleted.');
       return runTransaction(fs, async (tx) => {
         const now = await tx.get(manifestRef(uid));
         const old = now.exists() ? (now.data() as CopyManifest) : null;
@@ -359,7 +378,7 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       if (awaitingRedirect) return null;
       // A device that was let in as an account is never given an anonymous id in its place:
       // if its session is truly gone, the sign-out says so first and clears the kept answer.
-      if (keptAllowed()) return null;
+      if (bootedAsAccount || keptAllowed()) return null;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return user?.uid ?? null;
       anonymous ??= (async () => {
         try {
@@ -392,6 +411,19 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       if (user.uid !== uid) return 'reauth';
       return erase(user);
     },
+    async deleteCounts() {
+      await auth.authStateReady();
+      const user = auth.currentUser;
+      if (!user) return 0;
+      const mine = await getDocs(query(collection(fs, 'usage'), where('uid', '==', user.uid)));
+      for (const d of mine.docs) await deleteDoc(d.ref);
+      return mine.docs.length;
+    },
+    async pruneUsage(beforeDayNum, max = 300) {
+      const old = await getDocs(query(collection(fs, 'usage'), where('dayNum', '<', beforeDayNum), limit(max)));
+      for (const d of old.docs) await deleteDoc(d.ref);
+      return old.docs.length;
+    },
     async listProfiles() {
       return (await getDocs(collection(fs, 'users'))).docs.map((d) => d.data() as Profile);
     },
@@ -415,9 +447,8 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       return { uid, exportTime: m.exportTime, bytes: m.bytes };
     },
     async deleteCopyOf(uid) {
-      const s = await getDoc(manifestRef(uid));
-      const n = s.exists() ? (s.data() as CopyManifest).chunks : 0;
-      for (let i = 0; i < Math.min(Math.max(n, 1) + 8, 64); i++) await deleteDoc(chunkRef(uid, i));
+      // Every chunk the rules allow, whatever the manifest claims (it is the person's own and is not validated).
+      for (let i = 0; i < MAX_CHUNKS; i++) await deleteDoc(chunkRef(uid, i));
       await deleteDoc(manifestRef(uid));
     },
   };

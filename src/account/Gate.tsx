@@ -31,12 +31,27 @@ import { useUsage } from './useUsage';
 
 export function AccountGate({ children }: { children: ReactNode }) {
   const [service, setService] = useState<AccountService | null | undefined>(undefined);
+  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
-    void getAccountService().then(setService);
+    // The account code is a file of its own: on a poor connection it can fail to arrive.
+    getAccountService().then(setService, (e: Error) => setFailed(e.message || 'The app could not be loaded.'));
   }, []);
+  if (failed) return <OpenError message={failed} />;
   if (service === undefined) return <Splash />;
   if (service === null) return <LocalMode>{children}</LocalMode>;
   return <Accounts service={service}>{children}</Accounts>;
+}
+
+/** Opening failed (the app's code or the device's database could not be reached): said, with a way to try again. Never an endless blank page. */
+function OpenError({ message }: { message: string }) {
+  return (
+    <div className="page onboard" data-testid="open-error">
+      <h1>Chess Trainer could not open</h1>
+      <p className="lede">Check the connection and try again. If it keeps happening, this browser may be blocking the storage the app needs.</p>
+      <p className="note is-error">{message}</p>
+      <div className="actions stack"><button className="primary big" onClick={() => window.location.reload()}>Try again</button></div>
+    </div>
+  );
 }
 
 function LocalMode({ children }: { children: ReactNode }) {
@@ -79,7 +94,9 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   /** The guest's database while the tour runs in front of it. */
   const [touring, setTouring] = useState<TrainerDB | null>(null);
   /** "What is saved", read from the welcome screen before anything else. */
-  const [about, setAbout] = useState(false);
+  const [about, setAbout] = useState(() => window.location.hash.startsWith('#/about'));
+  /** Opening the account's or the guest's database failed. */
+  const [openError, setOpenError] = useState<string | null>(null);
   /** Bumped when the device's storage changed under this component (a deleted account made a guest). */
   const [, again] = useState(0);
 
@@ -156,13 +173,13 @@ function Accounts({ service, children }: { service: AccountService; children: Re
       }
       await applyStoredLook(db);
       setOpened({ who: a.uid, db, phase: 'ready' });
-    })();
+    })().catch((e: Error) => setOpenError(e.message || 'The database on this device could not be opened.'));
     // Opens once per account; later answers for the same account only refresh the name.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowedUid]);
 
   // A guest: opened at once, whatever the network does. Not while a sign-in is on its way back from Google.
-  const guestDb = access.kind === 'signed-out' || (access.kind === 'checking' && !service.pending()) ? currentGuestDb(store) : null;
+  const guestDb = (access.kind === 'signed-out' || access.kind === 'checking') && !service.pending() ? currentGuestDb(store) : null;
   useEffect(() => {
     if (!guestDb || opened || touring) return;
     let live = true;
@@ -192,10 +209,13 @@ function Accounts({ service, children }: { service: AccountService; children: Re
     setTouring(null);
   };
 
+  if (openError) return <OpenError message={openError} />;
   // A blocked address: its one screen, over whatever was open. "Go on without an account" signs out.
   if (access.kind === 'blocked') return <Blocked service={service} uid={access.uid} email={access.email} />;
   if (opened) {
     if (opened.phase === 'restoring') return <Restoring />;
+    // Someone else's session turned up on this device and could not be checked: said, not hidden behind a blank page.
+    if (access.kind === 'error' && opened.who !== GUEST) return <AccessError service={service} message={access.message} />;
     const account: AccountInfo = access.kind === 'allowed' && access.uid === opened.who
       ? { uid: access.uid, email: access.email, name: access.name, admin: access.admin, guest: false, service }
       : { uid: GUEST, email: '', name: '', admin: false, guest: true, service };
@@ -214,11 +234,15 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   // The tour is counted too: how far someone got who left in the middle of it is the point of counting it.
   if (touring) return <><Usage db={touring} account={{ uid: GUEST, email: '', name: '', admin: false, guest: true, service }} /><Tour db={touring} onDone={endTour} /></>;
   // Opening (an account or a guest), or a sign-in on its way back from Google.
-  if (access.kind === 'allowed' || guestDb || (access.kind === 'checking' && service.pending())) return <Splash />;
+  if (access.kind === 'allowed' || guestDb || service.pending()) return <Splash />;
   if (about) {
     return (
       <div className="page onboard about-onboard">
-        <button className="back" data-testid="about-back" onClick={() => setAbout(false)}>Back</button>
+        <button className="back" data-testid="about-back" onClick={() => {
+          // Opened by its own address: going back leaves that address too.
+          if (window.location.hash.startsWith('#/about')) window.location.hash = '';
+          setAbout(false);
+        }}>Back</button>
         <WhatIsSaved />
       </div>
     );

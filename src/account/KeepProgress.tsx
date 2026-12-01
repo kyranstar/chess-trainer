@@ -56,15 +56,15 @@ export function KeepProgress({ where }: { where: 'summary' | 'today' | 'account'
         <span>Your progress is on this device only.</span>
         <button className="link" data-testid="keep-sign-in" disabled={busy} onClick={signIn}>Sign in to keep it</button>
         <button className="link quiet" data-testid="keep-later" onClick={() => { putAway(LATER_KEY); setLater(true); }}>Not now</button>
-        {error && <span className="note is-error" data-testid="sign-in-error">{error}</span>}
+        {error && <span className="note is-error" role="alert" data-testid="sign-in-error">{error}</span>}
       </p>
     );
   }
   return (
     <section className="card keep-card" data-testid="keep-progress">
       <h2>Keep your progress</h2>
-      <p>It is on this device only. Sign in and it is saved to your account, and follows you to another phone or computer.</p>
-      {error && <p className="note is-error" data-testid="sign-in-error">{error}</p>}
+      <p>It is on this device only, and a browser can clear what a site keeps (Safari does after a week without a visit). Sign in and it is saved to your account, and follows you to another phone or computer.</p>
+      {error && <p className="note is-error" role="alert" data-testid="sign-in-error">{error}</p>}
       <button className="primary big" data-testid="keep-sign-in" disabled={busy} onClick={signIn}>Continue with Google</button>
     </section>
   );

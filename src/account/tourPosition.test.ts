@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyUci, fenOf, isCheckmate, legalDests, positionFromFen } from '../chess/rules';
 import type { Puzzle } from '../puzzles/types';
+import { positionInWords } from './Tour';
 import { TOUR_POSITION } from './tourPosition';
 
 describe('the position of the tour', () => {
@@ -22,5 +23,19 @@ describe('the position of the tour', () => {
     const moves = [...legalDests(pos)].flatMap(([from, tos]) => tos.map((to) => `${from}${to}`));
     expect(moves.length).toBeGreaterThanOrEqual(20);
     expect(moves.filter((m) => isCheckmate(applyUci(pos, m)))).toEqual([TOUR_POSITION.answer]);
+  });
+});
+
+describe('the position in words, for someone who cannot see the board', () => {
+  it('names every piece and its square, kings first', () => {
+    expect(positionInWords(TOUR_POSITION.fen)).toBe('White: king g2, queen e2, pawn a2, pawn b2, pawn c2, pawn d3, pawn g4, pawn h4. Black: king g8, queen c7, pawn a7, pawn b6, pawn c5, pawn d4, pawn g7, pawn h7.');
+  });
+  it('reads the starting position: sixteen pieces a side', () => {
+    const words = positionInWords('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+    const [white, black] = words.split('. Black: ');
+    expect(white!.split(', ')).toHaveLength(16);
+    expect(black!.split(', ')).toHaveLength(16);
+    expect(words).toContain('rook a1');
+    expect(words).toContain('knight g8');
   });
 });

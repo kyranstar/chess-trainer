@@ -168,7 +168,12 @@ export function Today({ learner }: { learner: Learner }) {
   const myGames = useGames();
   // Rapid games only: that is the kind of game the play day is for.
   const playedDates = useMemo(() => (myGames ?? []).filter((g) => g.timeClass === 'rapid').map((g) => g.endDate), [myGames]);
-  const suggestion = useMemo(() => suggestSessionKind(history, now, playedDates), [history, now, playedDates]);
+  const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
+  // A play day is a game on Chess.com that the app then fetches: offered only to someone who
+  // plays there (ADR-066; every visitor was being told on the third day that it was a play day).
+  const plays = currentRole() !== 'member' || !!username;
+  const suggested = useMemo(() => suggestSessionKind(history, now, playedDates), [history, now, playedDates]);
+  const suggestion = plays ? suggested : { kind: 'study' as const, reason: '' };
   const starting = useRef(false);
   const baseline = useMemo(() => baselineProgress(learner.statuses), [learner.statuses]);
   // Own games are promised only when the device holds some that have been looked at.
@@ -179,7 +184,7 @@ export function Today({ learner }: { learner: Learner }) {
     [now, length, learner.statuses, due.length, online, ownGames],
   );
 
-  if (session === undefined || !learner.ready || chosen === undefined || finished === undefined) return <div className="page"><p className="muted">Loading</p></div>;
+  if (session === undefined || !learner.ready || chosen === undefined || finished === undefined || username === undefined) return <div className="page"><p className="muted">Loading</p></div>;
 
   async function start(kind: 'study' | 'play') {
     if (starting.current) return; // a second tap must not plan a second session
@@ -218,7 +223,7 @@ export function Today({ learner }: { learner: Learner }) {
         </section>
         <div className="today-secondary">
           <a className="button big" data-testid="start-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
-          <button className={suggestion.kind === 'play' ? 'primary big' : 'big'} data-testid="start-play" onClick={() => void start('play')}>Play a game</button>
+          {plays && <button className={suggestion.kind === 'play' ? 'primary big' : 'big'} data-testid="start-play" onClick={() => void start('play')}>Play a game</button>}
         </div>
         <p className="muted small" data-testid="suggestion" data-kind={suggestion.kind} hidden={suggestion.kind === 'study'}>{suggestion.reason}</p>
         {/* Asked only once there is something to keep (ADR-066). */}
@@ -233,10 +238,10 @@ export function Today({ learner }: { learner: Learner }) {
           : (
             <p className="note" data-testid="offline-ready" data-ready="false">
               {appCached === false
-                ? 'This browser cannot store the app for offline use. Add it to the Home Screen from Safari.'
+                ? 'This browser cannot keep the app for use without a connection.'
                 : online
-                  ? 'Still storing the app on this phone. Keep it open with a connection for a moment before going underground.'
-                  : 'The app is not fully stored on this phone yet; it needs a connection once.'}
+                  ? 'Still saving the app for use without a connection. Keep it open a moment.'
+                  : 'The app is not fully saved on this device yet; it needs a connection once.'}
             </p>
           )}
         {/* One thing to do on this screen: start. The length, the plan and the optional
@@ -273,7 +278,7 @@ export function Today({ learner }: { learner: Learner }) {
           </a>
         </div>
       )}
-      <Scoresheet session={session} activeIndex={idx} />
+      <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />
     </div>
   );
 }
@@ -352,6 +357,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const untimed = block.kind === 'play' || block.kind === 'reflect';
   const left = Math.max(0, block.budgetSec - spent);
   const timeUp = !untimed && left === 0;
+  // A lesson is read at the reader's pace: its clock counts up and never turns red or says the time is up
+  // (a first lesson has two minutes on a ten-minute day, and the red clock read as failure; ADR-066).
+  const reading = block.kind === 'learn';
   const finish = (how: 'done' | 'skipped' = 'done') => updateSession(db, session.id, (s) => (s.blocks[idx]?.status === 'done' || s.blocks[idx]?.status === 'skipped' ? s : completeBlock(s, idx, Date.now(), how)));
   const onAttempt = (a: Attempt) => void updateSession(db, session.id, (s) => addAttempt(s, idx, a.uuid, Date.now()));
   const concept = block.conceptId ? CONCEPT_BY_ID.get(block.conceptId) ?? null : null;
@@ -426,8 +434,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
   return (
     <RunFrame testid="session-run" attrs={{ 'data-block': block.kind }} back={{ href: href('today'), label: 'Today' }}
       title={`${idx + 1}. ${BLOCK_NAME[block.kind]}`}
-      clock={<span className={`run-clock${timeUp ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp} aria-label="Time left in this block">{untimed ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
-      side={<button className="quiet" data-testid="end-block" disabled={!armed} onClick={() => (last ? setConfirmEnd(true) : leave())}>{last ? 'End' : 'Skip'}</button>}>
+      clock={<span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
+      side={<button className="quiet" data-testid="end-block" disabled={!armed} onClick={() => (last ? setConfirmEnd(true) : leave())}>{last ? 'End' : 'Next part'}</button>}>
       {confirmEnd && (
         <div className="run-confirm" data-testid="end-confirm">
           <p>{block.kind === 'reflect' ? 'End without saving these notes? The day’s session is closed.' : 'End today’s session now? What you did is saved.'}</p>

@@ -101,7 +101,7 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   await expect(step).toHaveAttribute('data-step', '3');
   await expect(step).toContainText('Learn');
   await expect(step).toContainText('Practise');
-  await expect(step).toContainText('Check');
+  await expect(step).toContainText('Test');
   await page.getByTestId('tour-continue').click();
   await expect(step).toHaveAttribute('data-step', '4');
   await expect(step).toContainText('Play on Chess.com?');
@@ -164,14 +164,15 @@ test('a wrong move is taken back, and after two the answer can be shown', async 
   const step = page.getByTestId('tour-step');
   const board = step.locator('.board');
   const start = await board.getAttribute('data-fen');
-  await expect(page.getByTestId('tour-show')).toHaveCount(0);
+  // The answer can always be shown (the board cannot be played without a pointer); it is offered as a button only after two misses.
+  await expect(page.getByTestId('tour-show')).toHaveAttribute('data-offered', 'false');
   await playMove(step, 'e2e7');
   // The move stands for a moment and is then taken back; only then is another tried.
   await expect(step).toContainText('Not mate. Try another move.');
   await expect(board).toHaveAttribute('data-fen', start!);
   await expect(page.getByTestId('tour-solved')).toHaveCount(0);
   await playMove(step, 'a2a3');
-  await expect(page.getByTestId('tour-show')).toBeVisible();
+  await expect(page.getByTestId('tour-show')).toHaveAttribute('data-offered', 'true');
   await expect(board).toHaveAttribute('data-fen', start!);
   await page.getByTestId('tour-show').click();
   await expect(page.getByTestId('tour-solved')).toHaveText('Checkmate.');
@@ -487,6 +488,9 @@ test('unlinking Chess.com from the account page', async ({ page }) => {
   await page.getByTestId('chesscom-check').click();
   await page.getByTestId('chesscom-confirm').click();
   await expect(page.getByTestId('account-chesscom')).toContainText('samplays');
+  // The profile, which the admin page reads, notes that Chess.com is linked and not the name.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).profiles[0].chesscom)).toBe('linked');
+  expect(await page.evaluate(() => localStorage.getItem('ct.fake')!)).not.toContain('samplays');
   await page.getByTestId('chesscom-unlink').click();
   await expect(page.getByTestId('account-chesscom')).toContainText('Not linked');
 });
@@ -851,7 +855,7 @@ test('a new person\'s Progress is one card with a way to start; cards appear onc
   await tourToToday(page);
   await openApp(page, '#/progress');
   const home = page.getByTestId('progress-home');
-  await expect(page.getByTestId('progress-start')).toContainText('Your numbers appear here once you have practised');
+  await expect(page.getByTestId('progress-start')).toContainText('Results appear here after your first training');
   await expect(home).not.toContainText(/No .* yet/);
   for (const id of ['card-danger', 'card-ownmove', 'card-spot-chances', 'card-unseen', 'card-coverage', 'card-activity', 'card-ratings']) await expect(page.getByTestId(id)).toHaveCount(0);
   await expect(page.getByTestId('progress-link-games')).toContainText('Link Chess.com');
@@ -962,4 +966,180 @@ test('someone who leaves in the middle of the tour is counted, with how far they
   await hide(page);
   const rows = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('ct.fake')!).usage) as Record<string, unknown>[]);
   await expect.poll(async () => (await rows()).map((r) => [r.guest, r.tour, r.answers]), { timeout: 20_000 }).toEqual([[true, 2, 0]]);
+});
+
+test('someone with no Chess.com name is never told it is a play day and has no "Play a game"; with a name linked the button is there', async ({ page }) => {
+  await mockChessCom(page);
+  // Two trainings on the two days before today: the day a play day would be suggested.
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await page.evaluate(async () => {
+    const guest = localStorage.getItem('ct.guest');
+    const name = `chess-trainer:guest-${guest}`;
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open(name);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('sessions', 'readwrite');
+        const day = (back: number) => {
+          const d = new Date(Date.now() - back * 86_400_000);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        };
+        for (const back of [1, 2]) {
+          const at = Date.now() - back * 86_400_000;
+          tx.objectStore('sessions').put({ id: `seed-${back}`, kind: 'study', date: day(back), createdAt: at, updatedAt: at, budgetMin: 10, status: 'done', plannerVersion: 'planner-v3', blocks: [] });
+        }
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+      };
+    });
+  });
+  await page.reload();
+  await expect(page.getByTestId('today-card')).toContainText('Today’s training');
+  await expect(page.getByTestId('today-card')).not.toContainText('play day');
+  await expect(page.getByTestId('start-play')).toHaveCount(0);
+  await expect(page.getByTestId('start-session')).toHaveClass(/primary/);
+  // The length stays ten minutes on a later day, until the person chooses another.
+  await expect(page.getByTestId('today-length')).toHaveText('10 min');
+  // With a Chess.com name the play day is offered as before.
+  await openApp(page, '#/account');
+  await page.getByTestId('chesscom-change').click();
+  await page.getByTestId('chesscom-input').fill('samplays');
+  await page.getByTestId('chesscom-check').click();
+  await page.getByTestId('chesscom-confirm').click();
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('start-play')).toBeVisible();
+});
+
+test('a started training does not promise games the person has not got', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await page.getByTestId('start-session').click();
+  await expect(page.getByTestId('end-block')).toBeVisible();
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('resume-session')).toBeVisible();
+  await expect(page.getByTestId('block-apply')).not.toContainText('own games');
+});
+
+test('What is saved has an address of its own, for someone who has never opened the app', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./#/about');
+  await expect(page.getByTestId('what-is-saved')).toContainText('What is counted');
+  await expect(page.getByTestId('what-is-saved')).toContainText('how far the tour got');
+  await expect(page.getByTestId('what-is-saved')).toContainText('whether Chess.com is linked');
+  await expect(page.getByTestId('what-is-saved')).toContainText('not affiliated with Chess.com or Lichess');
+  await page.getByTestId('about-back').click();
+  await expect(page.getByTestId('welcome')).toContainText('A daily count of use is kept');
+});
+
+test('a guest deletes the counts kept for the browser', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await hide(page);
+  const rows = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).usage).length);
+  await expect.poll(rows, { timeout: 20_000 }).toBe(1);
+  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }));
+  await openApp(page, '#/about');
+  await page.getByTestId('delete-counts').click();
+  await expect(page.getByTestId('counts-deleted')).toBeVisible();
+  expect(await rows()).toBe(0);
+});
+
+test('a position opened and left unanswered does not empty Progress', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
+  await openApp(page, '#/progress');
+  await expect(page.getByTestId('progress-start')).toBeVisible();
+  await expect(page.getByTestId('progress-home')).not.toContainText('New positions only');
+});
+
+test('an account whose database cannot be opened is told so, with a way to try again, not left on a blank page', async ({ page }) => {
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
+  await page.addInitScript(() => {
+    Object.defineProperty(IDBFactory.prototype, 'open', { configurable: true, value: () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    } });
+  });
+  await page.goto('./');
+  await page.getByTestId('tour-have-account').click();
+  await expect(page.getByTestId('open-error')).toContainText('could not open');
+  await expect(page.getByTestId('open-error').getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('the tour can be gone through with the keyboard alone, and says what happens', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'a keyboard is a desktop matter');
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').focus();
+  await page.keyboard.press('Enter');
+  const step = page.getByTestId('tour-step');
+  await expect(step).toHaveAttribute('data-step', '2');
+  // The step's heading has the focus, the board says where the pieces are, and what is said is announced.
+  await expect(page.locator('h1.tour-ask')).toBeFocused();
+  await expect(step.locator('.board')).toHaveAttribute('aria-label', /White: king g2, queen e2/);
+  await expect(step.locator('.tour-say')).toHaveAttribute('role', 'status');
+  await page.getByTestId('tour-show').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('tour-solved')).toHaveText('Checkmate.');
+  await page.getByTestId('tour-continue').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Ten minutes a day' })).toBeFocused();
+  await page.getByTestId('tour-continue').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Play on Chess.com?' })).toBeFocused();
+  // Typing in the name field keeps the focus in it.
+  await page.getByTestId('chesscom-input').fill('sam');
+  await page.getByTestId('chesscom-input').press('x');
+  await expect(page.getByTestId('chesscom-input')).toBeFocused();
+  await page.getByTestId('chesscom-skip').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('today')).toBeVisible();
+});
+
+test('after a wrong move the two buttons share one row (a style added for the admin page once stacked them)', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  const show = await page.getByRole('button', { name: 'Show the answer' }).boundingBox();
+  const again = await page.getByRole('button', { name: 'Try again' }).boundingBox();
+  // In one row: their middles are level (the two are of different heights).
+  expect(Math.abs(show!.y + show!.height / 2 - (again!.y + again!.height / 2))).toBeLessThan(3);
+  expect(again!.x).toBeGreaterThan(show!.x + show!.width - 1);
+});
+
+test('a lesson\'s clock counts up and never says the time is up; inside a training the topic page does not offer its check', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await page.getByTestId('start-session').click();
+  await expect(page.getByTestId('lesson')).toBeVisible();
+  await expect(page.getByTestId('block-clock')).toHaveAttribute('aria-label', 'Time spent in this part');
+  await expect(page.getByTestId('block-clock')).toHaveAttribute('data-up', 'false');
+  await expect(page.getByTestId('end-block')).toHaveText('Next part');
+  await expect(page.getByTestId('start-check')).toHaveCount(0);
+});
+
+test('the Chess.com step takes the name as people paste it, and a slow Chess.com is said in plain words', async ({ page }) => {
+  await mockChessCom(page);
+  await page.route('**/api.chess.com/pub/player/slowpoke', (r) => r.abort('timedout'));
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/account');
+  await page.getByTestId('chesscom-change').click();
+  await page.getByTestId('chesscom-input').fill('https://www.chess.com/member/SamPlays');
+  await page.getByTestId('chesscom-check').click();
+  await expect(page.getByTestId('chesscom-found')).toContainText('samplays');
+  await page.getByTestId('chesscom-not-me').click();
+  await page.getByTestId('chesscom-input').fill('@SamPlays ');
+  await page.getByTestId('chesscom-check').click();
+  await expect(page.getByTestId('chesscom-found')).toContainText('samplays');
+  await page.getByTestId('chesscom-not-me').click();
+  await page.getByTestId('chesscom-input').fill('slowpoke');
+  await page.getByTestId('chesscom-check').click();
+  await expect(page.getByTestId('chesscom-error')).toHaveText('Chess.com could not be reached. Check the connection and try again.');
 });

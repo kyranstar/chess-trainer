@@ -1,3 +1,4 @@
+import { isAdminLike } from '../account/role';
 import { type ReactNode, useState } from 'react';
 import { go, href } from '../app/router';
 import { type Learner, useDb, useOnline } from '../app/store';
@@ -138,7 +139,8 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
   const linkButton = firstLink && (
     <a key="link" className="button primary big" data-testid="open-link-main" href={firstLink.url} target="_blank" rel="noreferrer" onClick={() => void open(firstLink)}>Open the lesson on {providerName(firstLink)}</a>
   );
-  const checkButton = (main: boolean) => status.assessable && (
+  // Inside a day's training the check is not offered: it comes on a later day, and the card above says so.
+  const checkButton = (main: boolean) => !embedded && status.assessable && (
     <button className={main ? 'primary big' : 'big'} data-testid="start-check" onClick={() => setMode({ kind: 'check' })}>
       {label === 'Learned' ? 'Take another check' : label === 'Check due' ? 'Take the check' : 'Skip ahead with a pre-test'}
     </button>
@@ -176,7 +178,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
           {concept.links.map((l) => (
             <div className="resource" key={l.url}>
               <p className="resource-title">{l.title}</p>
-              <p className="muted">{providerName(l)}{l.author ? `, ${l.author}` : ''}{l.level ? `, level ${l.level}` : ''}. {l.access[0]!.toUpperCase()}{l.access.slice(1)}.{l.note ? ` ${l.note}` : ''}</p>
+              <p className="muted">{providerName(l)}{l.author ? `, ${l.author}` : ''}{l.level ? `, level ${l.level}` : ''}. {l.access[0]!.toUpperCase()}{l.access.slice(1)}.{l.note && isAdminLike() ? ` ${l.note}` : ''}</p>
               <a className="button" href={l.url} target="_blank" rel="noreferrer" data-testid="open-link" onClick={() => void open(l)}>Open on {providerName(l)}</a>
               {l.fallbackUrl && l.fallbackUrl !== l.url && (
                 <p className="definition-small">If the link fails: <a href={l.fallbackUrl} target="_blank" rel="noreferrer" onClick={() => void open(l)}>the {l.sourceId === 'lichess-practice' ? 'study' : 'course page'}</a>.</p>

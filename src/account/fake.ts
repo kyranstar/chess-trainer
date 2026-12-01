@@ -154,6 +154,22 @@ export function fakeAccountService(): AccountService {
       tell({ kind: 'signed-out', deletedUid: uid });
       return 'done';
     },
+    async deleteCounts() {
+      const uid = me() ?? localStorage.getItem(FAKE_ANON_KEY);
+      if (!uid) return 0;
+      const s = read();
+      const before = Object.keys(s.usage).length;
+      s.usage = Object.fromEntries(Object.entries(s.usage).filter(([, r]) => r.uid !== uid));
+      write(s);
+      return before - Object.keys(s.usage).length;
+    },
+    async pruneUsage(beforeDayNum, max = 300) {
+      const s = read();
+      const old = Object.entries(s.usage).filter(([, r]) => r.dayNum < beforeDayNum).slice(0, max);
+      for (const [id] of old) delete s.usage[id];
+      write(s);
+      return old.length;
+    },
     async listProfiles() {
       return read().profiles;
     },

@@ -494,7 +494,7 @@ export function GamesImport() {
         {sync.analysing ? ` Analysing games on this device: ${sync.analysing.done} of ${sync.analysing.total} done; it continues while the app is open.` : ''}
         {sync.engineError ? ` The in-app engine could not start (${sync.engineError}).` : ''}
       </p>
-      <p className="definition-small">Changing the username removes the games fetched for the previous one. Your device asks Chess.com’s public API directly for your own public games and ratings. Nothing is sent anywhere else, and analysis happens here with a small built-in engine.</p>
+      <p className="definition-small">Changing the username removes the games fetched for the previous one. Your device asks Chess.com’s public API directly for your own public games and ratings, and analysis happens here with a small built-in engine. If you are signed in, the games are part of the copy saved to your account.</p>
     </section>
   );
 }

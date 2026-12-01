@@ -91,7 +91,7 @@ function StartCard() {
   return (
     <section className="pcard is-static" data-testid="progress-start">
       <span className="pcard-title">Nothing to show yet</span>
-      <span className="pcard-empty">Your numbers appear here once you have practised: what you solve, what you miss, and what sticks.</span>
+      <span className="pcard-empty">Results appear here after your first training.</span>
       <a className="button primary" href={href('today')}>Start today’s training</a>
     </section>
   );
@@ -122,8 +122,10 @@ export function ProgressHome({ learner }: { learner: Learner }) {
   const due = useDueReviews(learner.reviews, now);
   const dueFromGames = due.filter((r) => r.itemId.startsWith('pos:') || r.itemId.startsWith('game:')).length;
   // A card is shown once it has something in it (ADR-066): nobody is met by a page of "none yet".
-  const practised = learner.attempts.length > 0 || learner.events.length > 0;
-  const trained = learner.attempts.some((a) => a.exerciseKind === 'sense' || a.exerciseKind === 'own-move' || a.exerciseKind === 'puzzle');
+  // A position opened and left unanswered is not practice: it must not swap the starting card for empty headings.
+  const answered = learner.attempts.filter((a) => a.outcome !== 'skipped');
+  const practised = answered.length > 0 || learner.events.length > 0;
+  const trained = answered.some((a) => a.exerciseKind === 'sense' || a.exerciseKind === 'own-move' || a.exerciseKind === 'puzzle');
   return (
     <div className="page progress" data-testid="progress-home">
       <h1>Progress</h1>

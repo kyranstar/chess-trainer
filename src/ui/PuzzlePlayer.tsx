@@ -291,7 +291,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
               {/* Standing on the move that decides the line, what happened there is said in the number's place: nothing under it moves. */}
               {reply?.wp !== undefined && !shown.note && (
                 <p className="wrong-eval" data-testid="wrong-eval" data-score={Math.round(reply.wp)}>
-                  {evalText(reply.wp)} for you{bestHere !== null && bestHere > reply.wp ? `; the best move gives ${evalText(bestHere)}` : ''}.
+                  {reply.wp <= 0 ? 'Mate against you' : reply.wp >= 100 ? 'Mate for you' : `${evalText(reply.wp)} for you`}{bestHere !== null && bestHere > reply.wp ? `; the best move gives ${bestHere >= 100 ? 'mate' : evalText(bestHere)}` : ''}.
                 </p>
               )}
               {shown.note}

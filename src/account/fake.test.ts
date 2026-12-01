@@ -144,6 +144,21 @@ describe('the stand-in account service', () => {
     expect((await svc.listUsage(0, 2)).map((r) => r.dayNum)).toEqual([102, 101]);
   });
 
+  it('a guest deletes the counts kept under their id, and only those', async () => {
+    const svc = fakeAccountService();
+    const id = (await svc.countId())!;
+    await svc.writeUsage([row(id, 100, { guest: true }), row('someone-else', 100)]);
+    expect(await svc.deleteCounts()).toBe(1);
+    expect(Object.values(server().usage).map((r) => r.uid)).toEqual(['someone-else']);
+  });
+
+  it('pruneUsage removes rows before a day and says how many', async () => {
+    const { svc } = await signedIn('owner@example.com');
+    await svc.writeUsage([row('u1', 10), row('u1', 20), row('u1', 30)]);
+    expect(await svc.pruneUsage(25)).toBe(2);
+    expect((await svc.listUsage(0)).map((r) => r.dayNum)).toEqual([30]);
+  });
+
   it('another device of a deleted account: signed in, no profile, known here before, so signed out with deletedUid', async () => {
     const { svc, access } = await signedIn('pat@example.com');
     const uid = (access as { uid: string }).uid;

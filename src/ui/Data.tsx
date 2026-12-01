@@ -274,7 +274,8 @@ export function DataPanel({ learner }: { learner: Learner }) {
           ))}
           <li><a href="https://database.lichess.org/#puzzles" target="_blank" rel="noreferrer">Lichess puzzle database</a> and puzzle theme definitions: CC0.</li>
           <li>Board and rules: chessground and chessops by Lichess, GPL-3.0-or-later. This app is licensed GPL-3.0-or-later. <a href="./source.tar.gz">Download the source of this build</a> (available where the app is hosted).</li>
-          <li>Typefaces: Atkinson Hyperlegible Next and Literata, SIL Open Font License 1.1.</li>
+          <li>Pieces: the cburnett set by Colin M. L. Burnett, GPL-2.0-or-later. Engine: Stockfish, GPL-3.0 (see <a href="./engine/PROVENANCE.md">its provenance</a>).</li>
+          <li>Typefaces: Atkinson Hyperlegible Next, Literata, Inter and Space Grotesk, SIL Open Font License 1.1.</li>
         </ul>
         <p className="definition-small">Chess Trainer {__APP_VERSION__}. Lessons on Chess.com, Chessreps and Lichess are linked, never copied.</p>
       </section>

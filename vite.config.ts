@@ -6,7 +6,8 @@ import { APP_DESCRIPTION, socialTags } from './src/app/socialTags';
 
 export default defineConfig({
   base: './',
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // A published build carries its commit ("0.1.0+11f04bb"), so the admin page can tell builds apart.
+  define: { __APP_VERSION__: JSON.stringify(process.env.VITE_BUILD ? `${pkg.version}+${process.env.VITE_BUILD}` : pkg.version) },
   // One eagerly loaded bundle is deliberate: the whole app must be precached for offline use.
   build: { chunkSizeWarningLimit: 800 },
   plugins: [

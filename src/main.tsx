@@ -33,6 +33,12 @@ function Root() {
   return <App updateReady={ready} applyUpdate={() => applyUpdate()} />;
 }
 
+// A page brought back whole from the browser's back/forward cache (Back from Google's sign-in
+// page, in Safari) has promises that will never settle and buttons left disabled: start it again.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) window.location.reload();
+});
+
 // Ask once for durable storage; browsers grant it by their own heuristics (no prompt on iOS).
 void navigator.storage?.persist?.();
 

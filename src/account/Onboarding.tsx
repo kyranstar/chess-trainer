@@ -5,7 +5,7 @@
  * itself (the welcome screen and the tour) is in Tour.tsx.
  */
 import Dexie from 'dexie';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { backupFileName, exportBackup, serializeBackup } from '../db/backup';
 import { openDb, setMeta, type TrainerDB } from '../db/db';
 import { CHESSCOM_API } from '../games/chesscom';
@@ -138,8 +138,15 @@ export function Restoring() {
 
 interface Player { username: string; name: string | null; avatar: string | null; ratings: { label: string; value: number }[] }
 
+/** The name as people give it: typed, with an @, or as the address of their Chess.com page. */
+export function chesscomName(typed: string): string {
+  const t = typed.trim();
+  const fromAddress = /chess\.com\/(?:member|players?|stats\/[a-z]+\/[a-z]+|profile)\/([^/?#\s]+)/i.exec(t)?.[1];
+  return (fromAddress ?? t).replace(/^@/, '').trim().toLowerCase();
+}
+
 async function lookUp(name: string): Promise<Player | 'none'> {
-  const base = `${CHESSCOM_API}/${encodeURIComponent(name.trim().toLowerCase())}`;
+  const base = `${CHESSCOM_API}/${encodeURIComponent(chesscomName(name))}`;
   const opts: RequestInit = { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15_000) };
   const res = await fetch(base, opts);
   if (res.status === 404) return 'none';
@@ -149,7 +156,7 @@ async function lookUp(name: string): Promise<Player | 'none'> {
   const ratings = ([['Rapid', 'chess_rapid'], ['Blitz', 'chess_blitz'], ['Daily', 'chess_daily']] as const)
     .map(([label, key]) => ({ label, value: stats[key]?.last?.rating }))
     .filter((r): r is { label: 'Rapid' | 'Blitz' | 'Daily'; value: number } => typeof r.value === 'number');
-  return { username: p.username ?? name.trim().toLowerCase(), name: p.name ?? null, avatar: p.avatar ?? null, ratings };
+  return { username: p.username ?? chesscomName(name), name: p.name ?? null, avatar: p.avatar ?? null, ratings };
 }
 
 /** Find a Chess.com account and confirm it by its name and ratings. Used on first open and on the Account page. */
@@ -166,28 +173,34 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState<Player | null>(null);
+  // As a screen of its own (the tour), its heading takes the focus once, when it appears.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   async function check() {
     if (!name.trim()) return;
     setBusy(true);
     setError(null);
     try {
       const p = await lookUp(name);
-      if (p === 'none') setError(`No Chess.com player is called “${name.trim()}”.`);
+      if (p === 'none') setError(`No Chess.com player is called “${chesscomName(name)}”.`);
       else setFound(p);
     } catch (e) {
-      setError(e instanceof TypeError ? 'Chess.com could not be reached. Check the connection and try again.' : (e as Error).message);
+      // No answer in time, or no connection: said in one plain sentence, not in the browser's own words.
+      const silent = e instanceof TypeError || ['AbortError', 'TimeoutError'].includes((e as { name?: string }).name ?? '');
+      setError(silent ? 'Chess.com could not be reached. Check the connection and try again.' : (e as Error).message);
     } finally {
       setBusy(false);
     }
   }
   async function confirm(p: Player) {
     await setMeta(db, 'chesscom.username', p.username);
-    if (service && uid) void service.saveProfile(uid, { chesscom: p.username }).catch(() => {});
+    // The profile notes that Chess.com is linked, not the name (ADR-066): the name stays in the person's own data.
+    if (service && uid) void service.saveProfile(uid, { chesscom: 'linked' }).catch(() => {});
     onDone();
   }
   return (
     <div className="link-chesscom" data-testid="link-chesscom">
-      {!compact && <h1>{heading}</h1>}
+      {!compact && <h1 ref={title} tabIndex={-1}>{heading}</h1>}
       {!compact && <p className="lede">{lede}</p>}
       {found ? (
         <>
@@ -210,7 +223,7 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
             <span>Chess.com username</span>
             <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={name} data-testid="chesscom-input" onChange={(e) => setName(e.target.value)} />
           </label>
-          {error && <p className="note is-error" data-testid="chesscom-error">{error}</p>}
+          {error && <p className="note is-error" role="alert" data-testid="chesscom-error">{error}</p>}
           <button className="primary big" type="submit" data-testid="chesscom-check" disabled={busy || !name.trim()}>{busy ? 'Looking…' : 'Find me'}</button>
         </form>
       )}

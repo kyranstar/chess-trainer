@@ -43,7 +43,7 @@ export function Welcome({ service, error, onTry, onAbout }: { service: AccountSe
       <div className="welcome-board" aria-hidden>
         <Board fen={TOUR_POSITION.fen} orientation="white" movable={null} label="A position from the practice" />
       </div>
-      {(failed ?? error) && <p className="note is-error" data-testid="sign-in-error">{failed ?? error}</p>}
+      {(failed ?? error) && <p className="note is-error" role="alert" data-testid="sign-in-error">{failed ?? error}</p>}
       {storage === 'page' && <p className="note" data-testid="storage-warning">This browser is not keeping data (a private window, or site data blocked). You can try the app, but your progress will not be kept.</p>}
       {storage === 'none' && <p className="note is-error" data-testid="storage-none">This browser cannot keep anything for the app (site data is blocked), so it cannot run here. Open it in an ordinary window, or allow site data for this page.</p>}
       <button className="primary big" data-testid="tour-try" disabled={storage === 'none'} onClick={onTry}>Try a position</button>
@@ -52,7 +52,7 @@ export function Welcome({ service, error, onTry, onAbout }: { service: AccountSe
         setFailed(null);
         service.signIn().catch((e: Error) => setFailed(e.message)).finally(() => setBusy(false));
       }}>I have an account</button>
-      <p className="muted small welcome-foot">Free. No account needed.{onAbout && <> <button className="link" data-testid="tour-about" onClick={onAbout}>What is saved</button></>}</p>
+      <p className="muted small welcome-foot">Free. No account needed. A daily count of use is kept.{onAbout && <> <button className="link" data-testid="tour-about" onClick={onAbout}>What is saved</button></>}</p>
     </Screen>
   );
 }
@@ -63,6 +63,27 @@ function Dots({ step }: { step: 2 | 3 | 4 }) {
       {[2, 3, 4].map((n) => <span key={n} className={n <= step ? 'is-on' : ''} />)}
     </span>
   );
+}
+
+const PIECE_NAME: Record<string, string> = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+
+/** The position in words, read off the FEN: "White: king g2, queen e2, …. Black: …". For someone who cannot see the board. */
+export function positionInWords(fen: string): string {
+  const side: Record<'White' | 'Black', string[]> = { White: [], Black: [] };
+  fen.split(' ')[0]!.split('/').forEach((row, r) => {
+    let file = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) {
+        file += Number(ch);
+        continue;
+      }
+      side[ch === ch.toUpperCase() ? 'White' : 'Black'].push(`${PIECE_NAME[ch.toLowerCase()]} ${'abcdefgh'[file]}${8 - r}`);
+      file++;
+    }
+  });
+  // By kind, kings first; within a kind by square, a to h.
+  const order = (list: string[]) => ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].flatMap((n) => list.filter((p) => p.startsWith(n)).sort((x, y) => x.slice(-2).localeCompare(y.slice(-2))));
+  return `White: ${order(side.White).join(', ')}. Black: ${order(side.Black).join(', ')}.`;
 }
 
 function Position({ onNext }: { onNext: () => void }) {
@@ -76,7 +97,10 @@ function Position({ onNext }: { onNext: () => void }) {
   const [resetKey, setResetKey] = useState(0);
   const n = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  // The screen changed: a keyboard or a screen reader starts at its heading, not at the top of the document.
+  useEffect(() => heading.current?.focus(), []);
 
   function play(uci: Uci) {
     const pos = positionFromFen(start);
@@ -104,22 +128,25 @@ function Position({ onNext }: { onNext: () => void }) {
   return (
     <>
       <div className="tour-board">
-        <Board fen={fen} orientation="white" movable={solved || locked ? null : 'white'} lastMove={last} onMove={play} resetKey={resetKey} flash={flash} />
+        <Board fen={fen} orientation="white" movable={solved || locked ? null : 'white'} lastMove={last} onMove={play} resetKey={resetKey} flash={flash} label={`Chess board. ${positionInWords(fen)}`} />
       </div>
-      {solved ? (
-        <div className="tour-say">
+      {/* Said aloud as it changes: the board gives a screen reader nothing by itself. */}
+      <div className="tour-say" role="status">
+        {solved ? (
           <p className="tour-verdict" data-testid="tour-solved">Checkmate.</p>
-        </div>
-      ) : (
-        <div className="tour-say">
-          <p className="tour-ask">White to move. Checkmate in one.</p>
-          <p className="muted">{misses === 0 ? 'Tap a piece, then the square it goes to.' : 'Not mate. Try another move.'}</p>
-        </div>
-      )}
+        ) : (
+          <>
+            <h1 className="tour-ask" ref={heading} tabIndex={-1}>White to move. Checkmate in one.</h1>
+            <p className="muted">{misses === 0 ? 'Tap a piece, then the square it goes to.' : 'Not mate. Try another move.'}</p>
+          </>
+        )}
+      </div>
       <div className="tour-actions">
+        {/* The answer can be shown from the start: the board cannot be played without a pointer, and nobody should be stuck here.
+            It is a quiet link until two moves have missed, then a button. */}
         {solved
           ? <button className="primary big" data-testid="tour-continue" onClick={onNext}>Continue</button>
-          : misses >= 2 && <button className="big" data-testid="tour-show" disabled={locked} onClick={() => play(TOUR_POSITION.answer)}>Show the answer</button>}
+          : <button className={misses >= 2 ? 'big' : 'link quiet-link'} data-testid="tour-show" data-offered={misses >= 2} disabled={locked} onClick={() => play(TOUR_POSITION.answer)}>Show the answer</button>}
       </div>
     </>
   );
@@ -128,13 +155,22 @@ function Position({ onNext }: { onNext: () => void }) {
 const DAY = [
   { name: 'Learn', what: 'A short lesson' },
   { name: 'Practise', what: 'Positions to solve, harder as you get them right' },
-  { name: 'Check', what: 'A few new ones, to see what stuck' },
+  { name: 'Test', what: 'A few new ones, to see what stuck' },
 ];
 
 /** Screens two to four. `onDone` is called when the tour is finished or left. */
 export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
   const [step, setStep] = useState<2 | 3 | 4>(2);
-  useEffect(() => setTourStep(step), [step]);
+  useEffect(() => {
+    setTourStep(step);
+    // A step starts at its top, wherever the screen before it had been scrolled to.
+    window.scrollTo(0, 0);
+  }, [step]);
+  /** The heading of a step takes the focus when the step appears. */
+  const dayHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (step === 3) dayHeading.current?.focus();
+  }, [step]);
   const finish = () => {
     setTourStep(4);
     onDone();
@@ -149,7 +185,7 @@ export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
         {step === 2 && <Position onNext={() => setStep(3)} />}
         {step === 3 && (
           <>
-            <h1>Ten minutes a day</h1>
+            <h1 ref={dayHeading} tabIndex={-1}>Ten minutes a day</h1>
             <ol className="tour-day">
               {DAY.map((d, i) => (
                 <li key={d.name}><span className="tour-num" aria-hidden>{i + 1}</span><span><strong>{d.name}</strong><span className="muted">{d.what}</span></span></li>
@@ -159,7 +195,7 @@ export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
             <div className="tour-actions"><button className="primary big" data-testid="tour-continue" onClick={() => setStep(4)}>Continue</button></div>
           </>
         )}
-        {step === 4 && <LinkChessCom db={db} onDone={finish} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Practice is built from your own games." />}
+        {step === 4 && <LinkChessCom db={db} onDone={finish} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Positions from your games are added to practice." />}
       </div>
     </div>
   );

@@ -118,6 +118,44 @@ describe('the Firebase account service on the emulators', () => {
     expect((await svc.listUsage(TODAY - 2)).map((r) => TODAY - r.dayNum).sort()).toEqual([0, 1, 2]);
   });
 
+  it('deleting someone\'s saved progress removes every chunk, whatever its manifest claims', async () => {
+    const friend = await signedIn('sam@example.com', 'sub-sam13');
+    const uid = (friend.access as { uid: string }).uid;
+    await friend.svc.copyStore(uid).write(0, { rev: 1, chunks: 3, bytes: 9, sha256: 'x', exportTime: '2026-11-20T01:00:00Z', deviceId: 'd', appVersion: 't', schemaVersion: 4 }, ['abc', 'def', 'ghi']);
+    // A manifest that understates what is stored (it is not validated by the rules).
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'users', uid, 'copy', 'manifest'), { rev: 2, chunks: 1, bytes: 3, exportTime: '2026-11-20T01:00:00Z' }));
+    const { svc } = await signedIn('owner@example.com', 'sub-owner5');
+    await svc.deleteCopyOf(uid);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const i of ['0', '1', '2']) expect((await getDoc(doc(ctx.firestore(), 'users', uid, 'copy', 'manifest', 'chunks', i))).exists()).toBe(false);
+      expect((await getDoc(doc(ctx.firestore(), 'users', uid, 'copy', 'manifest'))).exists()).toBe(false);
+    });
+  });
+
+  it('a guest deletes the counts kept under their id, and only those', async () => {
+    const guest = service();
+    const id = (await guest.countId())!;
+    await guest.writeUsage([row(id), row(id, { dayNum: TODAY - 1, since: TODAY - 1 })]);
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'usage', `other_${TODAY}_abcd1234`), row('other')));
+    expect(await guest.deleteCounts()).toBe(2);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      expect((await getDoc(doc(ctx.firestore(), 'usage', `${id}_${TODAY}_abcd1234`))).exists()).toBe(false);
+      expect((await getDoc(doc(ctx.firestore(), 'usage', `other_${TODAY}_abcd1234`))).exists()).toBe(true);
+    });
+  });
+
+  it('the admin clears count rows older than a year, a few hundred at a time', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const back of [0, 364, 366, 500]) {
+        const r = row('someone', { dayNum: TODAY - back, since: TODAY - 600 });
+        await setDoc(doc(ctx.firestore(), 'usage', `someone_${r.dayNum}_abcd1234`), r);
+      }
+    });
+    const { svc } = await signedIn('owner@example.com', 'sub-owner6');
+    expect(await svc.pruneUsage(TODAY - 365)).toBe(2);
+    expect((await svc.listUsage(0)).map((r) => TODAY - r.dayNum).sort((a, b) => a - b)).toEqual([0, 364]);
+  });
+
   it('an account counts under its own id', async () => {
     const { svc, access } = await signedIn('sam@example.com', 'sub-sam5');
     expect(await svc.countId()).toBe((access as { uid: string }).uid);
