@@ -116,7 +116,7 @@ function Position({ onNext }: { onNext: () => void }) {
 }
 
 const DAY = [
-  { name: 'Learn', what: 'A short lesson from a classic book' },
+  { name: 'Learn', what: 'A short lesson' },
   { name: 'Practise', what: 'Positions to solve, harder as you get them right' },
   { name: 'Check', what: 'A few new ones, to see what stuck' },
 ];
