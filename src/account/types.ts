@@ -70,6 +70,8 @@ export interface AccountService {
   onAccess(cb: (a: Access) => void): () => void;
   /** Asks the server again (after coming back online). */
   recheck(): void;
+  /** A sign-in started on this device (a redirect to Google and back) has not been answered yet. */
+  pending(): boolean;
   signIn(): Promise<void>;
   signOut(): Promise<void>;
   saveProfile(uid: string, p: Partial<Profile>): Promise<void>;

@@ -1,26 +1,23 @@
 /**
- * The screens in front of the app when accounts are on (ADR-063): install first (where an
- * installed app has its own storage), welcome and sign-in, not on the list, and the first open
- * of an invited account (hello, install where the browser offers it, Chess.com). They say
- * nothing about accounts, copies or databases unless something needs attention.
+ * Screens in front of the app when accounts are on, and pieces they share with the tour and
+ * the Account page (ADR-063, ADR-066): the splash, a blocked account, a sign-in that could not
+ * be checked, bringing progress in, the install steps, and linking Chess.com. The way in
+ * itself (the welcome screen and the tour) is in Tour.tsx.
  */
 import Dexie from 'dexie';
 import { type ReactNode, useEffect, useState } from 'react';
 import { backupFileName, exportBackup, serializeBackup } from '../db/backup';
 import { openDb, setMeta, type TrainerDB } from '../db/db';
 import { CHESSCOM_API } from '../games/chesscom';
-import { accountDbName, LEGACY_DB, LEGACY_OWNER_KEY } from './device';
-import { BROWSER_OK_KEY, installPrompt, onInstallPromptChange, platform } from './install';
-import { currentLook, LOOK_SETTING, type LookId } from '../ui/looks';
-import { LookPicker } from '../ui/LookPicker';
+import { accountDbName, dbKey, LEGACY_DB, LEGACY_OWNER_KEY } from './device';
 import type { AccountService } from './types';
 
-function AppMark() {
+export function AppMark() {
   return <img className="onboard-mark" src="icon.svg" alt="" width={64} height={64} />;
 }
 
-function Screen({ testid, children }: { testid: string; children: ReactNode }) {
-  return <div className="page onboard" data-testid={testid}>{children}</div>;
+export function Screen({ testid, children, className = '' }: { testid: string; children: ReactNode; className?: string }) {
+  return <div className={`page onboard ${className}`.trim()} data-testid={testid}>{children}</div>;
 }
 
 export function Splash() {
@@ -69,50 +66,11 @@ export function InstallSteps({ mac = false }: { mac?: boolean }) {
   );
 }
 
-/** iPhone, iPad and Safari on the Mac: install before signing in, so sign-in happens once, in the installed app. */
-export function InstallFirst({ onBrowser }: { onBrowser: () => void }) {
-  const mac = platform() === 'mac-safari';
-  return (
-    <Screen testid="install-first">
-      <AppMark />
-      <h1>{mac ? 'Add Chess Trainer to your Dock' : 'Add Chess Trainer to your Home Screen'}</h1>
-      <p className="lede">It opens like an app, works offline, and you sign in once, there.</p>
-      <InstallSteps mac={mac} />
-      <button className="link quiet-link" data-testid="install-browser" onClick={() => {
-        try {
-          localStorage.setItem(BROWSER_OK_KEY, '1');
-        } catch {
-          // Storage blocked: the guide shows again next time, nothing else changes.
-        }
-        onBrowser();
-      }}>Use it in the browser instead</button>
-    </Screen>
-  );
-}
-
-export function Welcome({ service, error }: { service: AccountService; error?: string }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-  return (
-    <Screen testid="welcome">
-      <AppMark />
-      <h1>Chess Trainer</h1>
-      <p className="lede">A lesson, practice from your own games, and a check on what stuck. About half an hour a day.</p>
-      {(failed ?? error) && <p className="note is-error" data-testid="sign-in-error">{failed ?? error}</p>}
-      <button className="primary big" data-testid="sign-in" disabled={busy} onClick={() => {
-        setBusy(true);
-        setFailed(null);
-        service.signIn().catch((e: Error) => setFailed(e.message)).finally(() => setBusy(false));
-      }}>Continue with Google</button>
-      <p className="muted small">By invitation. Your progress is saved to your account in Kyran’s Firebase project.</p>
-    </Screen>
-  );
-}
-
 async function ownDb(uid: string): Promise<TrainerDB | null> {
   let name = accountDbName(uid);
   try {
     if (localStorage.getItem(LEGACY_OWNER_KEY) === uid) name = LEGACY_DB;
+    else name = localStorage.getItem(dbKey(uid)) ?? name;
   } catch {
     // Storage blocked: only the account's own database is looked for.
   }
@@ -134,19 +92,21 @@ async function downloadBackup(db: TrainerDB): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function NotInvited({ service, uid, email }: { service: AccountService; uid: string; email: string }) {
+/** An address the admin has blocked (or one Google has not verified): nothing of the app, but the person's own practice can be taken away. */
+export function Blocked({ service, uid, email }: { service: AccountService; uid: string; email: string }) {
   const [own, setOwn] = useState<TrainerDB | null>(null);
   useEffect(() => {
     void ownDb(uid).then(setOwn);
   }, [uid]);
   return (
-    <Screen testid="not-invited">
+    <Screen testid="blocked">
       <AppMark />
-      <h1>Not on the list yet</h1>
-      <p className="lede"><strong>{email}</strong> isn’t on the list for Chess Trainer. Ask Kyran to add it.</p>
+      <h1>This account can’t use Chess Trainer</h1>
+      <p className="lede"><strong>{email}</strong> has been blocked by the person who runs the app.</p>
       <div className="actions stack">
-        <button className="primary big" data-testid="switch-account" onClick={() => void service.signOut().then(() => service.signIn())}>Use another account</button>
+        <button className="primary big" data-testid="switch-account" onClick={() => void service.signOut().then(() => service.signIn()).catch(() => {})}>Use another account</button>
         {own && <button className="big" data-testid="download-own" onClick={() => void downloadBackup(own)}>Download your progress</button>}
+        <button className="big" data-testid="blocked-leave" onClick={() => void service.signOut()}>Go on without an account</button>
       </div>
     </Screen>
   );
@@ -193,10 +153,14 @@ async function lookUp(name: string): Promise<Player | 'none'> {
 }
 
 /** Find a Chess.com account and confirm it by its name and ratings. Used on first open and on the Account page. */
-export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = false }: {
-  db: TrainerDB; service: AccountService; uid: string; onDone: () => void; skipLabel: string;
+export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = false, heading = 'Your Chess.com account', lede = 'Your games come in by themselves, and practice is built from them.' }: {
+  db: TrainerDB;
+  /** The account whose profile also notes the link; a guest has none. */
+  service?: AccountService; uid?: string;
+  onDone: () => void; skipLabel: string;
   /** Inside the Account page: no heading of its own. */
   compact?: boolean;
+  heading?: string; lede?: string;
 }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -218,13 +182,13 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
   }
   async function confirm(p: Player) {
     await setMeta(db, 'chesscom.username', p.username);
-    void service.saveProfile(uid, { chesscom: p.username }).catch(() => {});
+    if (service && uid) void service.saveProfile(uid, { chesscom: p.username }).catch(() => {});
     onDone();
   }
   return (
     <div className="link-chesscom" data-testid="link-chesscom">
-      {!compact && <h1>Your Chess.com account</h1>}
-      {!compact && <p className="lede">Your games come in by themselves, and practice is built from them.</p>}
+      {!compact && <h1>{heading}</h1>}
+      {!compact && <p className="lede">{lede}</p>}
       {found ? (
         <>
           <div className="player-card" data-testid="chesscom-found">
@@ -252,75 +216,5 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
       )}
       <button className="link quiet-link" data-testid="chesscom-skip" onClick={onDone}>{skipLabel}</button>
     </div>
-  );
-}
-
-export const lookAskedKey = (uid: string): string => `ct.lookAsked.${uid}`;
-
-/** Pick a look (ADR-064): on first open after hello, and once for accounts set up before looks existed. */
-export function LookStep({ db, uid, onDone }: { db: TrainerDB; uid: string; onDone: () => void }) {
-  const [look, setLook] = useState<LookId>(currentLook());
-  async function done() {
-    await setMeta(db, LOOK_SETTING, look);
-    try {
-      localStorage.setItem(lookAskedKey(uid), '1');
-    } catch {
-      // Storage blocked: the setting in the account is what counts.
-    }
-    onDone();
-  }
-  return (
-    <Screen testid="first-look">
-      <h1>Pick a look</h1>
-      <p className="lede">You can change it any time on your Account page.</p>
-      <LookPicker value={look} onPick={setLook} />
-      <button className="primary big" data-testid="look-continue" onClick={() => void done()}>Continue</button>
-    </Screen>
-  );
-}
-
-/** First open of an invited account: hello, a look, install where the browser offers it, Chess.com. */
-export function FirstOpen({ db, service, uid, name, onDone }: { db: TrainerDB; service: AccountService; uid: string; name: string; onDone: () => void }) {
-  const [step, setStep] = useState<'hello' | 'look' | 'install' | 'link'>('hello');
-  const [, bump] = useState(0);
-  useEffect(() => onInstallPromptChange(() => bump((x) => x + 1)), []);
-  const prompt = installPrompt();
-  const finish = () => {
-    try {
-      localStorage.setItem(`ct.onboarded.${uid}`, '1');
-    } catch {
-      // Storage blocked: the profile on the server remembers it.
-    }
-    void service.saveProfile(uid, { onboarded: true }).catch(() => {});
-    onDone();
-  };
-  if (step === 'hello') {
-    return (
-      <Screen testid="hello">
-        <AppMark />
-        <h1>Hi, {name}</h1>
-        <p className="lede">Welcome to Chess Trainer. Two quick steps and you’re in.</p>
-        <button className="primary big" data-testid="hello-continue" onClick={() => setStep('look')}>Continue</button>
-      </Screen>
-    );
-  }
-  if (step === 'look') return <LookStep db={db} uid={uid} onDone={() => setStep(prompt ? 'install' : 'link')} />;
-  if (step === 'install' && prompt) {
-    return (
-      <Screen testid="install-offer">
-        <AppMark />
-        <h1>Install the app</h1>
-        <p className="lede">It opens from your home screen and works offline.</p>
-        <div className="actions stack">
-          <button className="primary big" data-testid="install-now" onClick={() => void prompt().finally(() => setStep('link'))}>Install</button>
-          <button className="big" data-testid="install-later" onClick={() => setStep('link')}>Not now</button>
-        </div>
-      </Screen>
-    );
-  }
-  return (
-    <Screen testid="first-link">
-      <LinkChessCom db={db} service={service} uid={uid} onDone={finish} skipLabel="I don’t play on Chess.com" />
-    </Screen>
   );
 }

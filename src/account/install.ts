@@ -3,8 +3,9 @@
  *
  * An app added to the Home Screen on iPhone or iPad, and a Safari web app on the Mac, has its
  * own storage, separate from the browser's; on Android and in desktop Chrome the installed app
- * shares the browser's. So on the first kind the install step comes before sign-in, and sign-in
- * happens once, inside the installed app.
+ * shares the browser's. Since ADR-066 nobody is asked to install before trying the app: the
+ * guide is offered after sign-in and on the Account page, and says that on the first kind the
+ * installed app starts empty until the same account signs in there.
  */
 export type Platform = 'ios' | 'mac-safari' | 'android' | 'desktop';
 
@@ -18,20 +19,6 @@ export function platform(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> = 
 
 export function isInstalled(): boolean {
   return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-}
-
-export const BROWSER_OK_KEY = 'ct.browserOk';
-
-/** Install before signing in: a platform whose installed app has its own storage, not yet installed. */
-export function installFirst(): boolean {
-  const p = platform();
-  let browserOk = false;
-  try {
-    browserOk = localStorage.getItem(BROWSER_OK_KEY) === '1';
-  } catch {
-    // Storage blocked: ask again next time.
-  }
-  return (p === 'ios' || p === 'mac-safari') && !isInstalled() && !browserOk;
 }
 
 /** A phone, or the installed app: sign in by redirect, which works where popups do not. */

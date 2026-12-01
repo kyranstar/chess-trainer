@@ -35,6 +35,39 @@ export const guestDbName = (id: string): string => `${LEGACY_DB}:guest-${id}`;
 
 type Storage2 = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+let memory: Storage | null = null;
+function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => void m.set(k, String(v)),
+    removeItem: (k) => void m.delete(k),
+    key: (i) => [...m.keys()][i] ?? null,
+    clear: () => m.clear(),
+    get length() {
+      return m.size;
+    },
+  };
+}
+
+/** Whether this browser keeps what the app stores (it does not in some private windows, or with site data blocked). */
+export function storageKept(): boolean {
+  try {
+    localStorage.setItem('ct.probe', '1');
+    localStorage.removeItem('ct.probe');
+    return typeof indexedDB !== 'undefined';
+  } catch {
+    return false;
+  }
+}
+
+/** The device's storage; where the browser refuses to keep anything, one that lasts as long as the page, so the app can still be tried. */
+export function deviceStorage(): Storage {
+  if (storageKept()) return localStorage;
+  memory ??= memoryStorage();
+  return memory;
+}
+
 export function guestId(storage: Storage2 = localStorage): string | null {
   return storage.getItem(GUEST_KEY);
 }

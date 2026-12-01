@@ -1,27 +1,31 @@
 import { expect, type Page, test } from '@playwright/test';
-import { failPuzzle, openApp } from './helpers';
+import { failPuzzle, openApp, playMove } from './helpers';
 
 /**
- * Accounts (ADR-063) on the stand-in account service (src/account/fake.ts): the build under
- * test has no Firebase config, and the fake is switched on by writing `ct.fake`.
+ * The way in and accounts (ADR-063, opened to anyone by ADR-066) on the stand-in account
+ * service (src/account/fake.ts): the build under test has no Firebase config, and the fake is
+ * switched on by writing `ct.fake`.
  */
 const ADMIN = 'owner@example.com';
 const SAM = 'sam@example.com';
+const EVE = 'eve@example.com';
 function state(extra: Record<string, unknown> = {}) {
-  return { signedIn: null, invites: [{ email: SAM, name: 'Sam', invitedAt: 1 }], admins: [ADMIN], profiles: [], copies: {}, ...extra };
+  return { signedIn: null, admins: [ADMIN], blocked: [EVE], profiles: [], copies: {}, usage: {}, ...extra };
 }
-/** Sets the fake "server" once per browser (a reload keeps what the app wrote) and who signs in. */
-async function fakeAccounts(page: Page, as: string, opts: { browserOk?: boolean; state?: Record<string, unknown>; askLook?: boolean } = {}) {
-  await page.addInitScript(([s, a, ok, ask]) => {
-    if (!localStorage.getItem('ct.fake')) localStorage.setItem('ct.fake', s as string);
-    localStorage.setItem('ct.fake.as', a as string);
-    if (ok) localStorage.setItem('ct.browserOk', '1');
-    // Accounts already past first open are asked for a look once (ADR-064); most tests are not about that.
-    if (!ask && !localStorage.getItem('ct.lookTested')) {
-      localStorage.setItem(`ct.lookAsked.fake-${String(a).toLowerCase()}`, '1');
-      localStorage.setItem('ct.lookTested', '1');
+const profileOf = (email: string, name: string) => ({ uid: `fake-${email}`, email, name, chesscom: null, createdAt: 1, lastSeenAt: Date.UTC(2026, 10, 19), appVersion: 't', onboarded: true, copyAt: null });
+/**
+ * Sets the fake "server" once per browser (a reload keeps what the app wrote) and who
+ * "Continue with Google" signs in as ('' makes the sign-in fail, as a closed popup does).
+ * `tourDone`: the device has been through the tour, so it opens on the welcome screen alone.
+ */
+async function fakeAccounts(page: Page, as: string, opts: { state?: Record<string, unknown>; tourDone?: boolean } = {}) {
+  await page.addInitScript(([s, a, done]) => {
+    if (!localStorage.getItem('ct.fake')) {
+      localStorage.setItem('ct.fake', s as string);
+      if (done) localStorage.setItem('ct.tour', '1');
     }
-  }, [JSON.stringify(opts.state ?? state()), as, opts.browserOk ?? true, opts.askLook ?? false] as const);
+    localStorage.setItem('ct.fake.as', a as string);
+  }, [JSON.stringify(opts.state ?? state()), as, opts.tourDone ?? false] as const);
 }
 async function mockChessCom(page: Page) {
   await page.route('**/api.chess.com/pub/player/samplays', (r) => r.fulfill({ json: { username: 'samplays', name: 'Sam P', avatar: undefined } }));
@@ -29,62 +33,303 @@ async function mockChessCom(page: Page) {
   await page.route('**/api.chess.com/pub/player/nobody-here', (r) => r.fulfill({ status: 404, json: { code: 0, message: 'not found' } }));
   await page.route('**/api.chess.com/pub/player/samplays/games/archives', (r) => r.fulfill({ json: { archives: [] } }));
 }
+/** "I have an account" on the welcome screen. */
 async function signIn(page: Page) {
   await page.goto('./#/today');
-  await page.getByTestId('sign-in').click();
+  await page.getByTestId('tour-have-account').click();
 }
-
-test('not invited sees only the list message', async ({ page }) => {
-  await fakeAccounts(page, 'eve@example.com');
-  await signIn(page);
-  await expect(page.getByTestId('not-invited')).toContainText('eve@example.com');
-  await expect(page.getByTestId('tab-today')).toHaveCount(0);
-});
-
-test('an invited friend: hello, Chess.com, greeting', async ({ page }) => {
-  await mockChessCom(page);
-  await fakeAccounts(page, SAM);
-  await signIn(page);
-  await expect(page.getByTestId('hello')).toContainText('Sam');
-  await page.getByTestId('hello-continue').click();
-  await page.getByTestId('look-continue').click();
-  await page.getByTestId('chesscom-input').fill('nobody-here');
-  await page.getByTestId('chesscom-check').click();
-  await expect(page.getByTestId('chesscom-error')).toBeVisible();
-  await page.getByTestId('chesscom-input').fill('samplays');
-  await page.getByTestId('chesscom-check').click();
-  await expect(page.getByTestId('chesscom-found')).toContainText('Sam P');
-  await expect(page.getByTestId('chesscom-found')).toContainText('900');
-  await page.getByTestId('chesscom-confirm').click();
+/** A new device taken through the tour to Today, as a guest. */
+async function tourToToday(page: Page) {
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await expect(page.getByTestId('tour-solved')).toBeVisible();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('chesscom-skip').click();
   await openApp(page, '#/today');
-  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening), Sam$/);
+}
+/** How many answers are recorded on this device, across every database of the app. */
+function attemptsOnDevice(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    let n = 0;
+    for (const info of await indexedDB.databases()) {
+      if (!info.name?.startsWith('chess-trainer')) continue;
+      n += await new Promise<number>((resolve) => {
+        const open = indexedDB.open(info.name!);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('attempts')) return resolve(0);
+          const count = db.transaction('attempts').objectStore('attempts').count();
+          count.onsuccess = () => {
+            db.close();
+            resolve(count.result);
+          };
+        };
+        open.onerror = () => resolve(0);
+      });
+    }
+    return n;
+  });
+}
+const overflowX = (page: Page) => page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
+
+test('a new device: a movable board in two taps, the mate, a day, Chess.com skipped, Today as a guest', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await expect(page.getByTestId('welcome')).toContainText('Chess Trainer');
+  await expect(page.getByTestId('welcome')).toContainText('No account needed');
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  // Tap one: the position. Tap two and three are the move itself.
+  await page.getByTestId('tour-try').click();
+  const step = page.getByTestId('tour-step');
+  await expect(step).toHaveAttribute('data-step', '2');
+  await expect(step).toContainText('Checkmate in one');
+  await expect(step.locator('.board')).toHaveAttribute('data-movable', 'white');
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  await playMove(step, 'e2e8');
+  await expect(page.getByTestId('tour-solved')).toHaveText('Checkmate.');
+  await page.getByTestId('tour-continue').click();
+  await expect(step).toHaveAttribute('data-step', '3');
+  await expect(step).toContainText('Learn');
+  await expect(step).toContainText('Practise');
+  await expect(step).toContainText('Check');
+  await page.getByTestId('tour-continue').click();
+  await expect(step).toHaveAttribute('data-step', '4');
+  await expect(step).toContainText('Play on Chess.com?');
+  await page.getByTestId('chesscom-skip').click();
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
+  // Nobody was asked to sign in on the way, and nothing was recorded by the tour.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).signedIn)).toBeNull();
+  expect(await attemptsOnDevice(page)).toBe(0);
+  // The tour does not come back.
   await page.reload();
   await expect(page.getByTestId('greeting')).toBeVisible();
-  await expect(page.getByTestId('hello')).toHaveCount(0);
-});
-
-test('skipping Chess.com still reaches Today', async ({ page }) => {
-  await fakeAccounts(page, SAM);
-  await signIn(page);
-  await page.getByTestId('hello-continue').click();
-  await page.getByTestId('look-continue').click();
-  await page.getByTestId('chesscom-skip').click();
-  await expect(page.getByTestId('greeting')).toBeVisible();
-});
-
-test('iPhone and iPad: install first, then sign in', async ({ page }, info) => {
-  test.skip(info.project.name !== 'iphone-webkit', 'an iPhone browser only');
-  await fakeAccounts(page, SAM, { browserOk: false });
-  await page.goto('./#/today');
-  await expect(page.getByTestId('install-first')).toContainText('Add to Home Screen');
   await expect(page.getByTestId('welcome')).toHaveCount(0);
-  await page.getByTestId('install-browser').click();
+});
+
+test('the tour links Chess.com for a guest', async ({ page }) => {
+  await mockChessCom(page);
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('chesscom-input').fill('samplays');
+  await page.getByTestId('chesscom-check').click();
+  await expect(page.getByTestId('chesscom-found')).toContainText('900');
+  await page.getByTestId('chesscom-confirm').click();
+  await openApp(page, '#/account');
+  await expect(page.getByTestId('account-chesscom')).toContainText('samplays');
+});
+
+test('Skip leaves the tour from any of its screens, for good', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  for (const screen of [2, 3, 4]) {
+    await page.goto('./');
+    await page.evaluate(() => {
+      localStorage.removeItem('ct.tour');
+      localStorage.removeItem('ct.guest');
+    });
+    await page.reload();
+    await page.getByTestId('tour-try').click();
+    if (screen > 2) {
+      await playMove(page.getByTestId('tour-step'), 'e2e8');
+      await page.getByTestId('tour-continue').click();
+    }
+    if (screen > 3) await page.getByTestId('tour-continue').click();
+    await expect(page.getByTestId('tour-step')).toHaveAttribute('data-step', String(screen));
+    await page.getByTestId('tour-skip').click();
+    await expect(page.getByTestId('today')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('today')).toBeVisible();
+    await expect(page.getByTestId('welcome')).toHaveCount(0);
+  }
+});
+
+test('a wrong move is taken back, and after two the answer can be shown', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  const step = page.getByTestId('tour-step');
+  const board = step.locator('.board');
+  const start = await board.getAttribute('data-fen');
+  await expect(page.getByTestId('tour-show')).toHaveCount(0);
+  await playMove(step, 'e2e7');
+  // The move stands for a moment and is then taken back; only then is another tried.
+  await expect(step).toContainText('Not mate. Try another move.');
+  await expect(board).toHaveAttribute('data-fen', start!);
+  await expect(page.getByTestId('tour-solved')).toHaveCount(0);
+  await playMove(step, 'a2a3');
+  await expect(page.getByTestId('tour-show')).toBeVisible();
+  await expect(board).toHaveAttribute('data-fen', start!);
+  await page.getByTestId('tour-show').click();
+  await expect(page.getByTestId('tour-solved')).toHaveText('Checkmate.');
+  await expect(board).not.toHaveAttribute('data-fen', start!);
+});
+
+test('a guest practises, signs in, and every answer is still there', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  expect(await attemptsOnDevice(page)).toBe(1);
+  await openApp(page, '#/today');
+  await page.getByTestId('account-link').click();
+  await expect(page.getByTestId('account')).toContainText('Not signed in');
+  await expect(page.getByTestId('sign-out')).toHaveCount(0);
+  await page.getByTestId('keep-sign-in').click();
+  await expect(page.getByTestId('account')).toContainText(SAM, { timeout: 20_000 });
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening), sam$/);
+  expect(await attemptsOnDevice(page)).toBe(1);
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('1 in the queue');
+  await openApp(page, '#/account');
+  await expect(page.getByTestId('account')).toContainText(SAM);
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+});
+
+test('sign-in abandoned: still a guest with every answer', async ({ page }) => {
+  await fakeAccounts(page, '');
+  await tourToToday(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/account');
+  await page.getByTestId('keep-sign-in').click();
+  await expect(page.getByTestId('sign-in-error')).toBeVisible();
+  await expect(page.getByTestId('account')).toContainText('Not signed in');
+  await page.reload();
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('1 in the queue');
+  expect(await attemptsOnDevice(page)).toBe(1);
+});
+
+test('two tabs: the other tab follows when the guest signs in', async ({ page, context }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  const other = await context.newPage();
+  await fakeAccounts(other, SAM);
+  await openApp(other, '#/today');
+  await expect(other.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
+  await openApp(page, '#/account');
+  await page.getByTestId('keep-sign-in').click();
+  await expect(page.getByTestId('account')).toContainText(SAM, { timeout: 20_000 });
+  await expect(other.getByTestId('greeting')).toHaveText(/, sam$/, { timeout: 20_000 });
+});
+
+test('storage refused: the welcome screen says practice cannot be kept, and the position still works', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('refused', 'QuotaExceededError');
+    };
+  });
+  await page.goto('./');
   await expect(page.getByTestId('welcome')).toBeVisible();
+  await expect(page.getByTestId('storage-warning')).toContainText('will not be kept');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await expect(page.getByTestId('tour-solved')).toBeVisible();
+});
+
+test('first open with no connection once the app is stored: the tour and its position work', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'offline is driven in Chromium only');
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await expect(page.getByTestId('welcome')).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await expect.poll(async () => page.evaluate(async () => {
+    let n = 0;
+    for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length;
+    return n;
+  }), { timeout: 60_000 }).toBeGreaterThan(20);
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await expect(page.getByTestId('tour-solved')).toBeVisible();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('chesscom-skip').click();
+  await expect(page.getByTestId('today')).toBeVisible();
+});
+
+test('I have an account: straight to Today, with no tour', async ({ page }) => {
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
+  await signIn(page);
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('greeting')).toHaveText(/, Sam$/);
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toBeVisible();
+  await expect(page.getByTestId('welcome')).toHaveCount(0);
+});
+
+test('a brand-new account from "I have an account" is let in', async ({ page }) => {
+  await fakeAccounts(page, 'pat@example.com');
+  await signIn(page);
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('greeting')).toHaveText(/, pat$/);
+});
+
+test('signing out shows the welcome screen, not the tour, and the next guest starts clean', async ({ page }) => {
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
+  await signIn(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/account');
+  await page.getByTestId('sign-out').click();
+  await expect(page.getByTestId('welcome')).toBeVisible();
+  await page.getByTestId('tour-try').click();
+  // Past the tour already: straight into the app, as a guest, with none of the account's practice.
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('0 in the queue');
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
+});
+
+test('a blocked account sees only the blocked screen', async ({ page }) => {
+  await fakeAccounts(page, EVE);
+  await signIn(page);
+  await expect(page.getByTestId('blocked')).toContainText(EVE);
+  await expect(page.getByTestId('tab-today')).toHaveCount(0);
+  await expect(page.getByTestId('switch-account')).toBeVisible();
+});
+
+test('the sign-in line on Today appears after ten answers and stays away after Not now', async ({ page }) => {
+  test.setTimeout(180_000);
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  for (let i = 0; i < 10; i++) {
+    await openApp(page, '#/practice/run?concept=mate.in-one');
+    await failPuzzle(page);
+    // Leave the run, so that the next visit asks a new position.
+    await openApp(page, '#/today');
+  }
+  expect(await attemptsOnDevice(page)).toBe(10);
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('keep-progress')).toContainText('on this device only');
+  await page.getByTestId('keep-later').click();
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toBeVisible();
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  // A week on, it is said again.
+  await page.evaluate(() => localStorage.setItem('ct.keepLater', String(Date.now() - 8 * 86_400_000)));
+  await page.reload();
+  await expect(page.getByTestId('keep-progress')).toBeVisible();
 });
 
 test('opens offline once allowed', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'offline is driven in Chromium only');
-  await fakeAccounts(page, SAM, { state: state({ profiles: [{ uid: `fake-${SAM}`, email: SAM, name: 'Sam', chesscom: null, createdAt: 1, lastSeenAt: 1, appVersion: 't', onboarded: true, copyAt: null }] }) });
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
   await signIn(page);
   await openApp(page, '#/today');
   await expect(page.getByTestId('greeting')).toBeVisible();
@@ -99,6 +344,19 @@ test('opens offline once allowed', async ({ page, context }, info) => {
   await expect(page.getByTestId('welcome')).toHaveCount(0);
 });
 
+test('a guest opens offline too', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'offline is driven in Chromium only');
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await expect(page.getByTestId('offline-ready')).toHaveAttribute('data-ready', 'true');
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toBeVisible();
+});
+
 /** Makes the page report itself hidden, as when the app is sent to the background: the copy is sent then. */
 async function hide(page: Page) {
   await page.evaluate(() => {
@@ -107,11 +365,40 @@ async function hide(page: Page) {
   });
 }
 
-test('a second device gets the progress', async ({ browser }, info) => {
-  const onboarded = { uid: `fake-${SAM}`, email: SAM, name: 'Sam', chesscom: null, createdAt: 1, lastSeenAt: 1, appVersion: 't', onboarded: true, copyAt: null };
+test('signing in on a device of an account that has a copy merges both', async ({ browser }, info) => {
   const a = await browser.newContext(info.project.use);
   const pa = await a.newPage();
-  await fakeAccounts(pa, SAM, { state: state({ profiles: [onboarded] }) });
+  await fakeAccounts(pa, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
+  await signIn(pa);
+  await openApp(pa, '#/learn/safety.hanging-pieces');
+  await pa.getByTestId('start-lesson').first().click();
+  await expect(pa.getByTestId('lesson')).toBeVisible();
+  await hide(pa);
+  await expect.poll(async () => pa.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies).length), { timeout: 20_000 }).toBe(1);
+  const server = await pa.evaluate(() => localStorage.getItem('ct.fake')!);
+  await a.close();
+
+  // The second device is used as a guest first, then signs in to the same account.
+  const b = await browser.newContext(info.project.use);
+  const pb = await b.newPage();
+  await fakeAccounts(pb, SAM, { state: { ...JSON.parse(server), signedIn: null } });
+  await tourToToday(pb);
+  await openApp(pb, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(pb);
+  await openApp(pb, '#/account');
+  await pb.getByTestId('keep-sign-in').click();
+  await expect(pb.getByTestId('account')).toContainText(SAM, { timeout: 20_000 });
+  await openApp(pb, '#/learn');
+  await expect(pb.getByTestId('concept-safety.hanging-pieces')).toHaveAttribute('data-stage', 'started', { timeout: 20_000 });
+  await openApp(pb, '#/practice');
+  await expect(pb.getByTestId('practice-home')).toContainText('1 in the queue');
+  await b.close();
+});
+
+test('a new device of an account with a copy, signed in from the welcome screen, gets the progress', async ({ browser }, info) => {
+  const a = await browser.newContext(info.project.use);
+  const pa = await a.newPage();
+  await fakeAccounts(pa, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
   await signIn(pa);
   await openApp(pa, '#/learn/safety.hanging-pieces');
   await pa.getByTestId('start-lesson').first().click();
@@ -126,36 +413,12 @@ test('a second device gets the progress', async ({ browser }, info) => {
   await fakeAccounts(pb, SAM, { state: { ...JSON.parse(server), signedIn: null } });
   await signIn(pb);
   await openApp(pb, '#/learn');
-  await expect(pb.getByTestId('concept-safety.hanging-pieces')).toHaveAttribute('data-stage', 'started');
+  // Under load the copy can miss the few seconds the app waits for it, and is then merged behind the app.
+  await expect(pb.getByTestId('concept-safety.hanging-pieces')).toHaveAttribute('data-stage', 'started', { timeout: 30_000 });
   await b.close();
 });
 
-const profileOf = (email: string, name: string) => ({ uid: `fake-${email}`, email, name, chesscom: null, createdAt: 1, lastSeenAt: Date.UTC(2026, 10, 19), appVersion: 't', onboarded: true, copyAt: null });
-
-test('the admin invites and removes', async ({ page }) => {
-  const manifest = { rev: 1, chunks: 1, bytes: 100, sha256: 'x', exportTime: '2026-11-20T10:00:00.000Z', deviceId: 'd', appVersion: 't', schemaVersion: 4 };
-  await fakeAccounts(page, ADMIN, { state: state({ profiles: [profileOf(ADMIN, 'Kyran'), profileOf(SAM, 'Sam')], copies: { [`fake-${SAM}`]: { manifest, chunks: ['x'] } } }) });
-  await signIn(page);
-  await openApp(page, '#/today');
-  await page.getByTestId('account-link').click();
-  await page.getByTestId('manage-access').click();
-  await page.getByTestId('invite-name').fill('Eve');
-  await page.getByTestId('invite-email').fill('Eve@Example.com');
-  await page.getByTestId('invite-add').click();
-  const eve = page.getByTestId('invite-row').filter({ hasText: 'eve@example.com' });
-  await expect(eve).toContainText('Invited, not signed in yet');
-  const sam = page.getByTestId('invite-row').filter({ hasText: SAM });
-  await expect(sam).toContainText('Last seen');
-  await expect(page.getByTestId('invite-row').filter({ hasText: ADMIN }).getByTestId('invite-remove')).toHaveCount(0);
-  await sam.getByTestId('invite-remove').click();
-  await expect(sam).toContainText('Access removed');
-  await sam.getByTestId('delete-copy').click();
-  await sam.getByTestId('delete-copy-confirm').click();
-  await expect(sam.getByTestId('delete-copy')).toHaveCount(0);
-  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies))).toEqual([]);
-});
-
-test('a friend sees none of the owner things', async ({ page }) => {
+test('a member sees none of the owner things', async ({ page }) => {
   await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
   await signIn(page);
   await openApp(page, '#/practice/run?concept=mate.in-one');
@@ -206,7 +469,7 @@ test('unlinking Chess.com from the account page', async ({ page }) => {
   await expect(page.getByTestId('account-chesscom')).toContainText('Not linked');
 });
 
-test('the admin flags any screen with a note; a friend has no flag', async ({ page }) => {
+test('the admin flags any screen with a note', async ({ page }) => {
   await fakeAccounts(page, ADMIN, { state: state({ profiles: [profileOf(ADMIN, 'Kyran')] }) });
   await signIn(page);
   await openApp(page, '#/learn');
@@ -228,7 +491,7 @@ test('the admin flags any screen with a note; a friend has no flag', async ({ pa
   expect(flags).toContainEqual(expect.objectContaining({ kind: 'screen', route: '#/learn', heading: 'Learn', note: 'Too much text at the top' }));
 });
 
-test('a friend has no flag on any screen', async ({ page }) => {
+test('a member has no flag on any screen', async ({ page }) => {
   await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
   await signIn(page);
   await openApp(page, '#/learn');
@@ -237,34 +500,6 @@ test('a friend has no flag on any screen', async ({ page }) => {
   await openApp(page, '#/practice/run?concept=mate.in-one');
   await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
   await expect(page.getByTestId('screen-flag')).toHaveCount(0);
-});
-
-test('first open: pick a look, and it stays', async ({ page }) => {
-  await fakeAccounts(page, SAM);
-  await signIn(page);
-  await page.getByTestId('hello-continue').click();
-  await expect(page.getByTestId('look-picker')).toBeVisible();
-  await page.getByTestId('look-night').click();
-  await expect(page.locator('html')).toHaveAttribute('data-look', 'night');
-  await page.getByTestId('look-continue').click();
-  await page.getByTestId('chesscom-skip').click();
-  await expect(page.getByTestId('greeting')).toBeVisible();
-  await page.reload();
-  await expect(page.getByTestId('greeting')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-look', 'night');
-});
-
-test('an account set up before looks existed is asked once', async ({ page }) => {
-  await fakeAccounts(page, SAM, { askLook: true, state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
-  await signIn(page);
-  await expect(page.getByTestId('look-picker')).toBeVisible();
-  await page.getByTestId('look-studio').click();
-  await page.getByTestId('look-continue').click();
-  await expect(page.getByTestId('greeting')).toBeVisible();
-  await page.reload();
-  await expect(page.getByTestId('greeting')).toBeVisible();
-  await expect(page.getByTestId('look-picker')).toHaveCount(0);
-  await expect(page.locator('html')).toHaveAttribute('data-look', 'studio');
 });
 
 test('the look can be changed on the Account page', async ({ page }) => {

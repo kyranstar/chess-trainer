@@ -735,3 +735,42 @@ details.more[open] > * + * { margin-top: 0.55rem; }
 .offline-ok::before { content: '✓ '; color: var(--good); font-weight: 700; }
 .facts-row { display: contents; }
 button.lesson-name { justify-content: flex-start; text-align: left; font-weight: 600; }
+
+/* The way in (ADR-066): the welcome screen and the tour. One thing to do per screen, the
+   board at the width it has everywhere else, the main button in the same place throughout. */
+.page.onboard.welcome { gap: 0.9rem; }
+.welcome-board { width: min(62%, 15rem); align-self: center; pointer-events: none; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 0 var(--rule), 0 10px 26px -18px rgba(0, 0, 0, 0.55); }
+.welcome-foot { text-align: center; margin: 0; }
+.welcome-foot button.link { color: inherit; }
+.page.onboard.tour { justify-content: flex-start; gap: 0.75rem; padding-top: calc(0.5rem + env(safe-area-inset-top)); }
+.tour-top { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; }
+.tour-top button.link.quiet-link { align-self: auto; padding: 0.6rem 0 0.6rem 1rem; }
+.tour-dots { display: inline-flex; gap: 0.4rem; }
+.tour-dots span { width: 1.5rem; height: 0.25rem; border-radius: 2px; background: var(--rule); transition: background 240ms ease; }
+.tour-dots span.is-on { background: var(--felt); }
+.tour-body { display: flex; flex-direction: column; gap: 0.9rem; flex: 1; animation: item-in 260ms ease both; }
+.tour-body h1 { margin: 0.5rem 0 0; }
+.tour-board { width: 100%; }
+.tour-say { display: flex; flex-direction: column; gap: 0.15rem; min-height: 3.6rem; }
+.tour-say p { margin: 0; }
+.tour-ask, .tour-verdict { font-size: 1.15rem; font-weight: 700; }
+.tour-verdict { color: var(--good); animation: verdict-in 260ms ease both; }
+.tour-actions { margin-top: auto; display: flex; flex-direction: column; gap: 0.6rem; min-height: 3.25rem; }
+.tour-day { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.tour-day li { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.85rem; align-items: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 0.8rem 0.9rem; }
+.tour-day li > span:last-child { display: flex; flex-direction: column; gap: 0.1rem; }
+.tour-num { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; background: var(--felt); color: var(--felt-ink); font-weight: 700; }
+.tour .link-chesscom { display: flex; flex-direction: column; gap: 0.9rem; flex: 1; }
+.tour .link-chesscom h1 { margin: 0.5rem 0 0; }
+.tour .link-chesscom .lede { color: var(--muted); margin: 0; }
+@media (prefers-reduced-motion: reduce) { .tour-body, .tour-verdict { animation: none; } .tour-dots span { transition: none; } }
+
+/* Asking a guest to sign in: a card where there is room for one, a line on Today. */
+.keep-card { display: flex; flex-direction: column; gap: 0.6rem; }
+.keep-card p { margin: 0; }
+.summary .keep-card { margin-top: 1rem; }
+.keep-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; margin: 0; color: var(--muted); font-size: 0.95rem; }
+.keep-line button.link.quiet { color: var(--muted); }
+.account-link svg { display: block; }
+/* One position, always from White's side: nothing to turn. */
+.welcome-board .flip, .tour-board .flip { display: none; }

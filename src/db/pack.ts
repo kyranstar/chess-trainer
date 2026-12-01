@@ -40,8 +40,23 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Downloads, verifies and installs the pack. A no-op when that exact version is installed. */
-export async function installPack(db: TrainerDB, fetcher: Fetcher = (u) => fetch(u), base = './packs/', id: string = CORE_PACK): Promise<PackRow> {
+const installing = new Map<string, Promise<PackRow>>();
+
+/**
+ * Downloads, verifies and installs the pack. A no-op when that exact version is installed.
+ * A second call while one is under way for the same database waits for that one: the tour
+ * starts an install behind itself and the app starts another when it opens (ADR-066).
+ */
+export function installPack(db: TrainerDB, fetcher: Fetcher = (u) => fetch(u), base = './packs/', id: string = CORE_PACK): Promise<PackRow> {
+  const key = `${db.name}|${base}|${id}`;
+  const running = installing.get(key);
+  if (running) return running;
+  const run = install(db, fetcher, base, id).finally(() => installing.delete(key));
+  installing.set(key, run);
+  return run;
+}
+
+async function install(db: TrainerDB, fetcher: Fetcher, base: string, id: string): Promise<PackRow> {
   const manifest = (await (await get(fetcher, `${base}${id}.manifest.json`)).json()) as PackManifest;
   if (manifest.schema !== PACK_SCHEMA) throw new Error(`This app cannot read practice pack format ${manifest.schema}; update the app.`);
   const current = await db.packs.get(id);

@@ -1,7 +1,8 @@
 /**
- * Account (ADR-063): who is signed in, the Chess.com link, whether progress is saved to the
- * account, how to install on a phone, signing out; for the admin, Manage access and the
- * private GitHub copy (ADR-048), moved here from Your data.
+ * Account (ADR-063, ADR-066): who is signed in, the Chess.com link, whether progress is saved
+ * to the account, how to install on a phone, signing out; for the admin, the admin page and
+ * the private GitHub copy (ADR-048). A guest sees the same page with "Keep your progress" in
+ * place of the account's facts.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
@@ -11,8 +12,8 @@ import { getMeta, setMeta } from '../db/db';
 import { RemoteCopy } from '../ui/Data';
 import { useAccount } from './context';
 import { COPY_AT, COPY_ERROR } from './copy';
-import { isInstalled, platform } from './install';
-import { InstallSteps, LinkChessCom } from './Onboarding';
+import { KeepProgress, InstallCard } from './KeepProgress';
+import { LinkChessCom } from './Onboarding';
 import { currentLook, LOOK_SETTING, type LookId } from '../ui/looks';
 import { LookPicker } from '../ui/LookPicker';
 
@@ -55,19 +56,20 @@ export function AccountPage() {
   async function unlink() {
     if (!account) return;
     await setMeta(db, 'chesscom.username', '');
-    void account.service.saveProfile(account.uid, { chesscom: null }).catch(() => {});
+    if (!account.guest) void account.service.saveProfile(account.uid, { chesscom: null }).catch(() => {});
   }
-  const p = platform();
+  const mine = account.guest ? {} : { service: account.service, uid: account.uid };
   return (
     <div className="page" data-testid="account">
       <a className="back" href={href('today')}>Today</a>
-      <h1>{account.name}</h1>
-      <p className="muted account-email">{account.email}</p>
+      {account.guest ? <h1>Not signed in</h1> : <h1>{account.name}</h1>}
+      {!account.guest && <p className="muted account-email">{account.email}</p>}
+      <KeepProgress where="account" />
 
       <section className="card">
         <h2>Chess.com</h2>
         {changing ? (
-          <LinkChessCom compact db={db} service={account.service} uid={account.uid} onDone={() => setChanging(false)} skipLabel="Cancel" />
+          <LinkChessCom compact db={db} {...mine} onDone={() => setChanging(false)} skipLabel="Cancel" />
         ) : (
           <>
             <p data-testid="account-chesscom">{username ? <>Linked to <strong>{username}</strong>. Your games come in by themselves.</> : 'Not linked.'}</p>
@@ -84,30 +86,19 @@ export function AccountPage() {
         <LookPicker value={look} onPick={(id) => { setLook(id); void setMeta(db, LOOK_SETTING, id); }} />
       </section>
 
-      <section className="card">
-        <h2>Your progress</h2>
-        <p data-testid="account-copy">{copyStatus(copyAt, copyError)}</p>
-      </section>
-
-      {!isInstalled() && (
-        <section className="card" data-testid="account-install">
-          <h2>Install on your phone</h2>
-          {p === 'android'
-            ? <p>In Chrome, open the menu (⋮) and choose <strong>Install app</strong>.</p>
-            : (
-              <>
-                <p className="muted small">On iPhone or iPad, in Safari:</p>
-                <InstallSteps />
-                {p !== 'ios' && <p className="muted small">On Android, in Chrome: menu (⋮), then <strong>Install app</strong>.</p>}
-              </>
-            )}
+      {!account.guest && (
+        <section className="card">
+          <h2>Your progress</h2>
+          <p data-testid="account-copy">{copyStatus(copyAt, copyError)}</p>
         </section>
       )}
+
+      <InstallCard where="account" />
 
       {account.admin && <a className="button big" data-testid="manage-access" href={href('admin')}>Manage access</a>}
       {account.admin && <RemoteCopy />}
 
-      <button className="big" data-testid="sign-out" onClick={() => void account.service.signOut()}>Sign out</button>
+      {!account.guest && <button className="big" data-testid="sign-out" onClick={() => void account.service.signOut()}>Sign out</button>}
     </div>
   );
 }

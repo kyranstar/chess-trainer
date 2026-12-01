@@ -92,6 +92,7 @@ export function fakeAccountService(): AccountService {
       return () => void listeners.delete(cb);
     },
     recheck: emit,
+    pending: () => false,
     async signIn() {
       const as = localStorage.getItem(FAKE_AS_KEY);
       if (!as) throw new Error('Sign-in did not finish.');

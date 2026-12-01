@@ -100,7 +100,10 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   /** An account just found deleted: said once, with the sign-out that follows. */
   let goneUid: string | undefined;
   let anonymous: Promise<string | null> | null = null;
+  /** Back from Google, and Firebase has not said yet who that was. */
+  let awaitingRedirect = !setup.emulators && redirectPending();
   const emit = (a: Access) => {
+    if (a.kind !== 'checking') awaitingRedirect = false;
     current = a;
     remember(a);
     listeners.forEach((l) => l(a));
@@ -252,8 +255,9 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       return () => void listeners.delete(cb);
     },
     recheck() {
-      if (auth.currentUser) void check(auth.currentUser);
+      if (auth.currentUser && !auth.currentUser.isAnonymous) void check(auth.currentUser);
     },
+    pending: () => awaitingRedirect,
     async signIn() {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, href } from '../app/router';
 import { useAccount } from '../account/context';
 import { greeting } from '../account/greeting';
+import { InstallCard, KeepProgress } from '../account/KeepProgress';
 import { type Learner, useDb, useDueReviews, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
@@ -122,14 +123,24 @@ function Summary({ session, learner }: { session: SessionRecord; learner: Learne
         <a className="button primary" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
         <a className="button" href={href('progress')}>See progress</a>
       </div>
+      <KeepProgress where="summary" />
     </section>
   );
 }
 
-/** The way to the Account page: the account's initial, in the corner of Today (ADR-063). */
-function AccountLink({ name }: { name: string }) {
-  return <a className="account-link" data-testid="account-link" href={href('account')} aria-label="Account">{(name.trim()[0] ?? '?').toUpperCase()}</a>;
+/** The way to the Account page, in the corner of Today (ADR-063): the account's initial, or for a guest a plain figure (ADR-066). */
+function AccountLink({ name, guest }: { name: string; guest: boolean }) {
+  return (
+    <a className="account-link" data-testid="account-link" href={href('account')} aria-label="Account">
+      {guest
+        ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+        : (name.trim()[0] ?? '?').toUpperCase()}
+    </a>
+  );
 }
+
+/** A guest is asked to sign in on Today once this many positions have been answered. */
+const KEEP_AFTER = 10;
 
 export function Today({ learner }: { learner: Learner }) {
   const db = useDb();
@@ -177,7 +188,7 @@ export function Today({ learner }: { learner: Learner }) {
   if (!session) {
     return (
       <div className="page" data-testid="today" data-state="unplanned">
-        <div className="page-head"><p className="kicker">{dateLabel}</p>{account && <AccountLink name={account.name} />}</div>
+        <div className="page-head"><p className="kicker">{dateLabel}</p>{account && <AccountLink name={account.name} guest={account.guest} />}</div>
         {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
         {/* One card: the day's plan is the reason for its one main button (ADR-064). The buttons keep
             their places and sizes when the suggestion changes a moment after launch (a game fetched
@@ -196,6 +207,9 @@ export function Today({ learner }: { learner: Learner }) {
           <button className={suggestion.kind === 'play' ? 'primary big' : 'big'} data-testid="start-play" onClick={() => void start('play')}>Play a game</button>
         </div>
         <p className="muted small" data-testid="suggestion" data-kind={suggestion.kind} hidden={suggestion.kind === 'study'}>{suggestion.reason}</p>
+        {/* Asked only once there is something to keep (ADR-066). */}
+        {learner.attempts.length >= KEEP_AFTER && <KeepProgress where="today" />}
+        <InstallCard where="today" />
         {!packReady && (online
           ? <p className="muted small" data-testid="pack-missing">Getting the practice positions ready…</p>
           : <p className="note" data-testid="pack-missing">The practice positions are not on this device yet. Connect once to download them.</p>)}
@@ -234,7 +248,7 @@ export function Today({ learner }: { learner: Learner }) {
   const idx = activeBlockIndex(session);
   return (
     <div className="page" data-testid="today" data-state={session.status}>
-      <div className="page-head"><p className="kicker">{dateLabel}</p>{account && <AccountLink name={account.name} />}</div>
+      <div className="page-head"><p className="kicker">{dateLabel}</p>{account && <AccountLink name={account.name} guest={account.guest} />}</div>
       {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
       {session.status === 'done' ? (
         session.kind === 'play' ? <PlaySummary session={session} entry={journal.find((j) => j.sessionId === session.id)} /> : <Summary session={session} learner={learner} />

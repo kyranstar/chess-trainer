@@ -95,3 +95,23 @@ describe('offline pack install', () => {
     expect(await db.reviewStates.get('lichess:b')).toBeDefined();
   });
 });
+
+describe('two installs at once (the tour starts one behind itself, the app another when it opens)', () => {
+  it('download the pack once and both report it installed', async () => {
+    const db = fresh();
+    const { fetcher, calls } = await served([puzzle('a'), puzzle('b')], '1');
+    const [x, y] = await Promise.all([installPack(db, fetcher), installPack(db, fetcher)]);
+    expect(x.manifest.count).toBe(2);
+    expect(y).toEqual(x);
+    expect(calls.filter((u) => u.endsWith('lichess-core.json'))).toHaveLength(1);
+    expect(await db.puzzles.count()).toBe(2);
+  });
+
+  it('a failed install does not stand in the way of the next', async () => {
+    const db = fresh();
+    const bad = await served([puzzle('a')], '1', (b) => b + ' ');
+    await expect(installPack(db, bad.fetcher)).rejects.toThrow(/checksum/);
+    const good = await served([puzzle('a')], '1');
+    expect((await installPack(db, good.fetcher)).manifest.count).toBe(1);
+  });
+});
