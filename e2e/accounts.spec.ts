@@ -72,6 +72,14 @@ function attemptsOnDevice(page: Page): Promise<number> {
     return n;
   });
 }
+/** Makes the page report itself hidden, as when the app is sent to the background: the copy is sent then. */
+async function hide(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+}
+
 const overflowX = (page: Page) => page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
 
 test('a new device: a movable board in two taps, the mate, a day, Chess.com skipped, Today as a guest', async ({ page }) => {
@@ -327,6 +335,28 @@ test('the sign-in line on Today appears after ten answers and stays away after N
   await expect(page.getByTestId('keep-progress')).toBeVisible();
 });
 
+test('a guest\'s day is counted: how far the tour got and an answer, and nothing that says what was played', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await hide(page);
+  const rows = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('ct.fake')!).usage) as Record<string, unknown>[]);
+  await expect.poll(async () => (await rows()).map((r) => r.answers), { timeout: 20_000 }).toEqual([1]);
+  const [row] = await rows();
+  expect(row).toMatchObject({ guest: true, tour: 4, answers: 1, chesscom: false });
+  expect(String(row!.uid)).toMatch(/^anon-/);
+  expect(Object.keys(row!).sort()).toEqual(['answers', 'chesscom', 'day', 'dayNum', 'device', 'finished', 'guest', 'installed', 'lessonSteps', 'minutes', 'platform', 'since', 'started', 'tour', 'uid', 'v']);
+  // Signed in, the same day is counted under the account, which names the guest it was.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+  await openApp(page, '#/account');
+  await page.getByTestId('keep-sign-in').click();
+  await expect(page.getByTestId('account')).toContainText(SAM, { timeout: 20_000 });
+  await expect.poll(async () => (await rows()).filter((r) => r.uid === `fake-${SAM}`).map((r) => [r.guest, r.was === row!.uid, r.answers]), { timeout: 20_000 }).toEqual([[false, true, 1]]);
+});
+
 test('opens offline once allowed', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'offline is driven in Chromium only');
   await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
@@ -356,14 +386,6 @@ test('a guest opens offline too', async ({ page, context }, info) => {
   await page.reload();
   await expect(page.getByTestId('greeting')).toBeVisible();
 });
-
-/** Makes the page report itself hidden, as when the app is sent to the background: the copy is sent then. */
-async function hide(page: Page) {
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-}
 
 test('signing in on a device of an account that has a copy merges both', async ({ browser }, info) => {
   const a = await browser.newContext(info.project.use);

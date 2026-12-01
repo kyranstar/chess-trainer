@@ -3,6 +3,7 @@ import { go, href } from '../app/router';
 import { useAccount } from '../account/context';
 import { greeting } from '../account/greeting';
 import { InstallCard, KeepProgress } from '../account/KeepProgress';
+import { bumpTally, sessionFinished } from '../account/usage';
 import { type Learner, useDb, useDueReviews, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
@@ -176,6 +177,7 @@ export function Today({ learner }: { learner: Learner }) {
       : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online });
     try {
       await saveSession(db, s);
+      bumpTally('started');
       go('today/run');
     } finally {
       starting.current = false;
@@ -328,6 +330,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   if (block?.kind !== 'review') dueAtStart.current = null;
 
   useEffect(() => {
+    if (session?.status === 'done') sessionFinished(session.id);
     if (session && (session.status === 'done' || idx < 0)) go('today');
   }, [session, idx]);
 

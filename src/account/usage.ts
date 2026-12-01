@@ -8,6 +8,9 @@
  * device (sessions, which merge across devices and carry no device id; minutes with the app
  * in front; how far the tour got) is kept as a small tally in the device's storage.
  */
+import { getDeviceId, getMeta, type TrainerDB } from '../db/db';
+import { type AccountService, type UsageDay, usageId, type UsagePlatform } from './types';
+
 const DAY_MS = 86_400_000;
 const TALLY_PREFIX = 'ct.tally.';
 const KEEP_DAYS = 8;
@@ -56,4 +59,129 @@ export function bumpTally(field: 'started' | 'finished' | 'minutes', now: number
 /** How far the tour got today: 1 the welcome screen, 2 the position, 3 the day, 4 finished. */
 export function setTourStep(step: number, now: number = Date.now(), storage: Storage = localStorage): void {
   writeTally(now, storage, (t) => ({ ...t, tour: Math.max(t.tour ?? 0, step) }));
+}
+
+const FINISHED_KEY = 'ct.finished';
+
+/** A daily session reached its end. Counted once per session, however often its summary is opened again. */
+export function sessionFinished(sessionId: string, now: number = Date.now(), storage: Storage = localStorage): void {
+  try {
+    if (storage.getItem(FINISHED_KEY) === sessionId) return;
+    storage.setItem(FINISHED_KEY, sessionId);
+  } catch {
+    return;
+  }
+  bumpTally('finished', now, storage);
+}
+
+const SINCE_KEY = 'ct.since';
+const SENT_PREFIX = 'ct.sent.';
+/** How many days before today are still sent: a day spent offline is not lost. The server accepts eight. */
+const BACK_DAYS = 7;
+
+export interface UsageContext {
+  /** The id the rows are written under: the account's, or the guest's anonymous one. */
+  uid: string;
+  guest: boolean;
+  /** The anonymous id this device had before it signed in. */
+  was?: string;
+  now: number;
+  installed: boolean;
+  platform: UsagePlatform;
+  v: string;
+}
+
+/** The first day this person was seen here: the first answer in the database, or the first day the device opened the app. It only ever moves earlier. */
+async function sinceDay(db: TrainerDB, today: number, storage: Storage): Promise<number> {
+  let since = today;
+  try {
+    const kept = Number(storage.getItem(SINCE_KEY));
+    if (Number.isInteger(kept) && kept > 0) since = Math.min(since, kept);
+  } catch {
+    // Storage refused: counted from today each time.
+  }
+  const first = await db.attempts.orderBy('ts').first();
+  if (first) since = Math.min(since, dayNumOf(first.ts, first.tzOffsetMin));
+  try {
+    storage.setItem(SINCE_KEY, String(since));
+  } catch {
+    // As above.
+  }
+  return since;
+}
+
+/** Today's row always, and each of the seven days before it that has anything in it. Derived afresh each time, so sending a row twice changes nothing. */
+export async function usageDays(db: TrainerDB, ctx: UsageContext, storage: Storage = localStorage): Promise<UsageDay[]> {
+  const today = dayNumOf(ctx.now);
+  const from = today - BACK_DAYS;
+  const mine = await getDeviceId(db);
+  const device = mine.replace(/-/g, '').slice(0, 8).toLowerCase();
+  // A day either side of the window is read, since a row's own time zone decides its day.
+  const after = (from - 1) * DAY_MS;
+  const answers = new Map<number, number>();
+  const steps = new Map<number, number>();
+  for (const a of await db.attempts.where('ts').aboveOrEqual(after).toArray()) {
+    if (a.deviceId !== mine || a.outcome === 'skipped') continue;
+    const d = dayNumOf(a.ts, a.tzOffsetMin);
+    answers.set(d, (answers.get(d) ?? 0) + 1);
+  }
+  for (const e of await db.lessonEvents.where('ts').aboveOrEqual(after).toArray()) {
+    if (e.deviceId !== mine) continue;
+    const d = dayNumOf(e.ts, e.tzOffsetMin);
+    steps.set(d, (steps.get(d) ?? 0) + 1);
+  }
+  const since = await sinceDay(db, today, storage);
+  const chesscom = !!(await getMeta<string>(db, 'chesscom.username'));
+  const rows: UsageDay[] = [];
+  for (let d = from; d <= today; d++) {
+    const t = readTally(d, storage);
+    const row: UsageDay = {
+      uid: ctx.uid, dayNum: d, day: dayText(d), device, since: Math.min(since, d), guest: ctx.guest,
+      ...(!ctx.guest && ctx.was && ctx.was !== ctx.uid ? { was: ctx.was } : {}),
+      answers: answers.get(d) ?? 0, lessonSteps: steps.get(d) ?? 0, started: t.started, finished: t.finished, minutes: Math.min(t.minutes, 1440),
+      ...(t.tour !== undefined ? { tour: t.tour } : {}),
+      installed: ctx.installed, platform: ctx.platform, chesscom, v: ctx.v.slice(0, 40),
+    };
+    if (d === today || row.answers + row.lessonSteps + row.started + row.finished + row.minutes > 0 || row.tour !== undefined) rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Sends the rows that changed since they were last sent. Never throws and says nothing:
+ * counting must not interrupt anything. A row the server refuses (a clock that is wrong) is
+ * not sent again until it changes; with no connection, or no id to count under, it waits.
+ * Returns how many rows were written.
+ */
+export async function sendUsage(db: TrainerDB, service: Pick<AccountService, 'countId' | 'writeUsage'>, ctx: Omit<UsageContext, 'uid'>, storage: Storage = localStorage): Promise<number> {
+  try {
+    const uid = await service.countId();
+    if (!uid) return 0;
+    let written = 0;
+    for (const row of await usageDays(db, { ...ctx, uid }, storage)) {
+      const key = `${SENT_PREFIX}${usageId(row)}`;
+      const now = JSON.stringify(row);
+      if (storage.getItem(key) === now) continue;
+      let ok = true;
+      try {
+        await service.writeUsage([row]);
+        written++;
+      } catch {
+        // Offline: it waits for the next time. Refused: it is left until it changes.
+        ok = typeof navigator === 'undefined' || navigator.onLine !== false;
+      }
+      if (ok) storage.setItem(key, now);
+    }
+    // What was sent for days the server no longer accepts is forgotten.
+    const today = dayNumOf(ctx.now);
+    const old: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k?.startsWith(SENT_PREFIX) && Number(k.split('_').at(-2)) < today - BACK_DAYS - 1) old.push(k);
+    }
+    for (const k of old) storage.removeItem(k);
+    return written;
+  } catch {
+    return 0;
+  }
 }

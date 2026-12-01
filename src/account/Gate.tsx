@@ -26,6 +26,7 @@ import { getAccountService } from './service';
 import { Tour, Welcome } from './Tour';
 import type { Access, AccountService } from './types';
 import { useCopySync } from './useCopySync';
+import { useUsage } from './useUsage';
 
 export function AccountGate({ children }: { children: ReactNode }) {
   const [service, setService] = useState<AccountService | null | undefined>(undefined);
@@ -48,6 +49,12 @@ function LocalMode({ children }: { children: ReactNode }) {
 
 function CopySync({ db, account }: { db: TrainerDB; account: AccountInfo }) {
   useCopySync(db, account);
+  return null;
+}
+
+/** The daily count (ADR-066), for a guest as for an account. */
+function Usage({ db, account }: { db: TrainerDB; account: AccountInfo }) {
+  useUsage(db, account);
   return null;
 }
 
@@ -183,6 +190,7 @@ function Accounts({ service, children }: { service: AccountService; children: Re
       <AccountContext.Provider value={account}>
         <DbContext.Provider value={opened.db}>
           {!account.guest && <CopySync db={opened.db} account={account} />}
+          <Usage db={opened.db} account={account} />
           {children}
         </DbContext.Provider>
       </AccountContext.Provider>
