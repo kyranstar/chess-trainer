@@ -1,6 +1,12 @@
 /**
- * Which database an account uses on this device (ADR-063). Each account has its own, so
+ * Which database is used on this device (ADR-063, ADR-066). Each account has its own, so
  * nothing of one account is seen by another on a shared device: `chess-trainer:<uid>`.
+ *
+ * Since ADR-066 nobody needs an account to start: a guest's practice is kept in a database of
+ * its own from the first tap (`chess-trainer:guest-<id>`). When the guest signs in, that
+ * database becomes the account's on this device (a name kept in storage; nothing is copied),
+ * or, where the account already has one here, is merged into it by the ordinary restore. In
+ * both cases the account's settings win: see `demoteSettings`.
  *
  * The database from before accounts (`chess-trainer`) holds the owner's practice on his phone,
  * and on every other device that ever opened the published app it holds the owner's games,
@@ -9,13 +15,56 @@
  * keeps its name; the adoption is remembered in the device's storage.
  */
 import Dexie from 'dexie';
-import { getMeta, openDb, setMeta, type TrainerDB } from '../db/db';
+import { exportBackup, importBackup, serializeBackup } from '../db/backup';
+import { deleteDb, getMeta, openDb, setMeta, type TrainerDB } from '../db/db';
+import { isPortableSetting, type SettingStamp, STAMP_PREFIX, stampKey } from '../db/stamps';
 
 export const LEGACY_DB = 'chess-trainer';
 export const LEGACY_OWNER_KEY = 'ct.legacyOwner';
 export const accountDbName = (uid: string): string => `${LEGACY_DB}:${uid}`;
 
-type Storage2 = Pick<Storage, 'getItem' | 'setItem'>;
+/** The guest of this device, if one is in use: a short random id. */
+export const GUEST_KEY = 'ct.guest';
+/** The guest's database when it is not the one named after the id (an account deleted on this device). */
+export const GUEST_DB_KEY = 'ct.guestDb';
+/** '1' once the tour was finished or left on this device. */
+export const TOUR_KEY = 'ct.tour';
+/** The database an account uses on this device when it is not the one named after it (an adopted guest's). */
+export const dbKey = (uid: string): string => `ct.db.${uid}`;
+export const guestDbName = (id: string): string => `${LEGACY_DB}:guest-${id}`;
+
+type Storage2 = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+export function guestId(storage: Storage2 = localStorage): string | null {
+  return storage.getItem(GUEST_KEY);
+}
+
+/** The database of this device's guest, or null when there is no guest. */
+export function currentGuestDb(storage: Storage2 = localStorage): string | null {
+  const id = guestId(storage);
+  return id ? storage.getItem(GUEST_DB_KEY) ?? guestDbName(id) : null;
+}
+
+const newGuestId = (): string => crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+
+/** The guest of this device, made if there is none. */
+export function startGuest(storage: Storage2 = localStorage): string {
+  const have = guestId(storage);
+  if (have) return have;
+  const id = newGuestId();
+  storage.setItem(GUEST_KEY, id);
+  return id;
+}
+
+async function hasPractice(name: string): Promise<boolean> {
+  if (!(await Dexie.exists(name))) return false;
+  const db = openDb(name);
+  try {
+    return (await db.attempts.count()) > 0 || (await db.lessonEvents.count()) > 0 || (await db.sessions.count()) > 0;
+  } finally {
+    db.close();
+  }
+}
 
 async function legacyHasPractice(): Promise<boolean> {
   if (!(await Dexie.exists(LEGACY_DB))) return false;
@@ -34,7 +83,109 @@ export async function dbNameFor(uid: string, admin: boolean, storage: Storage2 =
     storage.setItem(LEGACY_OWNER_KEY, uid);
     return LEGACY_DB;
   }
-  return accountDbName(uid);
+  return storage.getItem(dbKey(uid)) ?? accountDbName(uid);
+}
+
+/**
+ * A guest's settings are given the oldest possible change time. The restore takes the later
+ * change per setting, and a guest's are always the later ones: a Chess.com name typed in the
+ * tour would replace the account's (and every device of the account would then drop its
+ * games), and an opened lesson would move the account's place in it back. After this, whatever
+ * the account has wins, and the guest's settings only fill what the account lacks. A setting
+ * changed after sign-in is stamped anew and is the later one again.
+ */
+export async function demoteSettings(db: TrainerDB): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    const rows = await db.meta.toArray();
+    const stamped = new Set<string>();
+    for (const r of rows) {
+      if (!r.key.startsWith(STAMP_PREFIX)) continue;
+      const stamp = r.value as SettingStamp;
+      stamped.add(stamp.key);
+      await db.meta.put({ key: r.key, value: { ...stamp, ts: 0 } });
+    }
+    for (const r of rows) {
+      if (isPortableSetting(r.key) && !stamped.has(r.key)) await db.meta.put({ key: stampKey(r.key), value: { key: r.key, ts: 0, deleted: false } satisfies SettingStamp });
+    }
+  });
+}
+
+function endGuest(storage: Storage2): void {
+  storage.removeItem(GUEST_KEY);
+  storage.removeItem(GUEST_DB_KEY);
+}
+
+/**
+ * Sign-in on a device that has a guest. The guest's database becomes the account's
+ * ('adopted'), or, where the account already has a database with practice here, is merged
+ * into it and deleted ('merged'). Returns the database the account uses from now on. With no
+ * guest it only names that database ('none'), so it is safe to call on every open.
+ */
+export async function takeGuest(uid: string, admin: boolean, storage: Storage2 = localStorage): Promise<{ name: string; how: 'none' | 'adopted' | 'merged' }> {
+  const target = await dbNameFor(uid, admin, storage);
+  const guest = currentGuestDb(storage);
+  if (!guest) return { name: target, how: 'none' };
+  if (guest === target || !(await Dexie.exists(guest))) {
+    endGuest(storage);
+    return { name: target, how: guest === target ? 'adopted' : 'none' };
+  }
+  const guestDb = openDb(guest);
+  try {
+    await demoteSettings(guestDb);
+    // Only the database named after the account can be replaced by a name in storage; the
+    // admin's old database and an earlier adopted one are merged into.
+    if (target === accountDbName(uid) && !(await hasPractice(target))) {
+      storage.setItem(dbKey(uid), guest);
+      endGuest(storage);
+      return { name: guest, how: 'adopted' };
+    }
+    const text = serializeBackup(await exportBackup(guestDb));
+    const mine = openDb(target);
+    try {
+      await importBackup(mine, text);
+    } finally {
+      mine.close();
+    }
+  } finally {
+    guestDb.close();
+  }
+  await deleteDb(guest);
+  endGuest(storage);
+  return { name: target, how: 'merged' };
+}
+
+/**
+ * The account was deleted (here, or found deleted on the server): its database on this device
+ * becomes the device's guest database, so nothing practised is lost and the person goes on
+ * as a guest. Safe to call twice.
+ */
+export async function accountToGuest(uid: string, storage: Storage2 = localStorage): Promise<void> {
+  const legacy = storage.getItem(LEGACY_OWNER_KEY) === uid;
+  const name = legacy ? LEGACY_DB : storage.getItem(dbKey(uid)) ?? accountDbName(uid);
+  if (currentGuestDb(storage) === name) return;
+  if (!(await Dexie.exists(name))) return;
+  const db = openDb(name);
+  try {
+    // The copy's bookkeeping belongs to the account that is gone.
+    await db.meta.where('key').startsWith('copy.').delete();
+  } finally {
+    db.close();
+  }
+  storage.removeItem(dbKey(uid));
+  if (legacy) storage.removeItem(LEGACY_OWNER_KEY);
+  storage.setItem(GUEST_KEY, newGuestId());
+  storage.setItem(GUEST_DB_KEY, name);
+}
+
+/** Deletes the database and everything the app kept about this device, so it starts as new. The stand-in server of the tests (`ct.fake…`) is not the device's and stays. */
+export async function eraseDevice(dbName: string, storage: Storage = localStorage): Promise<void> {
+  await deleteDb(dbName);
+  const keys: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && k.startsWith('ct.') && !k.startsWith('ct.fake')) keys.push(k);
+  }
+  for (const k of keys) storage.removeItem(k);
 }
 
 /**
