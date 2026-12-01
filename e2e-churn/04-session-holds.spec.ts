@@ -325,8 +325,10 @@ test('session learn block: a lesson step with a move to find holds under churn a
         await watch(page);
         const c = await everything(page);
         expect(c.after).toBeGreaterThan(c.before + 3);
-        await page.clock.runFor(10 * 60_000); // the learn block's eight minutes run out
-        await expect(page.getByTestId('time-up')).toBeVisible();
+        await page.clock.runFor(10 * 60_000); // the learn block's minutes run out
+        // A lesson is read at the reader's pace: its clock counts up and never says the time is up (ADR-066).
+        await expect(page.getByTestId('time-up')).toHaveCount(0);
+        await expect(page.getByTestId('block-clock')).toHaveAttribute('data-up', 'false');
         await still(page, `session lesson step ${s}`);
       }
       const finished = async () => (await tryBox.getAttribute('data-finished')) === 'true';
