@@ -3,6 +3,7 @@ import { href, useRoute } from './app/router';
 import { useDb, useLearner, useOnline, usePack } from './app/store';
 import { AccountGate } from './account/Gate';
 import { currentRole } from './account/role';
+import { AboutPage } from './ui/About';
 import { ScreenFlag } from './ui/Flag';
 import { AccountPage } from './account/AccountPage';
 import { AdminPage } from './account/AdminPage';
@@ -98,6 +99,7 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
     else page = <ProgressHome learner={learner} />;
   } else if (tab === 'account') page = <AccountPage />;
   else if (tab === 'admin') page = <AdminPage />;
+  else if (tab === 'about') page = <AboutPage />;
   else page = <Today learner={learner} />;
 
   return (

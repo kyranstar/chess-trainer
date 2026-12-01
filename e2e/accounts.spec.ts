@@ -655,3 +655,143 @@ test('the share button: the link is copied where there is no share sheet, and th
   await page.getByTestId('account-share').getByTestId('share').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared)).toEqual([{ title: 'Chess Trainer', text: 'Chess Trainer: ten minutes a day. A short lesson, positions to solve, and a check on what stuck.', url: 'http://localhost:4173/' }]);
 });
+
+test('what is saved: from the welcome screen before anything else, and from Account', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-about').click();
+  const about = page.getByTestId('about');
+  await expect(about).toContainText('On this device');
+  await expect(about).toContainText('What is counted');
+  await expect(about).toContainText('Never positions, moves or games');
+  await expect(about).toContainText('Edward Lasker');
+  await expect(about).toContainText('public domain in the United States');
+  // Nobody is signed in: there is no account to delete.
+  await expect(page.getByTestId('delete-account')).toHaveCount(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  await page.getByTestId('about-back').click();
+  await expect(page.getByTestId('welcome')).toBeVisible();
+  await page.getByTestId('tour-try').click();
+  await page.getByTestId('tour-skip').click();
+  await openApp(page, '#/account');
+  await page.getByTestId('account-about').click();
+  await expect(page.getByTestId('about')).toContainText('In your account');
+  await expect(page.getByTestId('delete-account')).toHaveCount(0);
+});
+
+test('deleting an account: nothing of it is left on the server, and the device goes on as a guest with every answer', async ({ page }) => {
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')], usage: usageOf([usageRow(`fake-${SAM}`, 1), usageRow('someone-else', 1)]) }) });
+  await signIn(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await hide(page);
+  await expect.poll(async () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies).length), { timeout: 20_000 }).toBe(1);
+  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }));
+  await openApp(page, '#/about');
+  await page.getByTestId('delete-account').click();
+  // Asked first; "Keep it" leaves everything.
+  await page.getByTestId('delete-account-cancel').click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).profiles.length)).toBe(1);
+  await page.getByTestId('delete-account').click();
+  // The app starts again on the same page, with nobody signed in: there is no account left to delete.
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('delete-account-confirm').click()]);
+  await expect(page.getByTestId('about')).toBeVisible();
+  await expect(page.getByTestId('about-delete')).toHaveCount(0);
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
+  const server = await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!));
+  expect(server.profiles).toEqual([]);
+  expect(server.copies).toEqual({});
+  expect(Object.values(server.usage as Record<string, { uid: string }>).some((r) => r.uid === `fake-${SAM}`)).toBe(false);
+  expect(Object.values(server.usage as Record<string, { uid: string }>).some((r) => r.uid === 'someone-else')).toBe(true);
+  expect(server.signedIn).toBeNull();
+  // The practice is still here, a guest's now.
+  expect(await attemptsOnDevice(page)).toBe(1);
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('1 in the queue');
+  await openApp(page, '#/account');
+  await expect(page.getByTestId('account')).toContainText('Not signed in');
+  // Nothing was sent back by the device afterwards.
+  await hide(page);
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).profiles.length)).toBe(0);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies).length)).toBe(0);
+});
+
+test('deleting an account when Google wants a fresh sign-in first: the page says so and finishes after it', async ({ page }) => {
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')], reauth: true }) });
+  await signIn(page);
+  await openApp(page, '#/about');
+  await page.getByTestId('delete-account').click();
+  await page.getByTestId('delete-account-confirm').click();
+  await expect(page.getByTestId('delete-reauth')).toBeVisible();
+  await expect(page.getByTestId('about')).toContainText('Sign in once more to finish');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).profiles.length)).toBe(1);
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('delete-reauth').click()]);
+  await expect(page.getByTestId('about')).toBeVisible();
+  await expect(page.getByTestId('about-delete')).toHaveCount(0);
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).profiles)).toEqual([]);
+});
+
+test('another device of a deleted account becomes a guest with its practice and does not bring the account back', async ({ page }) => {
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
+  await signIn(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/today');
+  // The account is deleted elsewhere: its profile and copy are gone from the server.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('ct.fake')!);
+    s.profiles = [];
+    s.copies = {};
+    localStorage.setItem('ct.fake', JSON.stringify(s));
+  });
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/, { timeout: 20_000 });
+  expect(await attemptsOnDevice(page)).toBe(1);
+  await hide(page);
+  await page.waitForTimeout(1500);
+  const server = await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!));
+  expect(server.profiles).toEqual([]);
+  expect(server.copies).toEqual({});
+  expect(server.signedIn).toBeNull();
+});
+
+test('erase this device: asked first, then the app starts as new; what the account saved comes back on signing in', async ({ page }) => {
+  await fakeAccounts(page, SAM, { state: state({ profiles: [profileOf(SAM, 'Sam')] }) });
+  await signIn(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await hide(page);
+  await expect.poll(async () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies).length), { timeout: 20_000 }).toBe(1);
+  await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }));
+  await openApp(page, '#/progress/more/data');
+  await page.getByTestId('erase-device').click();
+  await page.getByTestId('erase-device-cancel').click();
+  expect(await attemptsOnDevice(page)).toBe(1);
+  await page.getByTestId('erase-device').click();
+  await page.getByTestId('erase-device-confirm').click();
+  // As new: the welcome screen, and after it the tour.
+  await expect(page.getByTestId('welcome')).toBeVisible({ timeout: 20_000 });
+  expect(await attemptsOnDevice(page)).toBe(0);
+  expect(await page.evaluate(() => [localStorage.getItem('ct.tour'), localStorage.getItem('ct.guest'), localStorage.getItem('ct.access')])).toEqual([null, null, null]);
+  await page.getByTestId('tour-have-account').click();
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('1 in the queue', { timeout: 30_000 });
+});
+
+test('a guest erases the device and starts as new', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/progress/more/data');
+  await page.getByTestId('erase-device').click();
+  await page.getByTestId('erase-device-confirm').click();
+  await expect(page.getByTestId('welcome')).toBeVisible({ timeout: 20_000 });
+  expect(await attemptsOnDevice(page)).toBe(0);
+  await page.getByTestId('tour-try').click();
+  await expect(page.getByTestId('tour-step')).toHaveAttribute('data-step', '2');
+});

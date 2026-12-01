@@ -50,3 +50,21 @@ test('backup on one device restores on a clean one; a damaged file changes nothi
   await expect(page2.getByTestId('data-message')).toContainText('added 0 attempts');
   await other.close();
 });
+
+test('erase this device, with no accounts: asked first, then nothing is left', async ({ page }) => {
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/progress/more/data');
+  await page.getByTestId('erase-device').click();
+  await expect(page.getByTestId('erase-device-confirm')).toBeVisible();
+  await page.getByTestId('erase-device-cancel').click();
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('1 in the queue');
+  await openApp(page, '#/progress/more/data');
+  await page.getByTestId('erase-device').click();
+  await page.getByTestId('erase-device-confirm').click();
+  // The app starts again, on Today.
+  await expect(page.getByTestId('today')).toBeVisible({ timeout: 20_000 });
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('0 in the queue');
+});

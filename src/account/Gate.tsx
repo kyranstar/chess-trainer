@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { DbContext } from '../app/store';
 import { getMeta, openDb, type TrainerDB } from '../db/db';
 import { installPack } from '../db/pack';
+import { WhatIsSaved } from '../ui/About';
 import { applyLook, isLookId, LOOK_SETTING } from '../ui/looks';
 import { AccountContext, type AccountInfo } from './context';
 import { hasNoPractice, pullCopy } from './copy';
@@ -75,6 +76,8 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   const [opened, setOpened] = useState<Opened | null>(null);
   /** The guest's database while the tour runs in front of it. */
   const [touring, setTouring] = useState<TrainerDB | null>(null);
+  /** "What is saved", read from the welcome screen before anything else. */
+  const [about, setAbout] = useState(false);
   /** Bumped when the device's storage changed under this component (a deleted account made a guest). */
   const [, again] = useState(0);
 
@@ -201,5 +204,13 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   if (touring) return <Tour db={touring} onDone={endTour} />;
   // Opening (an account or a guest), or a sign-in on its way back from Google.
   if (access.kind === 'allowed' || guestDb || (access.kind === 'checking' && service.pending())) return <Splash />;
-  return <Welcome service={service} error={access.kind === 'signed-out' ? access.error : undefined} onTry={tryIt} />;
+  if (about) {
+    return (
+      <div className="page onboard about-onboard">
+        <button className="back" data-testid="about-back" onClick={() => setAbout(false)}>Back</button>
+        <WhatIsSaved />
+      </div>
+    );
+  }
+  return <Welcome service={service} error={access.kind === 'signed-out' ? access.error : undefined} onTry={tryIt} onAbout={() => setAbout(true)} />;
 }

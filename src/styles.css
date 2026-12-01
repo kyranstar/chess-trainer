@@ -823,3 +823,13 @@ button.lesson-name { justify-content: flex-start; text-align: left; font-weight:
 /* Sharing the app: a plain button where it is the point of the card, a quiet link under a summary. */
 button.share.link.quiet { color: var(--muted); min-height: 2.75rem; }
 .summary-share { margin: 0; text-align: center; }
+
+/* What is saved (ADR-066): a page to read; short sections, plain headings. */
+.about { display: flex; flex-direction: column; gap: 1.1rem; }
+.about h1 { margin: 0; }
+.about section { display: flex; flex-direction: column; gap: 0.5rem; }
+.about section h2 { font-size: 1.05rem; margin: 0; }
+.about p { margin: 0; line-height: 1.5; }
+.about a { overflow-wrap: anywhere; }
+.about-onboard { justify-content: flex-start !important; padding-top: calc(1rem + env(safe-area-inset-top)); }
+.about-onboard button.back { align-self: flex-start; background: none; border: 0; padding: 0.4rem 0; min-height: 2.75rem; }

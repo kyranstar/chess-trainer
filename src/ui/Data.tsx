@@ -7,14 +7,52 @@ import { getMeta, setMeta } from '../db/db';
 import { installPack } from '../db/pack';
 import { browserRemoteFetch, clearRemote, DEFAULT_REMOTE_REPO, REMOTE_REPO_KEY, REMOTE_STATE_KEY, remoteMessage, type RemoteState, setRemote, uploadBackup } from '../db/remote';
 import { GamesImport } from './Games';
+import { useAccount } from '../account/context';
+import { eraseDevice } from '../account/device';
 import { currentRole } from '../account/role';
 import { currentLook, LOOK_SETTING, type LookId } from './looks';
 import { LookPicker } from './LookPicker';
 
 /**
- * A copy of the backup in the learner's own private GitHub repository (ADR-048). Off until a
- * repository and a token are entered here; the token stays on this device.
+ * Erase this device (ADR-066): everything the app keeps here is deleted and the app starts as
+ * new. Asked first. Someone signed in is signed out; what their account saved is untouched
+ * and comes back when they sign in again.
  */
+function EraseDevice() {
+  const db = useDb();
+  const account = useAccount();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const signedIn = !!account && !account.guest;
+  async function erase() {
+    setBusy(true);
+    const name = db.name;
+    // The database cannot be deleted while this page holds it open.
+    db.close();
+    await eraseDevice(name).catch(() => {});
+    if (signedIn) await account.service.signOut().catch(() => {});
+    window.location.hash = '';
+    window.location.reload();
+  }
+  return (
+    <section className="card" data-testid="card-erase">
+      <h2>Erase this device</h2>
+      <p>
+        Deletes everything the app keeps on this device: your answers, lessons, games and settings.
+        {signedIn ? ' You are signed out. What is saved in your account stays, and comes back when you sign in again.' : ' It cannot be brought back, except from a backup file.'}
+      </p>
+      {asking ? (
+        <div className="actions">
+          <button className="danger" data-testid="erase-device-confirm" disabled={busy} onClick={() => void erase()}>{busy ? 'Erasing' : 'Erase for good'}</button>
+          <button data-testid="erase-device-cancel" disabled={busy} onClick={() => setAsking(false)}>Keep it</button>
+        </div>
+      ) : (
+        <div className="actions"><button data-testid="erase-device" onClick={() => setAsking(true)}>Erase this device</button></div>
+      )}
+    </section>
+  );
+}
+
 /** Without accounts the look is chosen here (with accounts it is on the Account page; ADR-064). */
 function LocalLook() {
   const db = useDb();
@@ -27,6 +65,10 @@ function LocalLook() {
   );
 }
 
+/**
+ * A copy of the backup in the learner's own private GitHub repository (ADR-048). Off until a
+ * repository and a token are entered here; the token stays on this device.
+ */
 export function RemoteCopy() {
   const db = useDb();
   const repo = useLiveQuery(() => getMeta<string>(db, REMOTE_REPO_KEY), [db]);
@@ -87,6 +129,7 @@ export function RemoteCopy() {
 /** Backup, restore, storage durability, installed content and licences. */
 export function DataPanel({ learner }: { learner: Learner }) {
   const db = useDb();
+  const account = useAccount();
   const pack = usePack();
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [lastBackup, setLastBackup] = useState<number | null>(null);
@@ -177,6 +220,10 @@ export function DataPanel({ learner }: { learner: Learner }) {
             Everything is stored only in this browser on this device: {learner.attempts.length} attempts, {learner.events.length} lesson records. {remoteRepo ? `A copy of the backup is sent to your private repository ${remoteRepo} (set up below); nothing else is uploaded.` : 'Nothing is uploaded.'} The only outside service the app ever contacts is Chess.com’s public API, to read your own games and ratings, and only if a username is set below.
             {' '}Progress lives on this device only; a backup file is the way to keep a copy or to move it to another device.
           </p>
+        ) : account?.guest ? (
+          <p>
+            Stored on this device only, because you are not signed in: {learner.attempts.length} attempts, {learner.events.length} lesson records. <a href="#/account">Sign in</a> and a copy is saved to your account. The only outside service the app contacts for your practice is Chess.com’s public API, to read your own games and ratings. A backup file is a copy you keep yourself.
+          </p>
         ) : (
           <p>
             Stored on this device, with a copy saved to your account so another device picks up where this one left off: {learner.attempts.length} attempts, {learner.events.length} lesson records. Besides your account, the only outside service the app contacts is Chess.com’s public API, to read your own games and ratings. A backup file is another copy you keep yourself.
@@ -206,6 +253,8 @@ export function DataPanel({ learner }: { learner: Learner }) {
       {currentRole() === 'local' && <RemoteCopy />}
 
       <GamesImport />
+
+      <EraseDevice />
 
       <section className="card" data-testid="card-content">
         <h2>Installed content</h2>

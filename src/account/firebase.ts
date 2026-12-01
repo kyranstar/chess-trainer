@@ -189,8 +189,15 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   const chunkRef = (uid: string, i: number) => doc(fs, 'users', uid, 'copy', 'manifest', 'chunks', String(i));
   const manifestRef = (uid: string) => doc(fs, 'users', uid, 'copy', 'manifest');
 
-  /** Everything of the person on the server, then the sign-in entry itself. */
-  async function erase(user: User): Promise<'done' | 'reauth'> {
+  let erasing: Promise<'done' | 'reauth'> | null = null;
+  /** Everything of the person on the server, then the sign-in entry itself. One run at a time: a fresh sign-in finishes a waiting deletion by itself, and the page asks for it too. */
+  function erase(user: User): Promise<'done' | 'reauth'> {
+    erasing ??= eraseNow(user).finally(() => {
+      erasing = null;
+    });
+    return erasing;
+  }
+  async function eraseNow(user: User): Promise<'done' | 'reauth'> {
     const uid = user.uid;
     const mine = await getDocs(query(collection(fs, 'usage'), where('uid', '==', uid)));
     for (const d of mine.docs) await deleteDoc(d.ref);
@@ -304,6 +311,7 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       for (const r of rows) await setDoc(doc(fs, 'usage', usageId(r)), r);
     },
     async deleteAccount() {
+      if (erasing) return erasing;
       const user = auth.currentUser;
       if (!user || user.isAnonymous) return 'done';
       return erase(user);
