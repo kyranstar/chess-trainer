@@ -19,11 +19,11 @@ import {
   indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithRedirect, signOut, type User,
 } from 'firebase/auth';
 import {
-  collection, connectFirestoreEmulator, deleteDoc, doc, type Firestore, getDoc, getDocs, getFirestore, query, runTransaction, setDoc, where,
+  collection, connectFirestoreEmulator, deleteDoc, doc, type Firestore, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, setDoc, where,
 } from 'firebase/firestore/lite';
 import type { CopyManifest, CopyStore } from './copy';
 import { preferRedirect } from './install';
-import { type Access, type AccountService, ANON_KEY, type CopyInfo, firstName, normEmail, type Profile, type UsageDay, usageId } from './types';
+import { type Access, type AccountService, ANON_KEY, type CopyInfo, firstName, normEmail, type Profile, USAGE_ROWS_MAX, type UsageDay, usageId } from './types';
 
 export interface FirebaseSetup {
   config: FirebaseOptions;
@@ -34,10 +34,24 @@ export interface FirebaseSetup {
 }
 
 const ACCESS_KEY = 'ct.access';
-/** An account whose deletion waits on a fresh sign-in (Google asks for one before removing an entry). */
+/** An account whose deletion waits on a fresh sign-in (Google asks for one before removing an entry): `{ uid, at }`. */
 const DELETING_KEY = 'ct.deleting';
+/** How long a waiting deletion stands. After it, a sign-in to that account is an ordinary one again. */
+const DELETING_FOR_MS = 15 * 60_000;
+/** How long the app waits to hear who came back from Google before it goes on without knowing. */
+const REDIRECT_WAIT_MS = 8_000;
 const CHECK_TIMEOUT_MS = 10_000;
 const MAX_CHUNKS = 16;
+
+/** The account this device was last let in as, if any. */
+function keptAllowed(): Extract<Access, { kind: 'allowed' }> | null {
+  try {
+    const a = JSON.parse(localStorage.getItem(ACCESS_KEY) ?? 'null') as Access | null;
+    return a && a.kind === 'allowed' ? a : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The answer kept from the last open, whoever it was for: the app opens on it at once. */
 function bootAccess(): Access {
@@ -100,10 +114,12 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   /** An account just found deleted: said once, with the sign-out that follows. */
   let goneUid: string | undefined;
   let anonymous: Promise<string | null> | null = null;
-  /** Back from Google, and Firebase has not said yet who that was. */
+  /** Back from Google, and Firebase has not said yet who that was. Cleared when it has, not by the first word that nobody is signed in (which comes before it). */
   let awaitingRedirect = !setup.emulators && redirectPending();
+  /** The person asked to sign out: the sign-out that follows is theirs, not an account that went away. */
+  let leaving = false;
   const emit = (a: Access) => {
-    if (a.kind !== 'checking') awaitingRedirect = false;
+    if (a.kind === 'allowed' || a.kind === 'blocked') awaitingRedirect = false;
     current = a;
     remember(a);
     listeners.forEach((l) => l(a));
@@ -144,9 +160,17 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     if (current.kind !== 'signed-out' || current.deletedUid !== uid) emit({ kind: 'signed-out', deletedUid: uid });
   }
 
+  /** A deletion of this account is waiting for the sign-in just made. One left waiting too long is forgotten. */
   function deletionPending(uid: string): boolean {
     try {
-      return localStorage.getItem(DELETING_KEY) === uid;
+      const raw = localStorage.getItem(DELETING_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw) as { uid?: string; at?: number };
+      if (typeof d.at !== 'number' || Date.now() - d.at > DELETING_FOR_MS) {
+        localStorage.removeItem(DELETING_KEY);
+        return false;
+      }
+      return d.uid === uid;
     } catch {
       return false;
     }
@@ -155,7 +179,11 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   async function check(user: User): Promise<void> {
     // The fresh sign-in a deletion was waiting for: finish it before anything else.
     if (deletionPending(user.uid)) {
-      if ((await erase(user)) === 'done') return;
+      try {
+        if ((await erase(user)) === 'done') return;
+      } catch {
+        // Not finished now (no connection): the sign-in goes on as an ordinary one.
+      }
     }
     const before = cached(user.uid);
     if (before) emit(before);
@@ -170,10 +198,22 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     }
   }
 
-  if (!setup.emulators && redirectPending()) {
-    void getRedirectResult(auth, browserPopupRedirectResolver).catch((e: { code?: string; message?: string }) => {
+  if (awaitingRedirect) {
+    // Whoever came back, or nobody, or nothing within a few seconds: then the app stops waiting.
+    const settled = () => {
+      if (!awaitingRedirect) return;
+      awaitingRedirect = false;
+      listeners.forEach((l) => l(current));
+    };
+    setTimeout(settled, REDIRECT_WAIT_MS);
+    void getRedirectResult(auth, browserPopupRedirectResolver).then((result) => {
+      // With a result, the account's own answer follows and ends the wait.
+      if (!result) settled();
+    }, (e: { code?: string; message?: string }) => {
       redirectError = e.code === 'auth/redirect-cancelled-by-user' ? undefined : (e.message ?? 'Sign-in did not finish.');
+      awaitingRedirect = false;
       if (current.kind === 'signed-out' || current.kind === 'checking') emit({ kind: 'signed-out', error: redirectError });
+      else listeners.forEach((l) => l(current));
     });
   }
   onAuthStateChanged(auth, (user) => {
@@ -181,8 +221,14 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     if (!user || user.isAnonymous) {
       // The background id belongs to the session that got it.
       if (!user) anonymous = null;
-      emit({ kind: 'signed-out', ...(redirectError ? { error: redirectError } : {}), ...(goneUid ? { deletedUid: goneUid } : {}) });
+      // A session that ended without the person asking, on a device that had been let in:
+      // the account was deleted (here, or elsewhere and Firebase has now noticed) or its
+      // session was lost. Either way the practice on this device must stay reachable, so the
+      // sign-out says whose it was and the app makes it a guest's (ADR-066).
+      const was = goneUid ?? (leaving ? undefined : keptAllowed()?.uid);
       goneUid = undefined;
+      leaving = false;
+      emit({ kind: 'signed-out', ...(redirectError ? { error: redirectError } : {}), ...(was ? { deletedUid: was } : {}) });
     } else void check(user);
   });
 
@@ -204,13 +250,17 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     for (let i = 0; i < MAX_CHUNKS; i++) await deleteDoc(chunkRef(uid, i));
     await deleteDoc(manifestRef(uid));
     await deleteDoc(doc(fs, 'users', uid));
+    // Removing the entry signs out by itself, and that sign-out is heard before this
+    // function goes on: it must already say that the account is gone.
+    goneUid = uid;
     try {
       await deleteUser(user);
     } catch (e) {
+      goneUid = undefined;
       if ((e as { code?: string }).code !== 'auth/requires-recent-login') throw e;
       // What was saved is gone already; the entry goes at the next sign-in, which finishes this.
       try {
-        localStorage.setItem(DELETING_KEY, uid);
+        localStorage.setItem(DELETING_KEY, JSON.stringify({ uid, at: Date.now() }));
       } catch {
         // Storage blocked: the person is asked to sign in and delete again.
       }
@@ -265,6 +315,7 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       if (auth.currentUser && !auth.currentUser.isAnonymous) void check(auth.currentUser);
     },
     pending: () => awaitingRedirect,
+    now: () => current,
     async signIn() {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
@@ -278,7 +329,13 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
       }
     },
     async signOut() {
-      await signOut(auth);
+      leaving = true;
+      try {
+        await signOut(auth);
+      } catch (e) {
+        leaving = false;
+        throw e;
+      }
     },
     async saveProfile(uid, p) {
       await setDoc(doc(fs, 'users', uid), p, { merge: true });
@@ -287,6 +344,8 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     async countId() {
       const user = auth.currentUser;
       if (user && !user.isAnonymous) return user.uid;
+      // Someone is on the way back from Google: an anonymous sign-in now could displace them.
+      if (awaitingRedirect) return null;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return user?.uid ?? null;
       anonymous ??= (async () => {
         try {
@@ -310,17 +369,19 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     async writeUsage(rows) {
       for (const r of rows) await setDoc(doc(fs, 'usage', usageId(r)), r);
     },
-    async deleteAccount() {
+    async deleteAccount(uid) {
       if (erasing) return erasing;
       const user = auth.currentUser;
       if (!user || user.isAnonymous) return 'done';
+      // Signed in as someone else (the fresh sign-in offers every Google account): not theirs to delete.
+      if (user.uid !== uid) return 'reauth';
       return erase(user);
     },
     async listProfiles() {
       return (await getDocs(collection(fs, 'users'))).docs.map((d) => d.data() as Profile);
     },
-    async listUsage(fromDayNum) {
-      return (await getDocs(query(collection(fs, 'usage'), where('dayNum', '>=', fromDayNum)))).docs.map((d) => d.data() as UsageDay);
+    async listUsage(fromDayNum, max = USAGE_ROWS_MAX) {
+      return (await getDocs(query(collection(fs, 'usage'), where('dayNum', '>=', fromDayNum), orderBy('dayNum', 'desc'), limit(max)))).docs.map((d) => d.data() as UsageDay);
     },
     async listBlocked() {
       return (await getDocs(collection(fs, 'blocked'))).docs.map((d) => d.id).sort();

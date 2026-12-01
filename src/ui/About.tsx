@@ -18,14 +18,14 @@ function DeleteAccount() {
   const [stage, setStage] = useState<'idle' | 'asking' | 'working' | 'reauth'>('idle');
   const [error, setError] = useState<string | null>(null);
   if (!account || account.guest) return null;
-  const service = account.service;
+  const { service, uid } = account;
   async function run(freshSignIn: boolean) {
     setStage('working');
     setError(null);
     try {
       if (freshSignIn) await service.signIn();
       // Done: the device is signed out and goes on as a guest (the gate reloads the app).
-      if ((await service.deleteAccount()) === 'reauth') setStage('reauth');
+      if ((await service.deleteAccount(uid)) === 'reauth') setStage('reauth');
     } catch (e) {
       setError((e as Error).message || 'It could not be deleted just now. Try again with a connection.');
       setStage(freshSignIn ? 'reauth' : 'asking');

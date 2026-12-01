@@ -149,3 +149,25 @@ describe('with nothing counted yet', () => {
     expect(accountRows([], none, [], 'x')).toEqual([]);
   });
 });
+
+describe('rows that say more than they may (the review of ADR-066)', () => {
+  it('an account cannot take another account\'s days by naming it as the guest it was', () => {
+    const rows = [row('victim', 1, { answers: 40 }), row('victim', 0, { answers: 2 }), row('thief', 0, { was: 'victim', answers: 1 })];
+    const p = people(rows);
+    expect(p.personOf.get('victim')).toBe('victim');
+    expect(p.days.filter((d) => d.person === 'thief').map((d) => d.answers)).toEqual([1]);
+    expect(p.days.filter((d) => d.person === 'victim').map((d) => d.answers)).toEqual([40, 2]);
+  });
+  it('a profile whose name is not text does not break the list', () => {
+    const odd = { uid: 'odd', email: 'odd@example.com', name: { a: 1 }, chesscom: null, createdAt: 'x', lastSeenAt: undefined, appVersion: 't', onboarded: true, copyAt: null } as unknown as Profile;
+    const plain = { uid: 'ok', email: 'ok@example.com', name: 'Ok', chesscom: null, createdAt: (T - 5) * 86_400_000, lastSeenAt: (T - 1) * 86_400_000, appVersion: 't', onboarded: true, copyAt: null };
+    const list = accountRows([odd, plain], people([]), [], 'ok');
+    expect(list).toHaveLength(2);
+    for (const r of list) {
+      expect(typeof r.name).toBe('string');
+      expect(typeof r.email).toBe('string');
+      expect(Number.isFinite(r.firstSeen)).toBe(true);
+      expect(Number.isFinite(r.lastSeen)).toBe(true);
+    }
+  });
+});

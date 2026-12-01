@@ -36,27 +36,46 @@ service cloud.firestore {
         && request.resource.data.at is number;
     }
 
+    // What was a person's stays theirs to delete, blocked or not.
+    function own(uid) {
+      return request.auth != null && request.auth.uid == uid && verified();
+    }
+    // A profile holds these fields and no others, each of its own type and size: the admin
+    // page reads every profile, so nothing in one may be anything else.
+    function validProfile(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'email', 'name', 'chesscom', 'createdAt', 'lastSeenAt', 'appVersion', 'onboarded', 'copyAt'])
+        && d.keys().hasAll(['uid', 'email', 'name', 'createdAt', 'lastSeenAt'])
+        && d.uid == uid && d.email == me()
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && (!('chesscom' in d) || d.chesscom == null || (d.chesscom is string && d.chesscom.size() <= 60))
+        && d.createdAt is number && d.lastSeenAt is number
+        && (!('appVersion' in d) || (d.appVersion is string && d.appVersion.size() <= 40))
+        && (!('onboarded' in d) || d.onboarded is bool)
+        && (!('copyAt' in d) || d.copyAt == null || d.copyAt is number);
+    }
+
     // A profile: the person's own, and readable by the admin for the admin page.
     match /users/{uid} {
       allow get: if self(uid) || isAdmin();
       allow list: if isAdmin();
-      allow create, update: if self(uid) && request.resource.data.uid == uid && request.resource.data.email == me();
-      allow delete: if self(uid);
+      allow create, update: if self(uid) && validProfile(uid);
+      allow delete: if own(uid);
 
       // The account copy. Its manifest (a time and a size) is readable by the admin; its
-      // content only by the person. It can be written only while the profile exists, so a
-      // device that has not yet heard that the account was deleted cannot put it back.
+      // content only by the person. The app writes a copy in one transaction, chunks and
+      // manifest together, and the manifest can be written only while the profile exists: a
+      // device that has not yet heard that the account was deleted cannot put the copy back.
       // At most 16 chunks of at most 1 MiB each (a document's limit).
       match /copy/manifest {
         allow get: if self(uid) || isAdmin();
         allow create, update: if self(uid) && exists(/databases/$(database)/documents/users/$(uid));
-        allow delete: if self(uid) || isAdmin();
+        allow delete: if own(uid) || isAdmin();
 
         match /chunks/{i} {
           allow get, list: if self(uid);
-          allow create, update: if self(uid) && i.matches('^([0-9]|1[0-5])$')
-            && exists(/databases/$(database)/documents/users/$(uid));
-          allow delete: if self(uid) || isAdmin();
+          allow create, update: if self(uid) && i.matches('^([0-9]|1[0-5])$');
+          allow delete: if own(uid) || isAdmin();
         }
       }
     }

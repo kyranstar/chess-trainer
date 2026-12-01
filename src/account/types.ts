@@ -60,6 +60,9 @@ export interface UsageDay {
   chesscom: boolean;
   v: string;
 }
+/** How many count rows the admin page reads at most. */
+export const USAGE_ROWS_MAX = 6000;
+
 export const usageId = (r: Pick<UsageDay, 'uid' | 'dayNum' | 'device'>): string => `${r.uid}_${r.dayNum}_${r.device}`;
 
 /** Where a device keeps the anonymous id it had before it signed in. */
@@ -83,14 +86,19 @@ export interface AccountService {
   countId(): Promise<string | null>;
   writeUsage(rows: UsageDay[]): Promise<void>;
   /**
-   * Deletes the signed-in person's counts, saved copy, profile and sign-in entry, and signs
-   * out. 'reauth': Google wants a fresh sign-in before it removes an entry; nothing was
-   * deleted, and it is to be called again after `signIn()`.
+   * Deletes the counts, saved copy, profile and sign-in entry of the account `uid`, which
+   * must be the one signed in, and signs out. 'reauth': a fresh sign-in to that account is
+   * wanted first (Google asks for one before it removes an entry, or someone else is signed
+   * in now); it is to be called again after `signIn()`. Naming the account matters: the fresh
+   * sign-in lets the person pick any Google account, and only the one meant may be deleted.
    */
-  deleteAccount(): Promise<'done' | 'reauth'>;
+  deleteAccount(uid: string): Promise<'done' | 'reauth'>;
+  /** The answer as it stands, without waiting: what the app opens on. */
+  now(): Access;
   // The admin's:
   listProfiles(): Promise<Profile[]>;
-  listUsage(fromDayNum: number): Promise<UsageDay[]>;
+  /** The newest rows first, from a day on, and at most `max` of them (a bound on what one look at the admin page can cost). */
+  listUsage(fromDayNum: number, max?: number): Promise<UsageDay[]>;
   listBlocked(): Promise<string[]>;
   block(email: string): Promise<void>;
   unblock(email: string): Promise<void>;

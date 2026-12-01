@@ -20,7 +20,7 @@ import { WhatIsSaved } from '../ui/About';
 import { applyLook, isLookId, LOOK_SETTING } from '../ui/looks';
 import { AccountContext, type AccountInfo } from './context';
 import { hasNoPractice, pullCopy } from './copy';
-import { accountToGuest, currentGuestDb, deviceStorage, GUEST_KEY, guestDbName, inferUsername, startGuest, takeGuest, TOUR_KEY } from './device';
+import { accountToGuest, currentGuestDb, dbNameFor, deviceStorage, GUEST_KEY, guestDbName, inferUsername, startGuest, takeGuest, TOUR_KEY } from './device';
 import { AccessError, Blocked, Restoring, Splash } from './Onboarding';
 import { setRole } from './role';
 import { getAccountService } from './service';
@@ -72,7 +72,9 @@ async function applyStoredLook(db: TrainerDB): Promise<void> {
 
 function Accounts({ service, children }: { service: AccountService; children: ReactNode }) {
   const store = useMemo(() => deviceStorage(), []);
-  const [access, setAccess] = useState<Access>({ kind: 'checking' });
+  // What the service already knows (the answer kept on this device) is known from the first
+  // render: an account's device must never be opened as the guest it was a moment ago.
+  const [access, setAccess] = useState<Access>(() => service.now());
   const [opened, setOpened] = useState<Opened | null>(null);
   /** The guest's database while the tour runs in front of it. */
   const [touring, setTouring] = useState<TrainerDB | null>(null);
@@ -98,14 +100,15 @@ function Accounts({ service, children }: { service: AccountService; children: Re
 
   // Who the server says is here now, against who the app was opened for: any change starts clean.
   useEffect(() => {
-    if (access.kind === 'checking' || access.kind === 'error') return;
+    // A blocked address is shown its screen over whatever is open; nothing is started again for it.
+    if (access.kind === 'checking' || access.kind === 'error' || access.kind === 'blocked') return;
     const deleted = access.kind === 'signed-out' ? access.deletedUid : undefined;
     if (!opened) {
       // An account found deleted before anything was opened: its practice here goes on as a guest's.
       if (deleted) void accountToGuest(deleted, store).catch(() => {}).then(() => again((n) => n + 1));
       return;
     }
-    const now = access.kind === 'allowed' ? access.uid : access.kind === 'blocked' ? 'blocked' : GUEST;
+    const now = access.kind === 'allowed' ? access.uid : GUEST;
     if (now === opened.who && !deleted) return;
     void (async () => {
       if (deleted) await accountToGuest(deleted, store).catch(() => {});
@@ -128,7 +131,10 @@ function Accounts({ service, children }: { service: AccountService; children: Re
     const a = access;
     void (async () => {
       setRole(a.admin ? 'admin' : 'member');
-      const { name } = await takeGuest(a.uid, a.admin, store);
+      // A guest's practice on this device becomes the account's. If that cannot be done now
+      // (no room, a database held by another tab) the account opens on its own database and
+      // the guest's is left where it is, to be taken over at the next open.
+      const name = await takeGuest(a.uid, a.admin, store).then((t) => t.name, () => dbNameFor(a.uid, a.admin, store));
       const db = openDb(name);
       await inferUsername(db);
       done(TOUR_KEY);
@@ -159,10 +165,15 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   const guestDb = access.kind === 'signed-out' || (access.kind === 'checking' && !service.pending()) ? currentGuestDb(store) : null;
   useEffect(() => {
     if (!guestDb || opened || touring) return;
+    let live = true;
     setRole('member');
     const db = openDb(guestDb);
     done(TOUR_KEY);
-    void applyStoredLook(db).then(() => setOpened((o) => o ?? { who: GUEST, db, phase: 'ready' }));
+    void applyStoredLook(db).then(() => live && setOpened((o) => o ?? { who: GUEST, db, phase: 'ready' }));
+    // Somebody turned out to be signed in before the guest was opened: the guest is not.
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guestDb]);
 
@@ -181,9 +192,9 @@ function Accounts({ service, children }: { service: AccountService; children: Re
     setTouring(null);
   };
 
+  // A blocked address: its one screen, over whatever was open. "Go on without an account" signs out.
+  if (access.kind === 'blocked') return <Blocked service={service} uid={access.uid} email={access.email} />;
   if (opened) {
-    // Being replaced by a reload: nothing more of the old person is drawn.
-    if (access.kind === 'blocked') return <Splash />;
     if (opened.phase === 'restoring') return <Restoring />;
     const account: AccountInfo = access.kind === 'allowed' && access.uid === opened.who
       ? { uid: access.uid, email: access.email, name: access.name, admin: access.admin, guest: false, service }
@@ -199,9 +210,9 @@ function Accounts({ service, children }: { service: AccountService; children: Re
       </AccountContext.Provider>
     );
   }
-  if (access.kind === 'blocked') return <Blocked service={service} uid={access.uid} email={access.email} />;
   if (access.kind === 'error') return <AccessError service={service} message={access.message} />;
-  if (touring) return <Tour db={touring} onDone={endTour} />;
+  // The tour is counted too: how far someone got who left in the middle of it is the point of counting it.
+  if (touring) return <><Usage db={touring} account={{ uid: GUEST, email: '', name: '', admin: false, guest: true, service }} /><Tour db={touring} onDone={endTour} /></>;
   // Opening (an account or a guest), or a sign-in on its way back from Google.
   if (access.kind === 'allowed' || guestDb || (access.kind === 'checking' && service.pending())) return <Splash />;
   if (about) {

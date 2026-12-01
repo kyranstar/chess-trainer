@@ -32,7 +32,11 @@ export interface People {
 export function people(rows: UsageDay[]): People {
   const personOf = new Map<string, string>();
   for (const r of rows) if (!personOf.has(r.uid)) personOf.set(r.uid, r.uid);
-  for (const r of rows) if (r.was && r.was !== r.uid) personOf.set(r.was, r.uid);
+  // A row may name the guest its device was, never another account: an id is taken over only
+  // if every row written under it is a guest's.
+  const guestOnly = new Map<string, boolean>();
+  for (const r of rows) guestOnly.set(r.uid, (guestOnly.get(r.uid) ?? true) && r.guest);
+  for (const r of rows) if (r.was && r.was !== r.uid && guestOnly.get(r.was) !== false && !r.guest) personOf.set(r.was, r.uid);
   const who = (uid: string) => personOf.get(uid) ?? uid;
 
   // Person, day and device: the larger of each number.
@@ -199,14 +203,23 @@ const DAY_MS = 86_400_000;
 
 /** The accounts, the most recently seen first. An account with no counted day yet shows what its profile says. */
 export function accountRows(profiles: Profile[], p: People, blocked: string[], selfUid: string): AccountRow[] {
+  // A profile is written by its owner's device and only loosely checked by the rules of an
+  // older version: nothing in it is trusted to be the type it should be.
+  const text = (v: unknown, or: string): string => (typeof v === 'string' && v.trim() ? v : or);
+  const day = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v / DAY_MS) : null);
   return profiles.map((pr) => {
-    const days = p.days.filter((d) => d.person === pr.uid);
+    const uid = text(pr.uid, '?');
+    const days = p.days.filter((d) => d.person === uid);
+    const seen = days.map((d) => d.dayNum);
+    const created = day(pr.createdAt);
+    const firstSeen = Math.min(p.first.get(uid) ?? Infinity, created ?? Infinity, ...seen);
+    const lastSeen = Math.max(day(pr.lastSeenAt) ?? -Infinity, created ?? -Infinity, ...seen);
     return {
-      uid: pr.uid, name: pr.name, email: pr.email,
-      firstSeen: Math.min(p.first.get(pr.uid) ?? Infinity, Math.floor(pr.createdAt / DAY_MS)),
-      lastSeen: Math.max(Math.floor(pr.lastSeenAt / DAY_MS), ...days.map((d) => d.dayNum)),
+      uid, name: text(pr.name, text(pr.email, uid)), email: text(pr.email, ''),
+      firstSeen: Number.isFinite(firstSeen) ? firstSeen : 0,
+      lastSeen: Number.isFinite(lastSeen) ? lastSeen : 0,
       daysActive: days.length, answers: days.reduce((t, d) => t + d.answers, 0),
-      chesscom: !!pr.chesscom || days.some((d) => d.chesscom), blocked: blocked.includes(pr.email), self: pr.uid === selfUid,
+      chesscom: !!pr.chesscom || days.some((d) => d.chesscom), blocked: blocked.includes(text(pr.email, '')), self: uid === selfUid,
     };
   }).sort((a, b) => b.lastSeen - a.lastSeen || a.name.localeCompare(b.name));
 }

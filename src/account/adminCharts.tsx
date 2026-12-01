@@ -94,7 +94,7 @@ export function share(n: number, of: number): string {
 }
 
 const STEPS: { key: keyof FirstVisit; name: string }[] = [
-  { key: 'opened', name: 'Opened the app' },
+  { key: 'opened', name: 'Started' },
   { key: 'toured', name: 'Finished the tour' },
   { key: 'answered', name: 'Answered a position' },
   { key: 'finished', name: 'Finished a session' },
@@ -102,7 +102,7 @@ const STEPS: { key: keyof FirstVisit; name: string }[] = [
   { key: 'cameBack', name: 'Came back another day' },
 ];
 
-/** How far a first visit gets: each step with its count, beside the share of those who opened the app. */
+/** How far a first visit gets: each step with its count, beside the share of those who started (tapped "Try a position" or signed in; someone who leaves on the welcome screen is not counted at all). */
 export function FirstVisitSteps({ v }: { v: FirstVisit }) {
   return (
     <ol className="steps" data-testid="admin-first-visit-steps">

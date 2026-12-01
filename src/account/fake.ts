@@ -9,7 +9,7 @@
  * `ct.fake.known`: the accounts this browser has been let in as (Firebase keeps its last answer likewise).
  */
 import type { CopyManifest, CopyStore } from './copy';
-import { type Access, type AccountService, ANON_KEY, type CopyInfo, firstName, normEmail, type Profile, type UsageDay, usageId } from './types';
+import { type Access, type AccountService, ANON_KEY, type CopyInfo, firstName, normEmail, type Profile, USAGE_ROWS_MAX, type UsageDay, usageId } from './types';
 
 export const FAKE_KEY = 'ct.fake';
 export const FAKE_AS_KEY = 'ct.fake.as';
@@ -93,6 +93,7 @@ export function fakeAccountService(): AccountService {
     },
     recheck: emit,
     pending: () => false,
+    now: access,
     async signIn() {
       const as = localStorage.getItem(FAKE_AS_KEY);
       if (!as) throw new Error('Sign-in did not finish.');
@@ -132,9 +133,10 @@ export function fakeAccountService(): AccountService {
       for (const r of rows) s.usage[usageId(r)] = r;
       write(s);
     },
-    async deleteAccount() {
+    async deleteAccount(expected) {
       const uid = me();
       if (!uid) return 'done';
+      if (uid !== expected) return 'reauth';
       const s = read();
       if (awaitingFresh) return 'reauth';
       if (s.reauth) {
@@ -155,8 +157,8 @@ export function fakeAccountService(): AccountService {
     async listProfiles() {
       return read().profiles;
     },
-    async listUsage(fromDayNum) {
-      return Object.values(read().usage).filter((r) => r.dayNum >= fromDayNum).sort((a, b) => a.dayNum - b.dayNum || a.uid.localeCompare(b.uid));
+    async listUsage(fromDayNum, max = USAGE_ROWS_MAX) {
+      return Object.values(read().usage).filter((r) => r.dayNum >= fromDayNum).sort((a, b) => b.dayNum - a.dayNum || a.uid.localeCompare(b.uid)).slice(0, max);
     },
     async listBlocked() {
       return [...read().blocked].sort();

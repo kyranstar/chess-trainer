@@ -61,6 +61,41 @@ export function storageKept(): boolean {
   }
 }
 
+/**
+ * What this browser will keep for the app, found by trying: 'kept' (as usual), 'page' (the
+ * database works but nothing small is remembered between visits, so a guest lasts as long as
+ * the page), or 'none' (no database can be opened: the app cannot run here at all).
+ */
+export async function probeStorage(): Promise<'kept' | 'page' | 'none'> {
+  const database = await new Promise<boolean>((resolve) => {
+    const done = (ok: boolean) => resolve(ok);
+    // A browser that neither opens nor refuses is taken to refuse.
+    const timer = setTimeout(() => done(false), 4_000);
+    try {
+      const open = indexedDB.open('ct-probe');
+      open.onsuccess = () => {
+        clearTimeout(timer);
+        open.result.close();
+        try {
+          indexedDB.deleteDatabase('ct-probe');
+        } catch {
+          // Left behind, empty.
+        }
+        done(true);
+      };
+      open.onerror = () => {
+        clearTimeout(timer);
+        done(false);
+      };
+    } catch {
+      clearTimeout(timer);
+      done(false);
+    }
+  });
+  if (!database) return 'none';
+  return storageKept() ? 'kept' : 'page';
+}
+
 /** The device's storage; where the browser refuses to keep anything, one that lasts as long as the page, so the app can still be tried. */
 export function deviceStorage(): Storage {
   if (storageKept()) return localStorage;
@@ -210,13 +245,21 @@ export async function accountToGuest(uid: string, storage: Storage2 = localStora
   storage.setItem(GUEST_DB_KEY, name);
 }
 
-/** Deletes the database and everything the app kept about this device, so it starts as new. The stand-in server of the tests (`ct.fake…`) is not the device's and stays. */
+/**
+ * Deletes the database and everything the app kept about this device, so it starts as new.
+ * What stays: the way to another account's database on a shared device (`ct.db.<uid>`, and
+ * the admin's claim on the old database when it is not the one erased), since that practice
+ * is someone else's; and the stand-in server of the tests (`ct.fake…`), which is not the device's.
+ */
 export async function eraseDevice(dbName: string, storage: Storage = localStorage): Promise<void> {
   await deleteDb(dbName);
   const keys: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
-    if (k && k.startsWith('ct.') && !k.startsWith('ct.fake')) keys.push(k);
+    if (!k || !k.startsWith('ct.') || k.startsWith('ct.fake')) continue;
+    if (k.startsWith('ct.db.') && storage.getItem(k) !== dbName) continue;
+    if (k === LEGACY_OWNER_KEY && dbName !== LEGACY_DB) continue;
+    keys.push(k);
   }
   for (const k of keys) storage.removeItem(k);
 }

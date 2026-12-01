@@ -297,8 +297,35 @@ describe('a guest, and signing in', () => {
     expect(storage.getItem(GUEST_KEY)).toBeNull();
     expect(storage.getItem(TOUR_KEY)).toBeNull();
     expect(storage.getItem('ct.access')).toBeNull();
-    expect(storage.getItem(LEGACY_OWNER_KEY)).toBeNull();
+    // Another account's claim on the old database is not this guest's to remove.
+    expect(storage.getItem(LEGACY_OWNER_KEY)).toBe('u-x');
     expect(storage.getItem('ct.fake')).toBe('{"kept":true}');
     expect(storage.getItem('other-app')).toBe('kept');
+  });
+
+  it('erasing the device leaves another account\'s database on it, and the way to that database, alone', async () => {
+    const storage = memoryStorage();
+    // Pat signed in here once as a guest who was taken over: Pat's database is the adopted one.
+    const pats = await guestWith(storage, 2);
+    await takeGuest('u-pat', false, storage);
+    // Now someone else uses the device as a guest and erases it.
+    const guest = await guestWith(storage, 1);
+    await eraseDevice(guest, storage);
+    expect(await Dexie.exists(guest)).toBe(false);
+    expect(await Dexie.exists(pats)).toBe(true);
+    expect(await dbNameFor('u-pat', false, storage)).toBe(pats);
+    // Erased by the one whose database it is, the way to it goes too.
+    await eraseDevice(pats, storage);
+    expect(storage.getItem(dbKey('u-pat'))).toBeNull();
+  });
+
+  it('erasing the device as a member keeps the admin\'s claim on the old database', async () => {
+    await legacyWithPractice();
+    const storage = memoryStorage();
+    await dbNameFor('u-admin', true, storage);
+    const guest = await guestWith(storage, 1);
+    await eraseDevice(guest, storage);
+    expect(storage.getItem(LEGACY_OWNER_KEY)).toBe('u-admin');
+    expect(await dbNameFor('u-admin', true, storage)).toBe(LEGACY_DB);
   });
 });

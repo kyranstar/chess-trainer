@@ -105,6 +105,18 @@ describe('the Firebase account service on the emulators', () => {
     expect((await svc.listUsage(TODAY - 90)).map((r) => [r.uid, r.answers])).toEqual([[id, 7]]);
   });
 
+  it('the admin reads the newest rows first and no more than asked for', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const back of [0, 1, 2, 3]) {
+        const r = row('someone', { dayNum: TODAY - back, since: TODAY - 9 });
+        await setDoc(doc(ctx.firestore(), 'usage', `someone_${r.dayNum}_abcd1234`), r);
+      }
+    });
+    const { svc } = await signedIn('owner@example.com', 'sub-owner4');
+    expect((await svc.listUsage(TODAY - 90, 2)).map((r) => TODAY - r.dayNum)).toEqual([0, 1]);
+    expect((await svc.listUsage(TODAY - 2)).map((r) => TODAY - r.dayNum).sort()).toEqual([0, 1, 2]);
+  });
+
   it('an account counts under its own id', async () => {
     const { svc, access } = await signedIn('sam@example.com', 'sub-sam5');
     expect(await svc.countId()).toBe((access as { uid: string }).uid);
@@ -134,9 +146,11 @@ describe('the Firebase account service on the emulators', () => {
     await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'usage', `other_${TODAY}_abcd1234`), row('other')));
     const heard: Access[] = [];
     svc.onAccess((a) => heard.push(a));
-    expect(await svc.deleteAccount()).toBe('done');
+    expect(await svc.deleteAccount(uid)).toBe('done');
     await new Promise((r) => setTimeout(r, 100));
-    expect(heard).toContainEqual({ kind: 'signed-out', deletedUid: uid });
+    // The very first word of the sign-out says the account is gone: the app must make the
+    // practice on the device a guest's before it starts again, never after.
+    expect(heard.find((a) => a.kind === 'signed-out')).toEqual({ kind: 'signed-out', deletedUid: uid });
     expect(svc.auth.currentUser).toBeNull();
     await env.withSecurityRulesDisabled(async (ctx) => {
       const fs = ctx.firestore();
@@ -175,6 +189,57 @@ describe('the Firebase account service on the emulators', () => {
       expect(heard).toContainEqual({ kind: 'signed-out', deletedUid: uid });
       expect(first.svc.auth.currentUser).toBeNull();
       expect(store.get('ct.access')).toBeUndefined();
+      await env.withSecurityRulesDisabled(async (ctx) => expect((await getDoc(doc(ctx.firestore(), 'users', uid))).exists()).toBe(false));
+    });
+
+    it('a session that ends without the person asking (the account deleted elsewhere, an hour on) leaves the practice reachable: signed out, saying whose it was', async () => {
+      const { svc, access } = await signedIn('sam@example.com', 'sub-sam8');
+      const uid = (access as { uid: string }).uid;
+      const heard: Access[] = [];
+      svc.onAccess((a) => heard.push(a));
+      // Firebase ends the session by itself (as it does when the account no longer exists).
+      await svc.auth.signOut();
+      await new Promise((r) => setTimeout(r, 100));
+      expect(heard.find((a) => a.kind === 'signed-out')).toEqual({ kind: 'signed-out', deletedUid: uid });
+    });
+
+    it('signing out because the person asked is a plain sign-out', async () => {
+      const { svc } = await signedIn('sam@example.com', 'sub-sam9');
+      const heard: Access[] = [];
+      svc.onAccess((a) => heard.push(a));
+      await svc.signOut();
+      await new Promise((r) => setTimeout(r, 100));
+      expect(heard.filter((a) => a.kind === 'signed-out')).toEqual([{ kind: 'signed-out' }]);
+      expect(store.get('ct.access')).toBeUndefined();
+    });
+
+    it('deleting names the account: signed in as someone else, nothing is deleted', async () => {
+      const { svc, access } = await signedIn('sam@example.com', 'sub-sam10');
+      const uid = (access as { uid: string }).uid;
+      expect(await svc.deleteAccount('somebody-else')).toBe('reauth');
+      await env.withSecurityRulesDisabled(async (ctx) => expect((await getDoc(doc(ctx.firestore(), 'users', uid))).exists()).toBe(true));
+      expect(svc.auth.currentUser?.uid).toBe(uid);
+    });
+
+    it('a deletion left waiting for a fresh sign-in is finished by one made soon, and forgotten after a quarter of an hour', async () => {
+      const first = await signedIn('sam@example.com', 'sub-sam11');
+      const uid = (first.access as { uid: string }).uid;
+      await first.svc.signOut();
+      // Long ago: the next sign-in is an ordinary one.
+      store.set('ct.deleting', JSON.stringify({ uid, at: Date.now() - 16 * 60_000 }));
+      const later = await signedIn('sam@example.com', 'sub-sam11');
+      expect(later.access.kind).toBe('allowed');
+      expect(store.get('ct.deleting')).toBeUndefined();
+      await later.svc.signOut();
+      // Just now: the sign-in finishes the deletion.
+      store.set('ct.deleting', JSON.stringify({ uid, at: Date.now() - 60_000 }));
+      const svc = service();
+      const heard: Access[] = [];
+      svc.onAccess((a) => heard.push(a));
+      await signInWithCredential(svc.auth, GoogleAuthProvider.credential(JSON.stringify({ sub: 'sub-sam11', email: 'sam@example.com', email_verified: true, name: 'Sam Park' })));
+      await new Promise((r) => setTimeout(r, 600));
+      expect(heard).toContainEqual({ kind: 'signed-out', deletedUid: uid });
+      expect(heard.some((a) => a.kind === 'allowed')).toBe(false);
       await env.withSecurityRulesDisabled(async (ctx) => expect((await getDoc(doc(ctx.firestore(), 'users', uid))).exists()).toBe(false));
     });
 

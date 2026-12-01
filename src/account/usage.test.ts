@@ -247,3 +247,52 @@ describe('the rows a device sends', () => {
     }
   });
 });
+
+describe('where the browser refuses storage altogether (the review of ADR-066)', () => {
+  it('nothing here throws when reading localStorage itself throws', () => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } });
+    try {
+      expect(() => setTourStep(1)).not.toThrow();
+      expect(() => bumpTally('started')).not.toThrow();
+      expect(() => sessionFinished('s1')).not.toThrow();
+      expect(readTally(dayNumOf(Date.now()))).toMatchObject({ started: expect.any(Number) });
+    } finally {
+      if (real) Object.defineProperty(globalThis, 'localStorage', real);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+});
+
+describe('a row that could not be written', () => {
+  const names: string[] = [];
+  afterEach(async () => {
+    for (const n of names.splice(0)) await deleteDb(n);
+  });
+  it('is tried again when the failure was not a refusal', async () => {
+    const name = `usage-retry-${Math.random().toString(36).slice(2)}`;
+    names.push(name);
+    const db = openDb(name);
+    const s = memoryStorage();
+    let fail: unknown = Object.assign(new Error('unavailable'), { code: 'unavailable' });
+    const sent: UsageDay[] = [];
+    const svc = {
+      countId: async () => 'u1',
+      writeUsage: async (rows: UsageDay[]) => {
+        if (fail) throw fail;
+        sent.push(...rows);
+      },
+    } as unknown as AccountService;
+    const ctx = { guest: true, now: NOON, installed: false, platform: 'ios' as const, v: '0.1.0' };
+    expect(await sendUsage(db, svc, ctx, s)).toBe(0);
+    fail = null;
+    // Nothing changed in between: the row is still owed.
+    expect(await sendUsage(db, svc, ctx, s)).toBe(1);
+    // A refusal (the rules said no) is not tried again until the row changes.
+    fail = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+    const other = memoryStorage();
+    expect(await sendUsage(db, svc, ctx, other)).toBe(0);
+    fail = null;
+    expect(await sendUsage(db, svc, ctx, other)).toBe(0);
+  });
+});

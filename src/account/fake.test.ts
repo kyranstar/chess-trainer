@@ -90,7 +90,7 @@ describe('the stand-in account service', () => {
     const { svc } = await signedIn('owner@example.com');
     await svc.writeUsage([row('u1', 100), row('u1', 101)]);
     await svc.writeUsage([row('u1', 101, { answers: 9 }), row('u2', 102)]);
-    expect((await svc.listUsage(101)).map((r) => [r.uid, r.dayNum, r.answers])).toEqual([['u1', 101, 9], ['u2', 102, 3]]);
+    expect((await svc.listUsage(101)).map((r) => [r.uid, r.dayNum, r.answers])).toEqual([['u2', 102, 3], ['u1', 101, 9]]);
     expect(await svc.listUsage(0)).toHaveLength(3);
   });
 
@@ -108,7 +108,7 @@ describe('the stand-in account service', () => {
     await svc.copyStore(uid).write(0, { rev: 1, chunks: 1, bytes: 3, sha256: 'x', exportTime: '2026-11-30T00:00:00Z', deviceId: 'd', appVersion: 't', schemaVersion: 4 }, ['abc']);
     await svc.writeUsage([row(uid, 100), row('someone-else', 100)]);
     const heard = listen(svc);
-    expect(await svc.deleteAccount()).toBe('done');
+    expect(await svc.deleteAccount(uid)).toBe('done');
     await tick();
     expect(heard).toContainEqual({ kind: 'signed-out', deletedUid: uid });
     expect(heard.at(-1)!.kind).toBe('signed-out');
@@ -121,11 +121,27 @@ describe('the stand-in account service', () => {
   it('when a fresh sign-in is wanted first, deleteAccount says so and finishes on the next call', async () => {
     const { svc, access } = await signedIn('pat@example.com');
     store.set(FAKE_KEY, JSON.stringify({ ...server(), reauth: true }));
-    expect(await svc.deleteAccount()).toBe('reauth');
+    const uid = (access as { uid: string }).uid;
+    expect(await svc.deleteAccount(uid)).toBe('reauth');
     expect(server().profiles).toHaveLength(1);
     await svc.signIn();
-    expect(await svc.deleteAccount()).toBe('done');
+    expect(await svc.deleteAccount(uid)).toBe('done');
     expect(server().profiles.some((p) => p.uid === (access as { uid: string }).uid)).toBe(false);
+  });
+
+  it('deleting names the account: after signing in as someone else, that other account is left alone', async () => {
+    const { svc, access } = await signedIn('pat@example.com');
+    const pat = (access as { uid: string }).uid;
+    store.set(FAKE_AS_KEY, 'quinn@example.com');
+    await svc.signIn();
+    expect(await svc.deleteAccount(pat)).toBe('reauth');
+    expect(server().profiles.map((p) => p.email).sort()).toEqual(['pat@example.com', 'quinn@example.com']);
+  });
+
+  it('listUsage gives the newest rows first and no more than asked for', async () => {
+    const { svc } = await signedIn('owner@example.com');
+    await svc.writeUsage([row('u1', 100), row('u1', 101), row('u1', 102)]);
+    expect((await svc.listUsage(0, 2)).map((r) => r.dayNum)).toEqual([102, 101]);
   });
 
   it('another device of a deleted account: signed in, no profile, known here before, so signed out with deletedUid', async () => {

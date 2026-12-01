@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { applyUci, fenOf, isCheckmate, isLegalUci, positionFromFen, type Uci } from '../chess/rules';
 import type { TrainerDB } from '../db/db';
 import { Board } from '../ui/Board';
-import { storageKept } from './device';
+import { probeStorage } from './device';
 import { AppMark, LinkChessCom, Screen } from './Onboarding';
 import { TOUR_POSITION } from './tourPosition';
 import type { AccountService } from './types';
@@ -25,7 +25,16 @@ const TAKE_BACK_MS = 650;
 export function Welcome({ service, error, onTry, onAbout }: { service: AccountService; error?: string; onTry: () => void; onAbout?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // What the browser will keep, found by trying; until it is known nothing is said.
+  const [storage, setStorage] = useState<'kept' | 'page' | 'none' | null>(null);
   useEffect(() => setTourStep(1), []);
+  useEffect(() => {
+    let live = true;
+    void probeStorage().then((s) => live && setStorage(s));
+    return () => {
+      live = false;
+    };
+  }, []);
   return (
     <Screen testid="welcome" className="welcome">
       <AppMark />
@@ -35,8 +44,9 @@ export function Welcome({ service, error, onTry, onAbout }: { service: AccountSe
         <Board fen={TOUR_POSITION.fen} orientation="white" movable={null} label="A position from the practice" />
       </div>
       {(failed ?? error) && <p className="note is-error" data-testid="sign-in-error">{failed ?? error}</p>}
-      {!storageKept() && <p className="note" data-testid="storage-warning">This browser is not keeping data (a private window, or site data blocked). You can try the app, but your progress will not be kept.</p>}
-      <button className="primary big" data-testid="tour-try" onClick={onTry}>Try a position</button>
+      {storage === 'page' && <p className="note" data-testid="storage-warning">This browser is not keeping data (a private window, or site data blocked). You can try the app, but your progress will not be kept.</p>}
+      {storage === 'none' && <p className="note is-error" data-testid="storage-none">This browser cannot keep anything for the app (site data is blocked), so it cannot run here. Open it in an ordinary window, or allow site data for this page.</p>}
+      <button className="primary big" data-testid="tour-try" disabled={storage === 'none'} onClick={onTry}>Try a position</button>
       <button className="link quiet-link" data-testid="tour-have-account" disabled={busy} onClick={() => {
         setBusy(true);
         setFailed(null);

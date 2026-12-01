@@ -9,6 +9,7 @@
  * in front; how far the tour got) is kept as a small tally in the device's storage.
  */
 import { getDeviceId, getMeta, type TrainerDB } from '../db/db';
+import { deviceStorage } from './device';
 import { type AccountService, type UsageDay, usageId, type UsagePlatform } from './types';
 
 const DAY_MS = 86_400_000;
@@ -27,7 +28,7 @@ export function dayText(dayNum: number): string {
 
 export interface Tally { started: number; finished: number; minutes: number; tour?: number }
 
-export function readTally(dayNum: number, storage: Storage = localStorage): Tally {
+export function readTally(dayNum: number, storage: Storage = deviceStorage()): Tally {
   try {
     const t = JSON.parse(storage.getItem(`${TALLY_PREFIX}${dayNum}`) ?? '{}') as Partial<Tally>;
     return { started: t.started ?? 0, finished: t.finished ?? 0, minutes: t.minutes ?? 0, ...(t.tour !== undefined ? { tour: t.tour } : {}) };
@@ -52,19 +53,19 @@ function writeTally(now: number, storage: Storage, change: (t: Tally) => Tally):
   }
 }
 
-export function bumpTally(field: 'started' | 'finished' | 'minutes', now: number = Date.now(), storage: Storage = localStorage): void {
+export function bumpTally(field: 'started' | 'finished' | 'minutes', now: number = Date.now(), storage: Storage = deviceStorage()): void {
   writeTally(now, storage, (t) => ({ ...t, [field]: t[field] + 1 }));
 }
 
 /** How far the tour got today: 1 the welcome screen, 2 the position, 3 the day, 4 finished. */
-export function setTourStep(step: number, now: number = Date.now(), storage: Storage = localStorage): void {
+export function setTourStep(step: number, now: number = Date.now(), storage: Storage = deviceStorage()): void {
   writeTally(now, storage, (t) => ({ ...t, tour: Math.max(t.tour ?? 0, step) }));
 }
 
 const FINISHED_KEY = 'ct.finished';
 
 /** A daily session reached its end. Counted once per session, however often its summary is opened again. */
-export function sessionFinished(sessionId: string, now: number = Date.now(), storage: Storage = localStorage): void {
+export function sessionFinished(sessionId: string, now: number = Date.now(), storage: Storage = deviceStorage()): void {
   try {
     if (storage.getItem(FINISHED_KEY) === sessionId) return;
     storage.setItem(FINISHED_KEY, sessionId);
@@ -111,7 +112,7 @@ async function sinceDay(db: TrainerDB, today: number, storage: Storage): Promise
 }
 
 /** Today's row always, and each of the seven days before it that has anything in it. Derived afresh each time, so sending a row twice changes nothing. */
-export async function usageDays(db: TrainerDB, ctx: UsageContext, storage: Storage = localStorage): Promise<UsageDay[]> {
+export async function usageDays(db: TrainerDB, ctx: UsageContext, storage: Storage = deviceStorage()): Promise<UsageDay[]> {
   const today = dayNumOf(ctx.now);
   const from = today - BACK_DAYS;
   const mine = await getDeviceId(db);
@@ -150,10 +151,11 @@ export async function usageDays(db: TrainerDB, ctx: UsageContext, storage: Stora
 /**
  * Sends the rows that changed since they were last sent. Never throws and says nothing:
  * counting must not interrupt anything. A row the server refuses (a clock that is wrong) is
- * not sent again until it changes; with no connection, or no id to count under, it waits.
+ * not sent again until it changes; with no connection, a failure that is not a refusal, or
+ * no id to count under, it waits.
  * Returns how many rows were written.
  */
-export async function sendUsage(db: TrainerDB, service: Pick<AccountService, 'countId' | 'writeUsage'>, ctx: Omit<UsageContext, 'uid'>, storage: Storage = localStorage): Promise<number> {
+export async function sendUsage(db: TrainerDB, service: Pick<AccountService, 'countId' | 'writeUsage'>, ctx: Omit<UsageContext, 'uid'>, storage: Storage = deviceStorage()): Promise<number> {
   try {
     const uid = await service.countId();
     if (!uid) return 0;
@@ -166,9 +168,10 @@ export async function sendUsage(db: TrainerDB, service: Pick<AccountService, 'co
       try {
         await service.writeUsage([row]);
         written++;
-      } catch {
-        // Offline: it waits for the next time. Refused: it is left until it changes.
-        ok = typeof navigator === 'undefined' || navigator.onLine !== false;
+      } catch (e) {
+        // Refused by the rules (a clock that is wrong): left until it changes. Anything else
+        // (no connection, the service unavailable): it waits for the next time.
+        ok = (e as { code?: string }).code === 'permission-denied' || /insufficient permissions/i.test((e as Error).message ?? '');
       }
       if (ok) storage.setItem(key, now);
     }

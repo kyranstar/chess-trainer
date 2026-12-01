@@ -3,7 +3,7 @@
  * Run with `npm run test:rules` (starts the emulators, needs Java; no cloud, no credentials).
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, setDoc, where } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -131,10 +131,55 @@ describe('profiles and the account copy', () => {
     await assertFails(chunk('160'));
     await assertFails(chunk('x'));
   });
-  it('a copy cannot be written once the profile is deleted', async () => {
+  it('a copy cannot be written once the profile is deleted: its manifest is refused, and with it the whole write', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(doc(ctx.firestore(), 'users', 'u-sam')));
-    await assertFails(setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0'), { rev: 2, i: 0, data: 'abc' }));
     await assertFails(setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest'), { rev: 2, chunks: 1, bytes: 3 }));
+    // As the app writes it, in one transaction: nothing of it lands.
+    const fs = sam();
+    await assertFails(runTransaction(fs, async (tx) => {
+      tx.set(doc(fs, 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0'), { rev: 2, i: 0, data: 'new' });
+      tx.set(doc(fs, 'users', 'u-sam', 'copy', 'manifest'), { rev: 2, chunks: 1, bytes: 3 });
+    }));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const chunk = await getDoc(doc(ctx.firestore(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0'));
+      if ((chunk.data() as { data: string }).data !== 'xyz') throw new Error('a chunk of the refused write landed');
+    });
+  });
+  it('a large copy is written in one transaction: sixteen chunks and the manifest', async () => {
+    const fs = sam();
+    await assertSucceeds(runTransaction(fs, async (tx) => {
+      for (let i = 0; i < 16; i++) tx.set(doc(fs, 'users', 'u-sam', 'copy', 'manifest', 'chunks', String(i)), { rev: 2, i, data: 'abc' });
+      tx.set(doc(fs, 'users', 'u-sam', 'copy', 'manifest'), { rev: 2, chunks: 16, bytes: 48 });
+    }));
+  });
+  it('a profile holds only its known fields, each of its own type and size', async () => {
+    const mine = () => doc(pat(), 'users', 'u-pat');
+    await assertSucceeds(setDoc(mine(), profile('u-pat', PAT)));
+    await assertSucceeds(setDoc(mine(), { name: 'Pat', chesscom: 'patplays', lastSeenAt: 7, copyAt: 9, onboarded: true, appVersion: '0.2.0' }, { merge: true }));
+    await assertSucceeds(setDoc(mine(), { chesscom: null }, { merge: true }));
+    const refused: [string, Record<string, unknown>][] = [
+      ['a name that is not text', { name: { a: 1 } }],
+      ['an empty name', { name: '' }],
+      ['a long name', { name: 'n'.repeat(101) }],
+      ['an unknown field', { notes: 'anything at all' }],
+      ['a Chess.com name that is not text', { chesscom: 5 }],
+      ['a long Chess.com name', { chesscom: 'c'.repeat(61) }],
+      ['a time that is not a number', { lastSeenAt: 'yesterday' }],
+      ['a created time that is not a number', { createdAt: null }],
+      ['a flag that is not a boolean', { onboarded: 'yes' }],
+      ['a long version', { appVersion: 'v'.repeat(41) }],
+      ['a copy time that is text', { copyAt: 'x' }],
+    ];
+    for (const [why, change] of refused) await assertFails(setDoc(mine(), change, { merge: true })).catch(() => { throw new Error(`accepted: ${why}`); });
+    // A profile cannot be made without the fields the admin page reads.
+    await assertFails(setDoc(doc(sam(), 'users', 'u-sam'), { uid: 'u-sam', email: SAM }));
+  });
+  it('a blocked person may still delete what was theirs, and nothing more', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'blocked', SAM), { email: SAM, at: 2 }));
+    await assertFails(setDoc(doc(sam(), 'users', 'u-sam'), { lastSeenAt: 9 }, { merge: true }));
+    await assertSucceeds(deleteDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
+    await assertSucceeds(deleteDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest')));
+    await assertSucceeds(deleteDoc(doc(sam(), 'users', 'u-sam')));
   });
   it('a person deletes their own copy and profile; another person cannot', async () => {
     await assertFails(deleteDoc(doc(pat(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
@@ -195,6 +240,10 @@ describe('daily counts', () => {
       ['a day that is not a date', usage('u-anon', { day: 'today' })],
       ['a guest flag that is not a boolean', usage('u-anon', { guest: 'yes' })],
       ['a long earlier id', usage('u-anon', { was: 'w'.repeat(129) })],
+      ['a first day after the day itself', usage('u-anon', { since: TODAY + 1 })],
+      ['a first day that is not a whole number', usage('u-anon', { since: 'long ago' })],
+      ['an installed flag that is not a boolean', usage('u-anon', { installed: 1 })],
+      ['a Chess.com flag that is a name', usage('u-anon', { chesscom: 'somebody' })],
     ];
     for (const [why, r, id] of refused) {
       const row = r as { uid: string; dayNum: number; device: string };

@@ -127,8 +127,11 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
 
 export function App({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate: () => void }) {
   return (
-    <AccountGate>
-      <Shell updateReady={updateReady} applyUpdate={applyUpdate} />
-    </AccountGate>
+    // Whatever goes wrong in front of the app (ADR-066: a browser that refuses storage), a page is shown, never nothing.
+    <ScreenBoundary resetKey="gate">
+      <AccountGate>
+        <Shell updateReady={updateReady} applyUpdate={applyUpdate} />
+      </AccountGate>
+    </ScreenBoundary>
   );
 }

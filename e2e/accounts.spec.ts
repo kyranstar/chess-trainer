@@ -879,3 +879,87 @@ test('a lesson says which book it is from, its year, and that the words are the 
   await page.getByTestId('start-lesson').first().click();
   await expect(page.getByTestId('lesson')).toContainText('Edward Lasker, 1918, in the book’s words');
 });
+
+test('a guest who signs in with a blocked address sees the blocked screen once, and can go on as the guest they were', async ({ page }) => {
+  await fakeAccounts(page, EVE);
+  await tourToToday(page);
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/account');
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.getByTestId('keep-sign-in').click();
+  await expect(page.getByTestId('blocked')).toContainText(EVE);
+  // It stays: no reloading over and over.
+  await page.waitForTimeout(2500);
+  expect(loads).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId('blocked')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('blocked')).toBeVisible();
+  await page.getByTestId('blocked-leave').click();
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-home')).toContainText('1 in the queue');
+  await openApp(page, '#/account');
+  await expect(page.getByTestId('account')).toContainText('Not signed in');
+});
+
+test('a guest signing in starts the app again once, not twice', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/account');
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.getByTestId('keep-sign-in').click();
+  await expect(page.getByTestId('account')).toContainText(SAM, { timeout: 20_000 });
+  await page.waitForTimeout(2500);
+  expect(loads).toBe(1);
+  await expect(page.getByTestId('account')).toContainText(SAM);
+});
+
+test('a browser that will not even let storage be read still shows a page, never nothing', async ({ page }) => {
+  // The stand-in server is read through its own handle before storage starts refusing.
+  await page.addInitScript(() => {
+    const real = window.localStorage;
+    const kept = new Map<string, string>([['ct.fake', JSON.stringify({ signedIn: null, admins: [], blocked: [], profiles: [], copies: {}, usage: {} })]]);
+    let asked = 0;
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        // The account layer's first look (is the stand-in on?) is let through; after that every read of storage throws.
+        if (asked++ < 1) return { getItem: (k: string) => kept.get(k) ?? null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0, clear: () => {} };
+        void real;
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  await expect(page.getByTestId('welcome').or(page.getByTestId('today'))).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('#root')).not.toBeEmpty();
+  expect(errors).toEqual([]);
+});
+
+test('a browser with no database to keep anything in: the welcome screen says the app cannot run here, and does not start', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.addInitScript(() => {
+    const open = () => {
+      throw new DOMException('A mutation operation was attempted on a database that did not allow mutations.', 'InvalidStateError');
+    };
+    Object.defineProperty(IDBFactory.prototype, 'open', { configurable: true, value: open });
+  });
+  await page.goto('./');
+  await expect(page.getByTestId('welcome')).toBeVisible();
+  await expect(page.getByTestId('storage-none')).toContainText('cannot keep anything');
+  await expect(page.getByTestId('tour-try')).toBeDisabled();
+});
+
+test('someone who leaves in the middle of the tour is counted, with how far they got', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await expect(page.getByTestId('tour-step')).toHaveAttribute('data-step', '2');
+  await hide(page);
+  const rows = () => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('ct.fake')!).usage) as Record<string, unknown>[]);
+  await expect.poll(async () => (await rows()).map((r) => [r.guest, r.tour, r.answers]), { timeout: 20_000 }).toEqual([[true, 2, 0]]);
+});

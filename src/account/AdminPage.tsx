@@ -14,7 +14,7 @@ import { whenSaid } from './AccountPage';
 import { AnswerBars, CohortTable, dayLabel, FirstVisitSteps, PeopleBars, share } from './adminCharts';
 import { useAccount } from './context';
 import { accountRows, cohorts, firstVisit, glance, people, perDay, splits } from './dashboard';
-import type { CopyInfo, Profile, UsageDay } from './types';
+import { type CopyInfo, type Profile, USAGE_ROWS_MAX, type UsageDay } from './types';
 import { dayNumOf } from './usage';
 
 interface Loaded { usage: UsageDay[]; profiles: Profile[]; blocked: string[]; copies: Record<string, CopyInfo | null>; at: number }
@@ -96,6 +96,7 @@ export function AdminPage() {
       {error && <p className="note is-error" data-testid="admin-error">{error}</p>}
       {!view ? !error && <p className="muted">Loading</p> : (
         <>
+          {data!.usage.length >= USAGE_ROWS_MAX && <p className="note" data-testid="admin-capped">Only the newest {USAGE_ROWS_MAX} daily rows are read, so the older days below are incomplete.</p>}
           <section className="tiles" data-testid="admin-glance" aria-label="At a glance">
             <Tile testid="glance-today" label="Today" value={view.glance.today} sub={view.glance.today === 1 ? 'person' : 'people'} />
             <Tile testid="glance-7" label="Last 7 days" value={view.glance.d7} sub={`${view.glance.prev7} the 7 before`} />
@@ -122,8 +123,9 @@ export function AdminPage() {
           </section>
 
           <section className="pcard is-static" data-testid="admin-first-visit">
-            <h2>A first visit<span className="meta">people first seen in the last 30 days</span></h2>
+            <h2>A first visit<span className="meta">people who started in the last 30 days</span></h2>
             {view.first.opened === 0 ? <p className="pcard-empty">Nobody new in the last 30 days.</p> : <FirstVisitSteps v={view.first} />}
+            <p className="pcard-sub">Counted from the first tap. Someone who leaves on the welcome screen is not counted.</p>
           </section>
 
           <section className="pcard is-static" data-testid="admin-cohorts">
