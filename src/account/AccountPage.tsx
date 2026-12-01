@@ -95,7 +95,7 @@ export function AccountPage() {
 
       <InstallCard where="account" />
 
-      {account.admin && <a className="button big" data-testid="manage-access" href={href('admin')}>Manage access</a>}
+      {account.admin && <a className="button big" data-testid="manage-access" href={href('admin')}>Admin: who uses the app</a>}
       {account.admin && <RemoteCopy />}
 
       {!account.guest && <button className="big" data-testid="sign-out" onClick={() => void account.service.signOut()}>Sign out</button>}

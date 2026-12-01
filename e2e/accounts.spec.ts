@@ -533,3 +533,98 @@ test('the look can be changed on the Account page', async ({ page }) => {
   await page.getByTestId('look-clubroom').click();
   await expect(page.locator('html')).toHaveAttribute('data-look', 'clubroom');
 });
+
+/** Today as the app counts days: whole local days since 1970. */
+const TODAY = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
+function usageRow(uid: string, back: number, over: Record<string, unknown> = {}) {
+  const dayNum = TODAY - back;
+  return {
+    uid, dayNum, day: 'x', device: 'aaaaaaaa', since: dayNum, guest: false, answers: 5, lessonSteps: 1, started: 1, finished: 0, minutes: 6,
+    installed: false, platform: 'ios', chesscom: false, v: '0.1.0', ...over,
+  };
+}
+const usageOf = (rows: ReturnType<typeof usageRow>[]) => Object.fromEntries(rows.map((r) => [`${r.uid}_${r.dayNum}_${r.device}`, r]));
+/** The admin with a history, a guest who signed in (Sam), a guest who left the tour today, and one who never came back. */
+const COUNTED = usageOf([
+  usageRow(`fake-${ADMIN}`, 0, { since: TODAY - 20, answers: 10, installed: true }),
+  usageRow(`fake-${ADMIN}`, 8, { since: TODAY - 20 }),
+  usageRow('anon-sam', 3, { guest: true, tour: 4, answers: 3, finished: 1 }),
+  usageRow(`fake-${SAM}`, 2, { was: 'anon-sam', since: TODAY - 3, answers: 6, chesscom: true }),
+  usageRow(`fake-${SAM}`, 0, { was: 'anon-sam', since: TODAY - 3, answers: 1, chesscom: true, platform: 'android' }),
+  usageRow('anon-cy', 0, { guest: true, tour: 2, answers: 0, lessonSteps: 0, started: 0, minutes: 1 }),
+  usageRow('anon-dee', 10, { guest: true, tour: 4, finished: 1 }),
+]);
+
+test('the admin page: people, practice, a first visit and coming back, from the counts', async ({ page }) => {
+  await fakeAccounts(page, ADMIN, { state: state({ profiles: [profileOf(ADMIN, 'Kyran'), profileOf(SAM, 'Sam')], usage: COUNTED }) });
+  await signIn(page);
+  await openApp(page, '#/account');
+  await page.getByTestId('manage-access').click();
+  await expect(page.getByTestId('admin-glance')).toBeVisible();
+  // Three people today (the admin, Sam, the guest who left the tour); the admin's own row of today is added as the page opens.
+  await expect(page.getByTestId('glance-today').locator('.tile-value')).toHaveText('3');
+  await expect(page.getByTestId('glance-7').locator('.tile-value')).toHaveText('3');
+  await expect(page.getByTestId('glance-7')).toContainText('2 the 7 before');
+  await expect(page.getByTestId('glance-30').locator('.tile-value')).toHaveText('4');
+  await expect(page.getByTestId('glance-new').locator('.tile-value')).toHaveText('2');
+  await expect(page.getByTestId('glance-accounts').locator('.tile-value')).toHaveText('2');
+  // A day's bar says what it holds.
+  await page.getByTestId('admin-people-chart').locator(`[data-day="${TODAY}"]`).dispatchEvent('click');
+  await expect(page.getByTestId('admin-people-chart-readout')).toContainText('3 people, 1 new');
+  await page.getByTestId('admin-answers-chart').locator(`[data-day="${TODAY - 2}"]`).dispatchEvent('click');
+  await expect(page.getByTestId('admin-answers-chart-readout')).toContainText('6 positions');
+  await page.getByTestId('admin-span-90').click();
+  await expect(page.getByTestId('admin-people-chart').locator('[data-day]')).toHaveCount(90);
+  // A first visit: Sam, the guest who left, the one who never came back (the admin was first seen 20 days ago and is one of the four).
+  const step = (k: string) => page.getByTestId('admin-first-visit-steps').locator(`[data-step="${k}"] .step-n`);
+  await expect(step('opened')).toHaveText('4');
+  await expect(step('toured')).toHaveText('2 · 50%');
+  await expect(step('signedIn')).toHaveText('2 · 50%');
+  await expect(step('cameBack')).toHaveText('2 · 50%');
+  // Coming back: counts in the cells, and a week of fewer than five people says so.
+  await expect(page.getByTestId('admin-cohort-table').locator('tbody tr')).toHaveCount(8);
+  await expect(page.getByTestId('admin-cohort-table').locator(`tr[data-week="${TODAY - 6}"]`)).toContainText('too few to read');
+  // How they use it, each share with its count.
+  await expect(page.getByTestId('admin-splits')).toContainText('Home Screen app');
+  await expect(page.getByTestId('admin-splits')).toContainText(/1 of 4, 25%/);
+  // Accounts: guests are not listed, and the days Sam spent as a guest are Sam's.
+  await expect(page.getByTestId('account-row')).toHaveCount(2);
+  await expect(page.getByTestId('account-row').filter({ hasText: SAM })).toContainText('3 days, 10 positions');
+  await expect(page.getByTestId('admin')).not.toContainText('anon-');
+  await expect(page.getByTestId('admin-foot')).toContainText('Never positions, moves or games');
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+});
+
+test('the admin page with nothing counted yet', async ({ page }) => {
+  await fakeAccounts(page, ADMIN, { state: state({ profiles: [profileOf(ADMIN, 'Kyran')] }) });
+  await signIn(page);
+  await openApp(page, '#/admin');
+  // The admin's own day is sent as the app opens; the page shows it at the latest after "Refresh".
+  await expect(async () => {
+    await page.getByTestId('admin-refresh').click();
+    await expect(page.getByTestId('glance-today').locator('.tile-value')).toHaveText('1', { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByTestId('admin-first-visit')).toBeVisible();
+  await expect(page.getByTestId('account-row')).toHaveCount(1);
+  await expect(page.getByTestId('account-block')).toHaveCount(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+});
+
+test('the admin blocks an account, deletes its saved progress, and unblocks it', async ({ page }) => {
+  const manifest = { rev: 1, chunks: 1, bytes: 100, sha256: 'x', exportTime: '2026-11-20T10:00:00.000Z', deviceId: 'd', appVersion: 't', schemaVersion: 4 };
+  await fakeAccounts(page, ADMIN, { state: state({ profiles: [profileOf(ADMIN, 'Kyran'), profileOf(SAM, 'Sam')], copies: { [`fake-${SAM}`]: { manifest, chunks: ['x'] } } }) });
+  await signIn(page);
+  await openApp(page, '#/admin');
+  const sam = page.getByTestId('account-row').filter({ hasText: SAM });
+  await expect(sam.getByTestId('delete-copy')).toHaveCount(0);
+  await sam.getByTestId('account-block').click();
+  await expect(sam).toContainText('blocked');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).blocked)).toContain(SAM);
+  await sam.getByTestId('delete-copy').click();
+  await sam.getByTestId('delete-copy-confirm').click();
+  await expect(sam.getByTestId('delete-copy')).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies))).toEqual([]);
+  await sam.getByTestId('account-unblock').click();
+  await expect(sam.getByTestId('account-block')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).blocked)).not.toContain(SAM);
+});
