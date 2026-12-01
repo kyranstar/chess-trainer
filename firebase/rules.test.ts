@@ -1,9 +1,9 @@
 /**
- * The server rules (ADR-063), on the local Firestore emulator: who can read and write what.
+ * The server rules (ADR-063, opened to anyone by ADR-066), on the local Firestore emulator: who can read and write what.
  * Run with `npm run test:rules` (starts the emulators, needs Java; no cloud, no credentials).
  */
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, getDocs, collection, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -26,7 +26,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const fs = ctx.firestore();
     await setDoc(doc(fs, 'admins', OWNER), { addedAt: 1 });
-    await setDoc(doc(fs, 'invites', SAM), { email: SAM, name: 'Sam', invitedAt: 1 });
+    await setDoc(doc(fs, 'blocked', EVE), { email: EVE, at: 1 });
     await setDoc(doc(fs, 'users', 'u-sam'), profile('u-sam', SAM));
     await setDoc(doc(fs, 'users', 'u-sam', 'copy', 'manifest'), { rev: 1, chunks: 1, bytes: 10 });
     await setDoc(doc(fs, 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0'), { rev: 1, i: 0, data: 'xyz' });
@@ -40,26 +40,38 @@ const as = (uid: string, email: string, verified = true) => env.authenticatedCon
 const owner = () => as('u-owner', OWNER);
 const sam = () => as('u-sam', SAM);
 const eve = () => as('u-eve', EVE);
+const PAT = 'pat@example.com';
+/** Nobody the tests set up: any verified Google address. */
+const pat = () => as('u-pat', PAT);
+/** A guest: signed in anonymously, with no address. */
+const anon = () => env.authenticatedContext('u-anon', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
 
-describe('invites', () => {
-  it('the admin reads, lists, writes and deletes invites', async () => {
-    await assertSucceeds(getDocs(collection(owner(), 'invites')));
-    await assertSucceeds(setDoc(doc(owner(), 'invites', EVE), { email: EVE, name: 'Eve', invitedAt: 2 }));
-    await assertSucceeds(deleteDoc(doc(owner(), 'invites', EVE)));
+const TODAY = Math.floor(Date.now() / 86_400_000);
+function usage(uid: string, over: Record<string, unknown> = {}) {
+  return {
+    uid, dayNum: TODAY, day: '2026-11-30', device: 'abcd1234', since: TODAY - 30, guest: true,
+    answers: 12, lessonSteps: 4, started: 1, finished: 1, minutes: 9, installed: false, platform: 'ios', chesscom: false, v: '0.1.0',
+    ...over,
+  };
+}
+const usageRef = (fs: ReturnType<typeof anon>, r: { uid: string; dayNum: number; device: string }) => doc(fs, 'usage', `${r.uid}_${r.dayNum}_${r.device}`);
+
+describe('blocked', () => {
+  it('only the admin lists, writes and deletes blocked entries', async () => {
+    await assertSucceeds(getDocs(collection(owner(), 'blocked')));
+    await assertSucceeds(setDoc(doc(owner(), 'blocked', PAT), { email: PAT, at: 2 }));
+    await assertSucceeds(deleteDoc(doc(owner(), 'blocked', PAT)));
+    await assertFails(getDocs(collection(sam(), 'blocked')));
+    await assertFails(setDoc(doc(sam(), 'blocked', PAT), { email: PAT, at: 2 }));
+    await assertFails(deleteDoc(doc(eve(), 'blocked', EVE)));
   });
-  it('an invite must name its address and a name of 1 to 60 characters', async () => {
-    await assertFails(setDoc(doc(owner(), 'invites', EVE), { email: SAM, name: 'Eve', invitedAt: 2 }));
-    await assertFails(setDoc(doc(owner(), 'invites', EVE), { email: EVE, name: '', invitedAt: 2 }));
-    await assertFails(setDoc(doc(owner(), 'invites', EVE), { email: EVE, name: 'x'.repeat(61), invitedAt: 2 }));
+  it('a blocked entry must name its own address', async () => {
+    await assertFails(setDoc(doc(owner(), 'blocked', PAT), { email: SAM, at: 2 }));
   });
-  it('an invited friend reads only their own invite and writes none', async () => {
-    await assertSucceeds(getDoc(doc(sam(), 'invites', SAM)));
-    await assertFails(getDoc(doc(sam(), 'invites', OWNER)));
-    await assertFails(getDocs(collection(sam(), 'invites')));
-    await assertFails(setDoc(doc(sam(), 'invites', EVE), { email: EVE, name: 'Eve', invitedAt: 2 }));
-  });
-  it('anyone signed in may look up their own invite, which tells them they are not on the list', async () => {
-    await assertSucceeds(getDoc(doc(eve(), 'invites', EVE)));
+  it('an address reads its own blocked entry, which is how the app learns of it, and no one else\'s', async () => {
+    await assertSucceeds(getDoc(doc(eve(), 'blocked', EVE)));
+    await assertSucceeds(getDoc(doc(pat(), 'blocked', PAT)));
+    await assertFails(getDoc(doc(pat(), 'blocked', EVE)));
   });
 });
 
@@ -74,34 +86,62 @@ describe('admins', () => {
 });
 
 describe('profiles and the account copy', () => {
-  it('an invited friend reads and writes their own profile and copy', async () => {
-    await assertSucceeds(getDoc(doc(sam(), 'users', 'u-sam')));
+  it('anyone with a verified Google address creates and reads their own profile and copy', async () => {
+    await assertSucceeds(setDoc(doc(pat(), 'users', 'u-pat'), profile('u-pat', PAT)));
+    await assertSucceeds(getDoc(doc(pat(), 'users', 'u-pat')));
+    await assertSucceeds(setDoc(doc(pat(), 'users', 'u-pat', 'copy', 'manifest', 'chunks', '0'), { rev: 1, i: 0, data: 'abc' }));
+    await assertSucceeds(setDoc(doc(pat(), 'users', 'u-pat', 'copy', 'manifest'), { rev: 1, chunks: 1, bytes: 3 }));
+    await assertSucceeds(getDoc(doc(pat(), 'users', 'u-pat', 'copy', 'manifest', 'chunks', '0')));
     await assertSucceeds(setDoc(doc(sam(), 'users', 'u-sam'), { lastSeenAt: 5 }, { merge: true }));
-    await assertSucceeds(getDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest')));
-    await assertSucceeds(getDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
-    await assertSucceeds(setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '1'), { rev: 2, i: 1, data: 'abc' }));
-    await assertSucceeds(setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest'), { rev: 2, chunks: 2, bytes: 20 }));
   });
   it('a profile cannot claim another address', async () => {
     await assertFails(setDoc(doc(sam(), 'users', 'u-sam'), { email: OWNER }, { merge: true }));
   });
-  it('a friend cannot read or write another account', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'invites', EVE), { email: EVE, name: 'Eve', invitedAt: 1 }));
-    await assertFails(getDoc(doc(eve(), 'users', 'u-sam')));
-    await assertFails(getDoc(doc(eve(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
-    await assertFails(setDoc(doc(eve(), 'users', 'u-sam', 'copy', 'manifest'), { rev: 9 }));
-    await assertFails(getDocs(collection(eve(), 'users')));
+  it('a person cannot read or write another account', async () => {
+    await assertFails(getDoc(doc(pat(), 'users', 'u-sam')));
+    await assertFails(getDoc(doc(pat(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
+    await assertFails(setDoc(doc(pat(), 'users', 'u-sam', 'copy', 'manifest'), { rev: 9 }));
+    await assertFails(getDocs(collection(pat(), 'users')));
   });
-  it('someone not invited can do nothing under users, not even create their own profile', async () => {
+  it('a blocked address can do nothing under users, not even create its own profile', async () => {
     await assertFails(getDoc(doc(eve(), 'users', 'u-eve')));
     await assertFails(setDoc(doc(eve(), 'users', 'u-eve'), profile('u-eve', EVE)));
     await assertFails(setDoc(doc(eve(), 'users', 'u-eve', 'copy', 'manifest'), { rev: 1 }));
   });
-  it('an unverified address is refused even with an invite', async () => {
+  it('a person who is blocked loses their own copy at once', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => setDoc(doc(ctx.firestore(), 'blocked', SAM), { email: SAM, at: 2 }));
+    await assertFails(getDoc(doc(sam(), 'users', 'u-sam')));
+    await assertFails(getDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
+  });
+  it('an unverified address is refused', async () => {
     const unverified = as('u-sam', SAM, false);
-    await assertFails(getDoc(doc(unverified, 'invites', SAM)));
     await assertFails(getDoc(doc(unverified, 'users', 'u-sam')));
     await assertFails(getDoc(doc(unverified, 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
+  });
+  it('an anonymous id can do nothing under users', async () => {
+    await assertFails(getDoc(doc(anon(), 'users', 'u-anon')));
+    await assertFails(setDoc(doc(anon(), 'users', 'u-anon'), { uid: 'u-anon', email: '' }));
+    await assertFails(setDoc(doc(anon(), 'users', 'u-anon', 'copy', 'manifest'), { rev: 1 }));
+  });
+  it('a copy chunk numbered 16 is refused; 0 and 15 are accepted', async () => {
+    const chunk = (i: string) => setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', i), { rev: 2, i: Number(i), data: 'abc' });
+    await assertSucceeds(chunk('0'));
+    await assertSucceeds(chunk('15'));
+    await assertFails(chunk('16'));
+    await assertFails(chunk('160'));
+    await assertFails(chunk('x'));
+  });
+  it('a copy cannot be written once the profile is deleted', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(doc(ctx.firestore(), 'users', 'u-sam')));
+    await assertFails(setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0'), { rev: 2, i: 0, data: 'abc' }));
+    await assertFails(setDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest'), { rev: 2, chunks: 1, bytes: 3 }));
+  });
+  it('a person deletes their own copy and profile; another person cannot', async () => {
+    await assertFails(deleteDoc(doc(pat(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
+    await assertFails(deleteDoc(doc(pat(), 'users', 'u-sam')));
+    await assertSucceeds(deleteDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
+    await assertSucceeds(deleteDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest')));
+    await assertSucceeds(deleteDoc(doc(sam(), 'users', 'u-sam')));
   });
   it('the admin lists profiles and reads when a copy was saved, but never its content', async () => {
     await assertSucceeds(getDocs(collection(owner(), 'users')));
@@ -109,17 +149,73 @@ describe('profiles and the account copy', () => {
     await assertFails(getDoc(doc(owner(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
     await assertFails(setDoc(doc(owner(), 'users', 'u-sam', 'copy', 'manifest'), { rev: 9 }));
   });
-  it('the admin deletes a removed friend\'s copy', async () => {
+  it('the admin deletes a blocked person\'s copy', async () => {
     await assertSucceeds(deleteDoc(doc(owner(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
     await assertSucceeds(deleteDoc(doc(owner(), 'users', 'u-sam', 'copy', 'manifest')));
   });
-  it('a removed friend loses their own copy at once', async () => {
-    await env.withSecurityRulesDisabled(async (ctx) => deleteDoc(doc(ctx.firestore(), 'invites', SAM)));
-    await assertFails(getDoc(doc(sam(), 'users', 'u-sam')));
-    await assertFails(getDoc(doc(sam(), 'users', 'u-sam', 'copy', 'manifest', 'chunks', '0')));
-  });
-  it('the admin has an account of their own without an invite', async () => {
+  it('the admin has an account of their own', async () => {
     await assertSucceeds(setDoc(doc(owner(), 'users', 'u-owner'), profile('u-owner', OWNER)));
     await assertSucceeds(setDoc(doc(owner(), 'users', 'u-owner', 'copy', 'manifest'), { rev: 1, chunks: 0, bytes: 0 }));
+  });
+});
+
+describe('daily counts', () => {
+  it('an anonymous id writes and rewrites its own usage row', async () => {
+    const r = usage('u-anon');
+    await assertSucceeds(setDoc(usageRef(anon(), r), r));
+    await assertSucceeds(setDoc(usageRef(anon(), r), { ...r, answers: 13 }));
+  });
+  it('an account writes its own usage row, with the anonymous id it had before', async () => {
+    const r = usage('u-sam', { guest: false, was: 'u-anon', tour: 4 });
+    await assertSucceeds(setDoc(usageRef(sam(), r), r));
+  });
+  it('a row is accepted up to eight days back and one day ahead', async () => {
+    for (const dayNum of [TODAY - 8, TODAY + 1]) {
+      const r = usage('u-anon', { dayNum });
+      await assertSucceeds(setDoc(usageRef(anon(), r), r));
+    }
+  });
+  it('a usage row is refused for another uid, a wrong id, a wrong day, an extra field or a value out of bounds', async () => {
+    const mine = usage('u-anon');
+    const refused: [string, Record<string, unknown>, string?][] = [
+      ['another uid', usage('u-sam')],
+      ['an id that does not match', mine, 'u-anon_1_abcd1234'],
+      ['nine days old', usage('u-anon', { dayNum: TODAY - 9 })],
+      ['two days ahead', usage('u-anon', { dayNum: TODAY + 2 })],
+      ['an extra field', { ...mine, fen: 'x' }],
+      ['a missing field', (() => { const { answers: _a, ...rest } = mine; return rest; })()],
+      ['too many answers', usage('u-anon', { answers: 100_001 })],
+      ['negative answers', usage('u-anon', { answers: -1 })],
+      ['answers not a whole number', usage('u-anon', { answers: 1.5 })],
+      ['more minutes than a day has', usage('u-anon', { minutes: 1441 })],
+      ['a tour step past the last', usage('u-anon', { tour: 5 })],
+      ['an unknown platform', usage('u-anon', { platform: 'x' })],
+      ['a long version', usage('u-anon', { v: 'v'.repeat(41) })],
+      ['a device that is not eight hex characters', usage('u-anon', { device: 'ABCD1234' })],
+      ['a day that is not a date', usage('u-anon', { day: 'today' })],
+      ['a guest flag that is not a boolean', usage('u-anon', { guest: 'yes' })],
+      ['a long earlier id', usage('u-anon', { was: 'w'.repeat(129) })],
+    ];
+    for (const [why, r, id] of refused) {
+      const row = r as { uid: string; dayNum: number; device: string };
+      const ref = id ? doc(anon(), 'usage', id) : usageRef(anon(), row);
+      await assertFails(setDoc(ref, r)).catch(() => { throw new Error(`accepted: ${why}`); });
+    }
+  });
+  it('nobody signed out writes a usage row', async () => {
+    const r = usage('u-anon');
+    await assertFails(setDoc(usageRef(env.unauthenticatedContext().firestore(), r), r));
+  });
+  it('only the admin lists all usage; a person reads and deletes the rows whose uid is theirs', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      for (const r of [usage('u-sam', { guest: false }), usage('u-pat', { guest: false }), usage('u-anon')]) await setDoc(usageRef(ctx.firestore(), r), r);
+    });
+    await assertSucceeds(getDocs(query(collection(owner(), 'usage'), where('dayNum', '>=', TODAY - 90))));
+    await assertFails(getDocs(collection(sam(), 'usage')));
+    await assertSucceeds(getDocs(query(collection(sam(), 'usage'), where('uid', '==', 'u-sam'))));
+    await assertFails(getDocs(query(collection(sam(), 'usage'), where('uid', '==', 'u-pat'))));
+    await assertFails(deleteDoc(usageRef(sam(), usage('u-pat'))));
+    await assertSucceeds(deleteDoc(usageRef(sam(), usage('u-sam'))));
+    await assertSucceeds(deleteDoc(usageRef(owner(), usage('u-pat'))));
   });
 });
