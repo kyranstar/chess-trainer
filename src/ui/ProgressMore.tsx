@@ -197,8 +197,8 @@ function RangesCard() {
   return (
     <section className="card" data-testid="card-ranges">
       <p><strong>95% range.</strong> A rate from a few dozen positions is uncertain. The range is where the true rate probably lies, given how many there were: the fewer positions, the wider it is. Two ranges that overlap a lot show no clear difference.</p>
-      <p><strong>Provisional.</strong> Fewer than {PROVISIONAL_N} games, chances or first looks behind the number. It is shown, but read it as a first impression.</p>
-      <p><strong>First looks.</strong> Training numbers count a position only the first time you see it. A position you have seen before says more about memory than about seeing.</p>
+      <p><strong>Provisional.</strong> Fewer than {PROVISIONAL_N} games, chances or new positions behind the number. It is shown, but read it as a first impression.</p>
+      <p><strong>New positions only.</strong> Training numbers count a position only the first time you see it. A position you have seen before says more about memory than about seeing.</p>
       <p><strong>Not cause and effect.</strong> A number that moves after you trained shows that it moved, not why.</p>
     </section>
   );
@@ -213,7 +213,7 @@ export function ConceptTable({ learner }: { learner: Learner }) {
   const untested = perConcept.filter((x) => x.m.n === 0).length;
   return (
     <section className="card" data-testid="card-concepts">
-      <h2>Fresh puzzles by concept</h2>
+      <h2>New puzzles by topic</h2>
       <table className="concept-table">
         <thead>
           <tr><th scope="col">Concept</th><th scope="col">First try</th><th scope="col">Range</th></tr>
@@ -264,7 +264,7 @@ export function OwnMoveDetails({ attempts }: { attempts: Attempt[] }) {
   const iv = rated ? wilson(passed, rated) : null;
   const line = (c: typeof s.timed) => {
     const all = c.passed + c.failed + c.unrated;
-    return `${c.passed} of ${all} first looks passed${all ? ` (${formatPct(c.passed / all)})` : ''}${c.unrated ? `; ${c.unrated} of them could not be rated, so ${c.passed} of ${c.passed + c.failed} rated` : ''}`;
+    return `${c.passed} of ${all} new positions passed${all ? ` (${formatPct(c.passed / all)})` : ''}${c.unrated ? `; ${c.unrated} of them could not be rated, so ${c.passed} of ${c.passed + c.failed} rated` : ''}`;
   };
   const rate = (b: { decisions: number; errors: number }) => `${b.errors} of ${b.decisions} moves${b.decisions ? ` (${(100 * b.errors / b.decisions).toFixed(1)}%)` : ''}`;
   if (answered === 0) return null;

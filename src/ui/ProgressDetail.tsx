@@ -199,7 +199,7 @@ function SenseDetail({ frame, setFrame, learner, kind, withdrawn }: FrameProps &
   return (
     <Detail testid={`detail-${t.id}`} title={t.title} {...{ frame, setFrame }} provisional={s.n < PROVISIONAL_N || f.n < PROVISIONAL_N}
       value={s.n ? <><strong>{pctText(s.rate)}</strong><span className="pcard-unit">spotted</span></> : undefined}
-      sub={`First looks · ${s.n} ${t.there}, ${f.n} ${t.not}`}
+      sub={`New positions · ${s.n} ${t.there}, ${f.n} ${t.not}`}
       about={<>{t.ask} answered the first time you saw the position. Spotted: of the positions where something was there, how many you said so. False alarms: of those where nothing was there, how many you said something was. Both matter: saying yes to everything would spot every one.</>}
       links={<a href={href('progress/positions', { set: `sense:${kind}` })}>View the positions</a>}>
       {s.n + f.n === 0 ? <Empty text="None answered yet." /> : (
@@ -235,7 +235,7 @@ function OwnMoveDetail({ frame, setFrame, learner }: FrameProps & { learner: Lea
   return (
     <Detail testid="detail-own-move" title="Your move" {...{ frame, setFrame }} provisional={r.n < PROVISIONAL_N}
       value={r.n ? <><strong>{pctText(r.rate)}</strong><span className="pcard-unit">sound</span></> : undefined}
-      sub={r.n ? `${r.k} of ${frame === 'recent' ? `the last ${r.n}` : r.n} first looks` : null} range={r.n ? rangeText(r) : null}
+      sub={r.n ? `${r.k} of ${frame === 'recent' ? `the last ${r.n}` : r.n} new positions` : null} range={r.n ? rangeText(r) : null}
       about="A position from moves 10 to 19 of one of your own games, the first time you see it. Sound: the engine rated your move best, good or an inaccuracy. Each point on the chart is 20 positions in a row; they are not joined because each is its own sample."
       links={<a href={href('progress/positions', { set: 'own-move' })}>View the positions</a>}>
       {r.n === 0 ? <Empty text="No “Your move” positions played yet." /> : <FirstLookChart frame={frame} marks={marks} noun="Positions" title={`Your move: ${r.k} of ${r.n} sound.`} />}
@@ -249,12 +249,12 @@ function PuzzlesDetail({ frame, setFrame, learner }: FrameProps & { learner: Lea
   const sel = frame === 'recent' ? marks.slice(-20) : marks;
   const r = rateOfMarks(sel);
   return (
-    <Detail testid="detail-puzzles" title="Fresh puzzles" {...{ frame, setFrame }} provisional={r.n < PROVISIONAL_N}
+    <Detail testid="detail-puzzles" title="New puzzles" {...{ frame, setFrame }} provisional={r.n < PROVISIONAL_N}
       value={r.n ? <><strong>{pctText(r.rate)}</strong><span className="pcard-unit">solved</span></> : undefined}
       sub={r.n ? `${r.k} of ${r.n} unseen puzzles` : null} range={r.n ? rangeText(r) : null}
       about="Puzzles solved the first time they were ever shown, with no wrong move and no hint. Repeats and reviews are left out: a puzzle you have seen before says more about memory."
       links={<a href={href('progress/positions', { set: 'unseen' })} data-testid="view-unseen">View the {marks.length} puzzles</a>}>
-      {r.n === 0 ? <Empty text="No unseen puzzles yet." /> : <FirstLookChart frame={frame} marks={marks} noun="Puzzles" title={`Fresh puzzles: ${r.k} of ${r.n} solved.`} />}
+      {r.n === 0 ? <Empty text="No new puzzles yet." /> : <FirstLookChart frame={frame} marks={marks} noun="Puzzles" title={`Fresh puzzles: ${r.k} of ${r.n} solved.`} />}
       <ConceptTable learner={learner} />
     </Detail>
   );
@@ -265,12 +265,12 @@ function ChecksDetail({ learner, now }: { learner: Learner; now: number }) {
   const passed = cells.filter((c) => c.state === 'passed' || c.state === 'recheck').length;
   const byId = new Map(learner.statuses.map((s) => [s.concept.id, s]));
   return (
-    <Detail testid="detail-checks" title="Concept checks"
+    <Detail testid="detail-checks" title="Topics passed"
       value={<><strong>{passed}</strong><span className="pcard-unit">passed</span></>}
       sub={`of ${cells.length} concepts · a passed check is asked again after 21 days`}
       about="A check is five positions you have not seen, given on a later day than the lesson, with no hints; four right passes it. Passing once is evidence, not mastery, so it is asked again after 21 days. A struck-through cell has no check of its own yet."
       links={<a href={href('learn')}>Open the curriculum</a>}>
-      <ConceptGrid cells={cells} title={`Concept checks: ${passed} of ${cells.length} passed.`} />
+      <ConceptGrid cells={cells} title={`Topics passed: ${passed} of ${cells.length}.`} />
       <Legend items={cellLegend(cells)} />
       <CoverageLine learner={learner} />
       <ul className="rowlist">
@@ -301,10 +301,10 @@ function ActivityDetail({ frame, setFrame, learner, now }: FrameProps & { learne
   return (
     <Detail testid="detail-activity" title="Practice" {...{ frame, setFrame }}
       value={<><strong>{active} of {days.length}</strong><span className="pcard-unit">days</span></>}
-      sub={`${total} positions · ${fresh} first looks`}
+      sub={`${total} positions · ${fresh} new`}
       about="Positions answered each day, counted when an answer was given; skipped ones are not counted. Minutes are not shown: a position left open on the screen would count as practice. Days before your first answer here are drawn flat: they were not recorded, not empty.">
       <DayBars interactive days={days} title={`Positions answered per day: ${total} on ${active} of ${days.length} days.`} />
-      <Legend items={[{ swatch: 'bar-sw-a', text: 'First looks' }, { swatch: 'bar-sw-b', text: 'Again (reviews and repeats)' }]} />
+      <Legend items={[{ swatch: 'bar-sw-a', text: 'New' }, { swatch: 'bar-sw-b', text: 'Seen before (reviews and repeats)' }]} />
     </Detail>
   );
 }

@@ -1,7 +1,10 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useRef, useState } from 'react';
+import { currentRole } from '../account/role';
 import { go, href, type Route } from '../app/router';
-import { type Learner, useDueReviews, useNow, usePack, usePool } from '../app/store';
+import { type Learner, useDb, useDueReviews, useNow, usePack, usePool } from '../app/store';
 import { CONCEPT_BY_ID, conceptOpenings, conceptThemes, THEMES } from '../content';
+import { getMeta } from '../db/db';
 import { selectPuzzles } from '../puzzles/select';
 import type { Puzzle } from '../puzzles/types';
 import { OwnGameRun, useGames } from './Games';
@@ -26,6 +29,8 @@ export function PracticeHome({ learner }: { learner: Learner }) {
   const now = useNow();
   const due = useDueReviews(learner.reviews, now);
   const games = useGames();
+  const db = useDb();
+  const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
   const ownDrills = useMemo(() => (games ? drillPositions(games).length : 0), [games]);
   const moveCount = useMemo(() => (games ? moveItems(games).length : 0), [games]);
   const senseLeft = useMemo(() => {
@@ -64,7 +69,8 @@ export function PracticeHome({ learner }: { learner: Learner }) {
   // The count of positions left is only worth saying when it is running low.
   const metaFor = (id: string, n: number, k: number) => {
     const left = remaining.get(id) ?? 0;
-    return `${n === 0 ? 'Untested' : `${k} of ${n} solved first try`}${left < 50 ? `; ${left} unseen left` : ''}`;
+    // Said only once there is something to say (ADR-066): twenty rows reading "Untested" told a new person nothing.
+    return [n === 0 ? '' : `${k} of ${n} solved first try`, left < 50 ? `${left} unseen left` : ''].filter(Boolean).join('; ');
   };
 
   return (
@@ -76,6 +82,26 @@ export function PracticeHome({ learner }: { learner: Learner }) {
       </div>
       <p className="muted small">The app picks: what is due again, your own games, new positions. Or choose below.</p>
 
+      {games && games.length === 0 ? (
+        // No games on the device: one row saying how they get here, in place of three with nothing behind them (ADR-066).
+        username !== undefined && (
+          <section className="concept-group">
+            <h2>From your own games</h2>
+            <ul className="concept-list">
+              {username ? (
+                <li><span className="concept-row" data-testid="practice-games-wait"><span className="concept-name">Your games are being read</span><span className="concept-meta">Positions from them are asked here once they have been looked at</span></span></li>
+              ) : (
+                <li>
+                  <a href={href(currentRole() === 'local' ? 'progress/more/data' : 'account')} data-testid="practice-link-games">
+                    <span className="concept-name">Practise from your own games</span>
+                    <span className="concept-meta">Link Chess.com and positions from your games are asked here</span>
+                  </a>
+                </li>
+              )}
+            </ul>
+          </section>
+        )
+      ) : (
       <section className="concept-group">
         <h2>From your own games</h2>
         <ul className="concept-list">
@@ -84,6 +110,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
           {row('own', 'Find the move you missed', games === undefined ? 'Loading' : games.length > 0 ? `${ownDrills} position${ownDrills === 1 ? '' : 's'} where one move was clearly best` : 'Appears once your games have been fetched and analysed', { mode: 'own' })}
         </ul>
       </section>
+      )}
 
       <section className="concept-group">
         <h2>Missed before</h2>
@@ -93,7 +120,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
       </section>
 
       <section className="concept-group">
-        <h2>Tactics by concept</h2>
+        <h2>Tactics by topic</h2>
         <ul className="concept-list">
           {tactical.map((s) => row(s.concept.id, s.concept.title, metaFor(s.concept.id, s.evidence.n, s.evidence.successes), { concept: s.concept.id }))}
         </ul>

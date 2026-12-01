@@ -25,7 +25,8 @@ test('backup on one device restores on a clean one; a damaged file changes nothi
   const other = await browser.newContext({ ...testInfo.project.use });
   const page2 = await other.newPage();
   await openApp(page2, '#/progress');
-  await expect(page2.getByTestId('card-unseen').getByTestId('insufficient')).toBeVisible();
+  // A clean device has nothing to show yet, and says so in one card.
+  await expect(page2.getByTestId('progress-start')).toBeVisible();
   await page2.goto('./#/progress/more/data');
 
   const damaged = testInfo.outputPath('damaged.json');
@@ -34,7 +35,8 @@ test('backup on one device restores on a clean one; a damaged file changes nothi
   await expect(page2.getByTestId('data-message')).toContainText('does not match its checksum');
   await expect(page2.getByTestId('data-message')).toContainText('Nothing on this device was changed');
   await page2.goto('./#/progress');
-  await expect(page2.getByTestId('card-unseen').getByTestId('insufficient')).toBeVisible();
+  // A clean device has nothing to show yet, and says so in one card.
+  await expect(page2.getByTestId('progress-start')).toBeVisible();
 
   await page2.goto('./#/progress/more/data');
   await page2.getByTestId('restore-input').setInputFiles(file);

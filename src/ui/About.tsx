@@ -56,7 +56,7 @@ function DeleteAccount() {
 
 export function WhatIsSaved() {
   return (
-    <div className="about" data-testid="about">
+    <div className="about" data-testid="what-is-saved">
       <h1>What is saved</h1>
       <section>
         <h2>On this device</h2>

@@ -13,6 +13,12 @@ import { modernLesson } from '../learn/notation';
 
 type TryStep = Extract<LessonStep, { type: 'try' }>;
 
+/** "1918, " from a source whose id ends in its year (the books do); nothing otherwise. */
+function sourceYear(id: string): string {
+  const year = /-(\d{4})$/.exec(id)?.[1];
+  return year ? `${year}, ` : '';
+}
+
 /** One "find the author's move" interaction inside a lesson (also reused for spaced review). */
 export function LessonTry({ lesson, stepIndex, step, sessionId, context, onDone, hideBefore = false, back, leadIn }: {
   lesson: Lesson; stepIndex: number; step: TryStep; sessionId: string | null; context: 'lesson' | 'review'; onDone: () => void;
@@ -238,10 +244,10 @@ export function LessonPlayer({ lesson: printed, sessionId, onFinished, onExit, s
           <>
             <h2 className="lesson-title">{lesson.title}</h2>
             <div className="attribution">
-              <span>{source.author}, <cite>{source.title}</cite></span>
+              <span data-testid="lesson-source">{source.author}, {sourceYear(source.id)}in the book’s words</span>
               <details className="source-details" data-testid="lesson-provenance">
                 <summary aria-label="About this excerpt">ⓘ</summary>
-                <p className="note">The words are the book’s own ({lesson.locator}); passages are excerpts and may be shortened or rearranged. Moves are written in modern notation. Every paragraph was matched against the book, positions against its diagrams or moves, and the moves you are asked to find were checked with Stockfish.{lesson.review.ownerReview === 'pending' ? ' Not yet reviewed by you.' : ''} <a href={source.url} target="_blank" rel="noreferrer">The book</a></p>
+                <p className="note"><cite>{source.title}</cite>. The words are the book’s own ({lesson.locator}); passages are excerpts and may be shortened or rearranged. Moves are written in modern notation. Every paragraph was matched against the book, positions against its diagrams or moves, and the moves you are asked to find were checked with Stockfish.{lesson.review.ownerReview === 'pending' ? ' Not yet reviewed by you.' : ''} <a href={source.url} target="_blank" rel="noreferrer">The book</a></p>
               </details>
             </div>
             {lesson.notationNote && <p className="notation-note">{lesson.notationNote}</p>}

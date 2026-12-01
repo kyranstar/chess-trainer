@@ -228,3 +228,15 @@ describe('games actually played count as play days', () => {
   });
 });
 
+
+describe('a learner with no games of their own on the device (ADR-066)', () => {
+  it('the practice block does not promise questions from them', () => {
+    const withGames = plan([]).blocks.find((b) => b.kind === 'apply')!;
+    const without = plan([], { ownGames: false }).blocks.find((b) => b.kind === 'apply')!;
+    expect(withGames.reason).toContain('your own games');
+    expect(without.reason).not.toContain('own games');
+    expect(without.reason).toContain('New positions on the concept you just studied');
+    expect(without.conceptId).toBe(withGames.conceptId);
+    expect(without.budgetSec).toBe(withGames.budgetSec);
+  });
+});

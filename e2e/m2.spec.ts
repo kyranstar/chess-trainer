@@ -27,7 +27,7 @@ test('baseline: samples unseen positions, can be paused and resumed, and never c
   // Progress is derived from attempts, so leaving and returning resumes where it stopped.
   await page.goto('./#/today');
   await page.getByTestId('today-options').locator('summary').click();
-  await expect(page.getByTestId('start-baseline')).toHaveText('Continue the baseline');
+  await expect(page.getByTestId('start-baseline')).toHaveText('Continue where you stopped');
   await page.getByTestId('start-baseline').click();
   // A position can carry several concept tags, so two positions remove at least two from the count.
   const leftNow = Number((await page.getByTestId('baseline-left').textContent())!.split(' ')[0]);
@@ -88,9 +88,16 @@ test('Today has one thing to do, and Progress is one page of cards with every ot
   await page.getByRole('button', { name: '20 min' }).click();
   await expect(page.getByTestId('today-length')).toHaveText('20 min');
 
-  // No folds and no period picker: every card is on the page, each in its own window (ADR-061).
+  // Nothing practised yet: one card says so and offers the way to start; no card with nothing in it (ADR-066).
   await page.goto('./#/progress');
-  for (const id of ['card-ratings', 'card-danger', 'card-ownmove', 'card-spot-chances', 'card-unseen', 'card-coverage', 'card-activity']) await expect(page.getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId('progress-start')).toBeVisible();
+  for (const id of ['card-danger', 'card-ownmove', 'card-spot-chances', 'card-unseen', 'card-coverage', 'card-activity']) await expect(page.getByTestId(id)).toHaveCount(0);
+  // One puzzle answered. No folds and no period picker: every card that has something is on the page, each in its own window (ADR-061).
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/progress');
+  await expect(page.getByTestId('progress-start')).toHaveCount(0);
+  for (const id of ['card-ratings', 'card-unseen', 'card-coverage', 'card-activity']) await expect(page.getByTestId(id)).toBeVisible();
   await expect(page.getByRole('button', { name: '7 days' })).toHaveCount(0);
   await expect(page.getByTestId('backup-download')).toHaveCount(0);
   // A card opens its measure with three windows; the backup is a row under More.

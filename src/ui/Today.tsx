@@ -1,14 +1,17 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, href } from '../app/router';
 import { useAccount } from '../account/context';
 import { greeting } from '../account/greeting';
 import { InstallCard, KeepProgress } from '../account/KeepProgress';
+import { currentRole } from '../account/role';
 import { bumpTally, sessionFinished } from '../account/usage';
+import { defaultLength, LENGTH_KEY } from '../app/firstDay';
 import { ShareButton } from './Share';
 import { type Learner, useDb, useDueReviews, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
-import { newUuid, saveSession, updateSession } from '../db/db';
+import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db';
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { checkForSession } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
@@ -38,18 +41,19 @@ function hashOf(text: string): number {
 const BLOCK_NAME: Record<BlockKind, string> = { review: 'Review', learn: 'Learn', apply: 'Practice', test: 'Test', play: 'Play', reflect: 'Reflect' };
 const mins = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
-function blockSubject(b: SessionBlock): string {
+/** `ownGames`: whether the device holds games of the learner's own to ask about; without them the plan does not name any (ADR-066). */
+function blockSubject(b: SessionBlock, ownGames: boolean): string {
   const c = b.conceptId ? CONCEPT_BY_ID.get(b.conceptId) : null;
   if (b.kind === 'review') return 'Positions you missed before';
-  if (b.kind === 'learn') return c ? c.title : 'No new concept today';
-  if (b.kind === 'apply') return c ? `${c.title}, and your own games` : 'Your own games';
+  if (b.kind === 'learn') return c ? c.title : 'No new lesson today';
+  if (b.kind === 'apply') return ownGames ? (c ? `${c.title}, and your own games` : 'Your own games') : (c ? c.title : 'New positions');
   if (b.kind === 'play') return 'One rapid game';
   if (b.kind === 'reflect') return 'Result and turning point';
   return 'Mixed unseen positions';
 }
 
 /** The day's blocks. `why` adds the reason for each: shown with the plan before starting, not while it runs. */
-function Scoresheet({ session, activeIndex, why = false }: { session: SessionRecord; activeIndex: number; why?: boolean }) {
+function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { session: SessionRecord; activeIndex: number; why?: boolean; ownGames?: boolean }) {
   return (
     <ol className="scoresheet" data-testid="scoresheet">
       {session.blocks.map((b, i) => (
@@ -57,13 +61,13 @@ function Scoresheet({ session, activeIndex, why = false }: { session: SessionRec
           <span className="sheet-no">{i + 1}</span>
           <div className="sheet-main">
             <p className="sheet-title">
-              {BLOCK_NAME[b.kind]} <span className="sheet-subject">{blockSubject(b)}</span>
+              {BLOCK_NAME[b.kind]} <span className="sheet-subject">{blockSubject(b, ownGames)}</span>
             </p>
             {why && <p className="sheet-why">{b.reason}</p>}
             {b.notice && <p className="sheet-notice" data-testid={`notice-${b.kind}`}>{b.notice}</p>}
           </div>
           <span className="sheet-time">
-            {b.status === 'skipped' ? 'skipped' : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
+            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
           </span>
         </li>
       ))}
@@ -154,7 +158,11 @@ export function Today({ learner }: { learner: Learner }) {
   const now = useNow();
   const session = useTodaySession();
   const due = useDueReviews(learner.reviews, now);
-  const [length, setLength] = useState<number>(30);
+  // The length offered: what was chosen on this device, else ten minutes for a new person, else thirty (ADR-066).
+  const chosen = useLiveQuery(async () => (await getMeta<number>(db, LENGTH_KEY)) ?? null, [db]);
+  const finished = useLiveQuery(() => db.sessions.filter((s) => s.status === 'done').count(), [db]);
+  const length = defaultLength({ finishedSessions: finished ?? 0, role: currentRole(), chosen: chosen ?? undefined });
+  const setLength = (m: number) => void setMeta(db, LENGTH_KEY, m);
   const history = useRecentSessions();
   const journal = useJournal();
   const myGames = useGames();
@@ -163,20 +171,22 @@ export function Today({ learner }: { learner: Learner }) {
   const suggestion = useMemo(() => suggestSessionKind(history, now, playedDates), [history, now, playedDates]);
   const starting = useRef(false);
   const baseline = useMemo(() => baselineProgress(learner.statuses), [learner.statuses]);
+  // Own games are promised only when the device holds some that have been looked at.
+  const ownGames = (myGames ?? []).some((g) => g.analysis !== null);
 
   const preview = useMemo(
-    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online }),
-    [now, length, learner.statuses, due.length, online],
+    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames }),
+    [now, length, learner.statuses, due.length, online, ownGames],
   );
 
-  if (session === undefined || !learner.ready) return <div className="page"><p className="muted">Loading</p></div>;
+  if (session === undefined || !learner.ready || chosen === undefined || finished === undefined) return <div className="page"><p className="muted">Loading</p></div>;
 
   async function start(kind: 'study' | 'play') {
     if (starting.current) return; // a second tap must not plan a second session
     starting.current = true;
     const s = kind === 'play'
       ? planPlaySession({ id: newUuid(), now: Date.now(), dueCount: due.length })
-      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online });
+      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames });
     try {
       await saveSession(db, s);
       bumpTally('started');
@@ -203,7 +213,7 @@ export function Today({ learner }: { learner: Learner }) {
             <h2>{suggestion.kind === 'play' ? 'Today is a play day' : 'Today’s training'}</h2>
             <span className="muted" data-testid="today-length">{length} min</span>
           </div>
-          <Scoresheet session={preview} activeIndex={-1} />
+          <Scoresheet session={preview} activeIndex={-1} ownGames={ownGames} />
           <button className={suggestion.kind === 'study' ? 'primary big' : 'big'} data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>Start training</button>
         </section>
         <div className="today-secondary">
@@ -232,7 +242,7 @@ export function Today({ learner }: { learner: Learner }) {
         {/* One thing to do on this screen: start. The length, the plan and the optional
             baseline are a tap away for the day they are wanted. */}
         <details className="today-options" data-testid="today-options">
-          <summary>Length and baseline</summary>
+          <summary>Session length</summary>
           <div className="length-picker" role="group" aria-label="Session length">
             {SESSION_LENGTHS.map((m) => (
               <button key={m} className={m === length ? 'chip is-on' : 'chip'} aria-pressed={m === length} onClick={() => setLength(m)}>{m} min</button>
@@ -240,8 +250,8 @@ export function Today({ learner }: { learner: Learner }) {
           </div>
           {!baseline.complete && packReady && (
             <div className="return-card" data-testid="baseline-card">
-              <p><strong>Baseline: {baseline.sampled} of {baseline.total} early concepts sampled.</strong> Optional: about {baseline.positionsLeft} unseen positions, no hints.</p>
-              <div className="actions"><a className="button" data-testid="start-baseline" href={href('today/baseline')}>{baseline.sampled === 0 && learner.attempts.length === 0 ? 'Take the baseline' : 'Continue the baseline'}</a></div>
+              <p><strong>Skip what you know.</strong> {baseline.sampled} of {baseline.total} early topics sampled. Optional: about {baseline.positionsLeft} new positions, no hints.</p>
+              <div className="actions"><a className="button" data-testid="start-baseline" href={href('today/baseline')}>{baseline.sampled === 0 && learner.attempts.length === 0 ? 'Skip what you know (optional)' : 'Continue where you stopped'}</a></div>
             </div>
           )}
         </details>
@@ -519,10 +529,10 @@ export function BaselineRun({ learner }: { learner: Learner }) {
     return (
       <div className="page" data-testid="baseline-result" data-complete={progress.complete}>
         <a className="back" href={href('today')}>Today</a>
-        <h1>{progress.complete ? 'Baseline sampled' : 'Baseline paused'}</h1>
-        <p className="lede">{progress.sampled} of {progress.total} early concepts have at least {DIAGNOSTIC.perConcept} unseen positions. Two positions cannot show strength or weakness; they only tell the app where to look next.</p>
+        <h1>{progress.complete ? 'Early topics sampled' : 'Paused'}</h1>
+        <p className="lede">{progress.sampled} of {progress.total} early topics have at least {DIAGNOSTIC.perConcept} new positions. Two positions cannot show strength or weakness; they only tell the app where to look next.</p>
         <table className="concept-table">
-          <thead><tr><th scope="col">Concept</th><th scope="col">First try</th><th scope="col">Reading</th></tr></thead>
+          <thead><tr><th scope="col">Topic</th><th scope="col">First try</th><th scope="col">Reading</th></tr></thead>
           <tbody>
             {progress.rows.map((r) => (
               <tr key={r.concept.id} data-testid={`baseline-${r.concept.id}`}>

@@ -77,7 +77,9 @@ test('king and pawn ending: win against best defence, hold a draw, and a result-
   await expect(card).toContainText('2 of 3');
   await expect(card).toContainText('Winning: 1 of 2. Holding the draw: 1 of 1.');
   await page.goto('./#/progress');
-  await expect(page.getByTestId('card-unseen').getByTestId('insufficient')).toBeVisible();
+  // An ending played out is not a puzzle: there is no puzzle card yet.
+  await expect(page.getByTestId('card-activity')).toBeVisible();
+  await expect(page.getByTestId('card-unseen')).toHaveCount(0);
   // Only the ending that went wrong is kept for review; the two played correctly are not.
   await page.goto('./#/practice');
   await expect(page.getByTestId('practice-review')).toContainText('1 in the queue');

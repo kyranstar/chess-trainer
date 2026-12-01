@@ -1,8 +1,11 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { type ReactNode, useMemo, useState } from 'react';
+import { isAdminLike } from '../account/role';
 import { href, type Route } from '../app/router';
-import { type Learner, useDueReviews, useNow, usePool } from '../app/store';
+import { type Learner, useDb, useDueReviews, useNow, usePool } from '../app/store';
 import { applyUci, positionFromFen, sanOf } from '../chess/rules';
 import { CONCEPT_BY_ID, LESSON_BY_ID, THEMES } from '../content';
+import { getMeta } from '../db/db';
 import type { Attempt } from '../db/types';
 import { withdrawnControls } from '../games/sense';
 import { retention, unseenAccuracy } from '../metrics/metrics';
@@ -83,16 +86,53 @@ function Section({ title, meta, children }: { title: string; meta?: string; chil
   );
 }
 
+/** Nothing practised yet (ADR-066): one card saying what will be here and how to begin, in place of a page of empty ones. */
+function StartCard() {
+  return (
+    <section className="pcard is-static" data-testid="progress-start">
+      <span className="pcard-title">Nothing to show yet</span>
+      <span className="pcard-empty">Your numbers appear here once you have practised: what you solve, what you miss, and what sticks.</span>
+      <a className="button primary" href={href('today')}>Start today’s training</a>
+    </section>
+  );
+}
+
+/** No games on the device and nobody's name to fetch them for: one row, in place of the game cards. */
+function GamesRow({ linked }: { linked: boolean }) {
+  if (linked) {
+    return (
+      <section className="pcard is-static" data-testid="progress-games-wait">
+        <span className="pcard-title">Your games</span>
+        <span className="pcard-empty">Your games are being read. How you play in them appears here once they have been looked at.</span>
+      </section>
+    );
+  }
+  return (
+    <a className="pcard" href={href('account')} data-testid="progress-link-games">
+      <span className="pcard-head"><span className="pcard-title">Your games</span><span className="chev" aria-hidden>›</span></span>
+      <span className="pcard-empty">Link Chess.com to see how you play in your own games.</span>
+    </a>
+  );
+}
+
 export function ProgressHome({ learner }: { learner: Learner }) {
   const { games, rows, tIdx, now, withdrawn } = useProgress(learner);
+  const db = useDb();
+  const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
   const due = useDueReviews(learner.reviews, now);
   const dueFromGames = due.filter((r) => r.itemId.startsWith('pos:') || r.itemId.startsWith('game:')).length;
+  // A card is shown once it has something in it (ADR-066): nobody is met by a page of "none yet".
+  const practised = learner.attempts.length > 0 || learner.events.length > 0;
+  const trained = learner.attempts.some((a) => a.exerciseKind === 'sense' || a.exerciseKind === 'own-move' || a.exerciseKind === 'puzzle');
   return (
     <div className="page progress" data-testid="progress-home">
       <h1>Progress</h1>
+      {learner.ready && !practised && <StartCard />}
       {games && games.length > 0 && <NextUp rows={rows} dueFromGames={dueFromGames} />}
       {games && games.length > 0 && <RecentGames rows={rows} />}
-      {games && games.length === 0 && <GameCards sinceDate={undefined} periodLabel="all time" period="all" />}
+      {games && games.length === 0 && (isAdminLike()
+        ? <GameCards sinceDate={undefined} periodLabel="all time" period="all" />
+        : username !== undefined && <GamesRow linked={!!username} />)}
       {rows.length > 0 && (
         <Section title="In your games" meta={`${rows.length} rated rapid`}>
           <EarlyCard rows={rows} tIdx={tIdx} />
@@ -107,16 +147,20 @@ export function ProgressHome({ learner }: { learner: Learner }) {
           <DeepSection />
         </Section>
       )}
-      <Section title="In training" meta="First looks only">
-        <SenseCard attempts={learner.attempts} kind="safe-or-not" withdrawn={withdrawn} />
-        <OwnMoveCard attempts={learner.attempts} />
-        <SenseCard attempts={learner.attempts} kind="chance-or-not" withdrawn={withdrawn} />
-        <PuzzlesCard attempts={learner.attempts} />
-      </Section>
-      <Section title="Learning">
-        <ChecksCard learner={learner} now={now} />
-        <ActivityCard attempts={learner.attempts} now={now} />
-      </Section>
+      {trained && (
+        <Section title="In training" meta="New positions only">
+          <SenseCard attempts={learner.attempts} kind="safe-or-not" withdrawn={withdrawn} />
+          <OwnMoveCard attempts={learner.attempts} />
+          <SenseCard attempts={learner.attempts} kind="chance-or-not" withdrawn={withdrawn} />
+          <PuzzlesCard attempts={learner.attempts} />
+        </Section>
+      )}
+      {practised && (
+        <Section title="Learning">
+          <ChecksCard learner={learner} now={now} />
+          <ActivityCard attempts={learner.attempts} now={now} />
+        </Section>
+      )}
       <Section title="More">
         <ul className="rowlist" data-testid="progress-more">
           {MORE_PAGES.map((p) => (
@@ -293,11 +337,11 @@ function SenseCard({ attempts, kind, withdrawn }: { attempts: Attempt[]; kind: '
   const { spotted, alarms } = senseMarks(attempts, kind, withdrawn);
   const s = rateOfMarks(spotted);
   const f = rateOfMarks(alarms);
+  if (s.n + f.n === 0) return null;
   return (
     <Card id={t.id} testid={`card-${t.id}`} title={t.title} provisional={s.n < PROVISIONAL_N || f.n < PROVISIONAL_N}
-      empty={s.n + f.n === 0 ? `No ${t.ask} questions answered yet` : undefined}
       value={<><strong>{pctText(s.rate)}</strong><span className="pcard-unit">spotted</span></>}
-      sub={<>First looks · {s.n} {t.there}, {f.n} {t.not}</>}>
+      sub={<>New positions · {s.n} {t.there}, {f.n} {t.not}</>}>
       <RangeRows rows={[{ label: 'Spotted', rate: s }, { label: 'False alarms', rate: f, bad: true }]} title={`${t.title}: ${s.k} of ${s.n} spotted, ${f.k} false alarms in ${f.n}.`} />
     </Card>
   );
@@ -314,13 +358,13 @@ export function TrainingChart({ marks, noun, title }: { marks: Mark[]; noun: str
 function OwnMoveCard({ attempts }: { attempts: Attempt[] }) {
   const { marks, unrated } = ownMoveMarks(attempts);
   const r = rateOfMarks(marks);
+  if (r.n === 0 && unrated === 0) return null;
   return (
     <Card id="own-move" testid="card-ownmove" title="Your move" provisional={r.n < PROVISIONAL_N}
-      empty={r.n === 0 && unrated === 0 ? 'No “Your move” positions played yet.' : undefined}
       value={<><strong>{pctText(r.rate)}</strong><span className="pcard-unit">sound</span></>}
-      sub={<>{r.k} of {r.n} first looks{unrated ? ` · ${unrated} not rated` : ''}</>}
+      sub={<>{r.k} of {r.n} new positions{unrated ? ` · ${unrated} not rated` : ''}</>}
       range={r.n ? rangeText(r) : null}>
-      <TrainingChart marks={marks} noun="Positions" title={`Your move: ${r.k} of ${r.n} first looks sound.`} />
+      <TrainingChart marks={marks} noun="Positions" title={`Your move: ${r.k} of ${r.n} new positions sound.`} />
     </Card>
   );
 }
@@ -328,13 +372,13 @@ function OwnMoveCard({ attempts }: { attempts: Attempt[] }) {
 function PuzzlesCard({ attempts }: { attempts: Attempt[] }) {
   const marks = puzzleMarks(attempts);
   const r = rateOfMarks(marks);
+  if (r.n === 0) return null;
   return (
-    <Card id="puzzles" testid="card-unseen" title="Fresh puzzles" provisional={r.n < PROVISIONAL_N}
-      empty={r.n === 0 ? <span data-testid="insufficient">No unseen puzzles yet.</span> : undefined}
+    <Card id="puzzles" testid="card-unseen" title="New puzzles" provisional={r.n < PROVISIONAL_N}
       value={<><strong>{pctText(r.rate)}</strong><span className="pcard-unit">solved</span></>}
-      sub={<>{r.k} of {r.n} unseen puzzles</>}
+      sub={<>{r.k} of {r.n} new puzzles</>}
       range={rangeText(r)}>
-      <TrainingChart marks={marks} noun="Puzzles" title={`Fresh puzzles: ${r.k} of ${r.n} solved on the first try.`} />
+      <TrainingChart marks={marks} noun="Puzzles" title={`New puzzles: ${r.k} of ${r.n} solved on the first try.`} />
     </Card>
   );
 }
@@ -349,10 +393,10 @@ function ChecksCard({ learner, now }: { learner: Learner; now: number }) {
   const passed = cells.filter((c) => c.state === 'passed' || c.state === 'recheck').length;
   const checked = learner.statuses.filter((s) => s.lastCheck || s.stage === 'demonstrated').length;
   return (
-    <Card id="checks" testid="card-coverage" title="Concept checks"
+    <Card id="checks" testid="card-coverage" title="Topics passed"
       value={<><strong>{passed}</strong><span className="pcard-unit">passed</span></>}
-      sub={<>{checked} of {cells.length} concepts checked · rechecked after 21 days</>}>
-      <ConceptGrid cells={cells} title={`Concept checks: ${passed} of ${cells.length} concepts passed.`} />
+      sub={<>{checked} of {cells.length} topics checked · checked again after 21 days</>}>
+      <ConceptGrid cells={cells} title={`Topics passed: ${passed} of ${cells.length}.`} />
       <Legend items={cellLegend(cells)} />
     </Card>
   );
@@ -366,9 +410,9 @@ function ActivityCard({ attempts, now }: { attempts: Attempt[]; now: number }) {
   return (
     <Card id="activity" testid="card-activity" title="Practice"
       value={<><strong>{active} of 28</strong><span className="pcard-unit">days</span></>}
-      sub={<>{total} positions · {fresh} first looks</>}>
+      sub={<>{total} positions · {fresh} new</>}>
       <DayBars days={days} title={`Positions answered per day over the last 28 days: ${total} in all, on ${active} days.`} />
-      <Legend items={[{ swatch: 'bar-sw-a', text: 'First looks' }, { swatch: 'bar-sw-b', text: 'Again' }]} />
+      <Legend items={[{ swatch: 'bar-sw-a', text: 'New' }, { swatch: 'bar-sw-b', text: 'Seen before' }]} />
     </Card>
   );
 }
@@ -376,10 +420,10 @@ function ActivityCard({ attempts, now }: { attempts: Attempt[]; now: number }) {
 function attemptsForSet(learner: Learner, set: string, withdrawn: Set<string>): { title: string; uuids: string[] } {
   if (set === 'unseen') return { title: 'Unseen puzzles', uuids: unseenAccuracy(learner.attempts).attemptUuids };
   if (set === 'retention') return { title: 'Scheduled reviews', uuids: retention(learner.attempts).attemptUuids };
-  if (set === 'own-move') return { title: 'Your move: first looks', uuids: ownMoveMarks(learner.attempts).marks.map((m) => m.uuid) };
+  if (set === 'own-move') return { title: 'Your move: new positions', uuids: ownMoveMarks(learner.attempts).marks.map((m) => m.uuid) };
   if (set === 'sense:safe-or-not' || set === 'sense:chance-or-not') {
     const m = senseMarks(learner.attempts, set.slice(6) as 'safe-or-not' | 'chance-or-not', withdrawn);
-    return { title: set.endsWith('safe-or-not') ? 'Is this move safe? First looks' : 'Anything to win? First looks', uuids: [...m.spotted, ...m.alarms].map((x) => x.uuid) };
+    return { title: set.endsWith('safe-or-not') ? 'Is this move safe? New positions' : 'Anything to win? New positions', uuids: [...m.spotted, ...m.alarms].map((x) => x.uuid) };
   }
   if (set.startsWith('concept:')) {
     const c = CONCEPT_BY_ID.get(set.slice(8));

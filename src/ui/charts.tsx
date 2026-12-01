@@ -304,7 +304,7 @@ export function DayBars({ days, title, interactive }: { days: Day[]; title: stri
   const step = W / days.length;
   const bw = Math.min(18, step - 2);
   const sy = (v: number) => ((H - T - B) * v) / max;
-  const label = (d: Day) => (d.tracked ? `${d.date}: ${d.firstLooks + d.other} positions, ${d.firstLooks} first looks` : `${d.date}: before training was recorded`);
+  const label = (d: Day) => (d.tracked ? `${d.date}: ${d.firstLooks + d.other} positions, ${d.firstLooks} new` : `${d.date}: before training was recorded`);
   return (
     <div className="ch">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="ch-svg">

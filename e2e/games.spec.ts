@@ -202,7 +202,9 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await page.goto('./#/practice');
   await expect(page.getByTestId('practice-review')).toContainText('1 in the queue');
   await page.goto('./#/progress');
-  await expect(page.getByTestId('card-unseen').getByTestId('insufficient')).toBeVisible();
+  // A missed move from an own game is not a puzzle: there is no puzzle card yet.
+  await expect(page.getByTestId('progress-home')).toBeVisible();
+  await expect(page.getByTestId('card-unseen')).toHaveCount(0);
 
   // Asking Chess.com again changes nothing.
   await page.goto('./#/progress/more/data');
@@ -654,7 +656,9 @@ test('your move on the clock: it is announced over a covered board and starts wh
     return route.fulfill({ status: 404, headers, json: {} });
   });
   await openApp(page, '#/progress');
-  await expect(page.getByTestId('card-ownmove')).toContainText('No “Your move” positions played yet');
+  // Nothing played yet: the card is not there (ADR-066).
+  await expect(page.getByTestId('progress-home')).toBeVisible();
+  await expect(page.getByTestId('card-ownmove')).toHaveCount(0);
   await page.goto('./#/progress/more/data');
   await page.getByTestId('chesscom-username').fill('fixture_learner');
   await page.getByTestId('save-username').click();
@@ -749,7 +753,7 @@ test('your move on the clock: it is announced over a covered board and starts wh
   await expect(page.getByTestId('ownmove-grades')).toContainText('Best');
   // Both were played on the clock; the untimed count stays empty and is shown beside it.
   await expect(page.getByTestId('ownmove-pace')).toContainText('seconds on the clock: ');
-  await expect(page.getByTestId('ownmove-pace')).toContainText('With no clock: 0 of 0 first looks passed');
+  await expect(page.getByTestId('ownmove-pace')).toContainText('With no clock: 0 of 0 new positions passed');
   await expect(page.getByTestId('ownmove-pace')).toContainText('Counted from 17 November, when the clock began to be announced');
   await expect(page.getByTestId('ownmove-pace-before')).toHaveCount(0);
   // This game was fetched without move clocks, so nothing is said about time in real games.
@@ -806,8 +810,8 @@ test('your move: a position left by a reload is asked again, not as a first look
   await page.goto('./#/progress/metric/own-move');
   const pace = page.getByTestId('ownmove-pace');
   // One answer in all: rated, but in neither condition. The position that was only shown is not an answer.
-  await expect(pace).toContainText('seconds on the clock: 0 of 0 first looks passed');
-  await expect(pace).toContainText('With no clock: 0 of 0 first looks passed');
+  await expect(pace).toContainText('seconds on the clock: 0 of 0 new positions passed');
+  await expect(pace).toContainText('With no clock: 0 of 0 new positions passed');
   await expect(pace).toContainText('1 answer is left out of this comparison');
   await expect(page.getByTestId('ownmove-shown-before')).toHaveText(' 1 more is left out because the position had been shown once before it was answered.');
   await expect(page.getByTestId('ownmove-clean')).toContainText(/of 2/);

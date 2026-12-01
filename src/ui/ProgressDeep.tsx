@@ -304,7 +304,7 @@ function TacticsPage({ games, cohort, learner }: { games: GameRecord[]; cohort: 
         )}
       </DCard>
 
-      <h2 className="psec-title deep-sub">In puzzles<span className="psec-meta">First looks only</span></h2>
+      <h2 className="psec-title deep-sub">In puzzles<span className="psec-meta">New positions only</span></h2>
 
       <DCard testid="deep-themes" title="Puzzle tactics"
         value={hardest ? <><strong className="pcard-mid">{THEMES[hardest.theme]?.name ?? hardest.theme}</strong><span className="pcard-unit">{hardest.rate.k} of {hardest.rate.n} solved, your lowest</span></> : undefined}

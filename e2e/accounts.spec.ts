@@ -660,7 +660,7 @@ test('what is saved: from the welcome screen before anything else, and from Acco
   await fakeAccounts(page, SAM);
   await page.goto('./');
   await page.getByTestId('tour-about').click();
-  const about = page.getByTestId('about');
+  const about = page.getByTestId('what-is-saved');
   await expect(about).toContainText('On this device');
   await expect(about).toContainText('What is counted');
   await expect(about).toContainText('Never positions, moves or games');
@@ -675,7 +675,7 @@ test('what is saved: from the welcome screen before anything else, and from Acco
   await page.getByTestId('tour-skip').click();
   await openApp(page, '#/account');
   await page.getByTestId('account-about').click();
-  await expect(page.getByTestId('about')).toContainText('In your account');
+  await expect(page.getByTestId('what-is-saved')).toContainText('In your account');
   await expect(page.getByTestId('delete-account')).toHaveCount(0);
 });
 
@@ -695,7 +695,7 @@ test('deleting an account: nothing of it is left on the server, and the device g
   await page.getByTestId('delete-account').click();
   // The app starts again on the same page, with nobody signed in: there is no account left to delete.
   await Promise.all([page.waitForEvent('load'), page.getByTestId('delete-account-confirm').click()]);
-  await expect(page.getByTestId('about')).toBeVisible();
+  await expect(page.getByTestId('what-is-saved')).toBeVisible();
   await expect(page.getByTestId('about-delete')).toHaveCount(0);
   await openApp(page, '#/today');
   await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
@@ -725,10 +725,10 @@ test('deleting an account when Google wants a fresh sign-in first: the page says
   await page.getByTestId('delete-account').click();
   await page.getByTestId('delete-account-confirm').click();
   await expect(page.getByTestId('delete-reauth')).toBeVisible();
-  await expect(page.getByTestId('about')).toContainText('Sign in once more to finish');
+  await expect(page.getByTestId('what-is-saved')).toContainText('Sign in once more to finish');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).profiles.length)).toBe(1);
   await Promise.all([page.waitForEvent('load'), page.getByTestId('delete-reauth').click()]);
-  await expect(page.getByTestId('about')).toBeVisible();
+  await expect(page.getByTestId('what-is-saved')).toBeVisible();
   await expect(page.getByTestId('about-delete')).toHaveCount(0);
   await openApp(page, '#/today');
   await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
@@ -794,4 +794,88 @@ test('a guest erases the device and starts as new', async ({ page }) => {
   expect(await attemptsOnDevice(page)).toBe(0);
   await page.getByTestId('tour-try').click();
   await expect(page.getByTestId('tour-step')).toHaveAttribute('data-step', '2');
+});
+
+test('a new person: Today offers ten minutes, promises nothing from games they do not have, and its options read plainly', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await expect(page.getByTestId('today-length')).toHaveText('10 min');
+  await expect(page.getByTestId('block-apply')).not.toContainText('own games');
+  await expect(page.getByTestId('block-review')).toContainText('nothing due');
+  await expect(page.getByTestId('block-review')).not.toContainText('skipped');
+  const options = page.getByTestId('today-options');
+  await expect(options.locator('summary')).toHaveText('Session length');
+  await options.locator('summary').click();
+  await expect(options).toContainText('Skip what you know');
+  await expect(options).not.toContainText(/baseline/i);
+  // A length chosen is kept.
+  await options.getByRole('button', { name: '20 min' }).click();
+  await expect(page.getByTestId('today-length')).toHaveText('20 min');
+  await page.reload();
+  await expect(page.getByTestId('today-length')).toHaveText('20 min');
+});
+
+test('the admin is still offered thirty minutes', async ({ page }) => {
+  await fakeAccounts(page, ADMIN, { state: state({ profiles: [profileOf(ADMIN, 'Kyran')] }) });
+  await signIn(page);
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('today-length')).toHaveText('30 min');
+});
+
+test('a new person\'s Practice has one row for their own games, offering the link, and says nothing of what is untested', async ({ page }) => {
+  await mockChessCom(page);
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/practice');
+  const home = page.getByTestId('practice-home');
+  await expect(home).not.toContainText('Untested');
+  await expect(home).not.toContainText('Appears once your games');
+  await expect(page.getByTestId('practice-move')).toHaveCount(0);
+  await expect(page.getByTestId('practice-sense')).toHaveCount(0);
+  await expect(page.getByTestId('practice-own')).toHaveCount(0);
+  await expect(page.getByTestId('practice-link-games')).toContainText('Link Chess.com');
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  // Linked, and no game read yet: one row saying so.
+  await page.getByTestId('practice-link-games').click();
+  await page.getByTestId('chesscom-change').click();
+  await page.getByTestId('chesscom-input').fill('samplays');
+  await page.getByTestId('chesscom-check').click();
+  await page.getByTestId('chesscom-confirm').click();
+  await openApp(page, '#/practice');
+  await expect(page.getByTestId('practice-link-games')).toHaveCount(0);
+  await expect(page.getByTestId('practice-games-wait')).toBeVisible();
+});
+
+test('a new person\'s Progress is one card with a way to start; cards appear once they have something in them', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/progress');
+  const home = page.getByTestId('progress-home');
+  await expect(page.getByTestId('progress-start')).toContainText('Your numbers appear here once you have practised');
+  await expect(home).not.toContainText(/No .* yet/);
+  for (const id of ['card-danger', 'card-ownmove', 'card-spot-chances', 'card-unseen', 'card-coverage', 'card-activity', 'card-ratings']) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByTestId('progress-link-games')).toContainText('Link Chess.com');
+  await expect(page.getByTestId('progress-more')).toBeVisible();
+  await page.getByTestId('progress-start').getByRole('link', { name: 'Start today’s training' }).click();
+  await expect(page.getByTestId('today')).toBeVisible();
+  // One puzzle answered: the puzzle card and the learning cards are there, the own-game cards are not.
+  await openApp(page, '#/practice/run?concept=mate.in-one');
+  await failPuzzle(page);
+  await openApp(page, '#/progress');
+  await expect(page.getByTestId('progress-start')).toHaveCount(0);
+  await expect(page.getByTestId('card-unseen')).toContainText('0 of 1');
+  await expect(page.getByTestId('card-coverage')).toContainText('Topics passed');
+  await expect(page.getByTestId('card-activity')).toBeVisible();
+  for (const id of ['card-danger', 'card-ownmove', 'card-spot-chances']) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(home).toContainText('New positions only');
+  await expect(home).not.toContainText(/first looks/i);
+  await expect(home).not.toContainText('Concept checks');
+});
+
+test('a lesson says which book it is from, its year, and that the words are the book\'s', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await openApp(page, '#/learn/safety.hanging-pieces');
+  await page.getByTestId('start-lesson').first().click();
+  await expect(page.getByTestId('lesson')).toContainText('Edward Lasker, 1918, in the book’s words');
 });

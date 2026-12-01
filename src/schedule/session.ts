@@ -34,6 +34,8 @@ export interface PlanInput {
   statuses: ConceptStatus[];
   dueCount: number;
   online: boolean;
+  /** Whether the device holds games of the learner's own to ask about (default yes). Without them the practice block does not promise any (ADR-066). */
+  ownGames?: boolean;
 }
 
 function budgets(totalMin: number): Record<StudyBlockKind, number> {
@@ -112,7 +114,7 @@ export function planSession(input: PlanInput): SessionRecord {
     reason: !applyTarget
       ? 'No concept with practice positions is available yet.'
       : applyTarget === pick
-        ? 'New positions on the concept you just studied, mixed with questions from your own games. Hints allowed on the puzzles; hinted solves are recorded as assisted.'
+        ? `New positions on the concept you just studied${input.ownGames === false ? '' : ', mixed with questions from your own games'}. Hints allowed on the puzzles; hinted solves are recorded as assisted.`
         : applyTarget.stage === 'taught'
           ? `“${applyTarget.concept.title}” was studied but not yet shown on unseen positions.`
           : `“${applyTarget.concept.title}” has the least evidence so far (${applyTarget.evidence.n} unseen positions).`,
