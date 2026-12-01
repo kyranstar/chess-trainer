@@ -16,7 +16,7 @@
 import { type FirebaseOptions, initializeApp } from 'firebase/app';
 import {
   type Auth, browserPopupRedirectResolver, connectAuthEmulator, deleteUser, getRedirectResult, GoogleAuthProvider,
-  indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithRedirect, signOut, type User,
+  indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, type Persistence, signInAnonymously, signInWithPopup, signInWithRedirect, signOut, type User,
 } from 'firebase/auth';
 import {
   collection, connectFirestoreEmulator, deleteDoc, doc, type Firestore, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, setDoc, where,
@@ -31,6 +31,8 @@ export interface FirebaseSetup {
   name?: string;
   /** Tests: the local emulators, and no persistence or popups. */
   emulators?: { auth: string; firestoreHost: string; firestorePort: number };
+  /** Tests: where the session is kept (with the emulators it is otherwise kept in memory only). */
+  persistence?: Persistence;
 }
 
 const ACCESS_KEY = 'ct.access';
@@ -97,7 +99,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 export function firebaseAccountService(setup: FirebaseSetup): AccountService & { auth: Auth; fs: Firestore } {
   const app = initializeApp(setup.config, setup.name);
   const auth = initializeAuth(app, setup.emulators
-    ? { persistence: inMemoryPersistence }
+    ? { persistence: setup.persistence ?? inMemoryPersistence }
     // No popup/redirect resolver here: given one, Firebase loads its helper frame from the network
     // before its first answer on Safari. It is passed to the sign-in calls instead.
     : { persistence: indexedDBLocalPersistence });
@@ -342,10 +344,22 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     },
     copyStore,
     async countId() {
+      // Firebase restores a saved session a moment after the app has opened on its kept
+      // answer. Until it has, nobody seems to be signed in, and an anonymous sign-in made
+      // then REPLACES the saved Google session (the incident of 2026-12-01: every signed-in
+      // device was signed out on its first open). So: wait until Firebase knows who is here.
+      try {
+        await auth.authStateReady();
+      } catch {
+        return null;
+      }
       const user = auth.currentUser;
       if (user && !user.isAnonymous) return user.uid;
       // Someone is on the way back from Google: an anonymous sign-in now could displace them.
       if (awaitingRedirect) return null;
+      // A device that was let in as an account is never given an anonymous id in its place:
+      // if its session is truly gone, the sign-out says so first and clears the kept answer.
+      if (keptAllowed()) return null;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return user?.uid ?? null;
       anonymous ??= (async () => {
         try {
@@ -371,6 +385,7 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
     },
     async deleteAccount(uid) {
       if (erasing) return erasing;
+      await auth.authStateReady();
       const user = auth.currentUser;
       if (!user || user.isAnonymous) return 'done';
       // Signed in as someone else (the fresh sign-in offers every Google account): not theirs to delete.

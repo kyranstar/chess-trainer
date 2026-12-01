@@ -4,6 +4,7 @@
  * account copy written and read through the rules. `npm run test:rules`.
  */
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { deleteApp } from 'firebase/app';
 import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
@@ -241,6 +242,51 @@ describe('the Firebase account service on the emulators', () => {
       expect(heard).toContainEqual({ kind: 'signed-out', deletedUid: uid });
       expect(heard.some((a) => a.kind === 'allowed')).toBe(false);
       await env.withSecurityRulesDisabled(async (ctx) => expect((await getDoc(doc(ctx.firestore(), 'users', uid))).exists()).toBe(false));
+    });
+
+    it('INCIDENT 2026-12-01: asking for a count id while Firebase is still restoring a saved Google session must not replace that session with an anonymous one', async () => {
+      // A device's saved session, read back slowly, as a browser's storage is at start-up.
+      const kept = new Map<string, unknown>();
+      class SlowStorage {
+        static type = 'LOCAL' as const;
+        readonly type = 'LOCAL' as const;
+        async _isAvailable() { return true; }
+        async _set(key: string, value: unknown) { kept.set(key, value); }
+        async _get(key: string) {
+          await new Promise((r) => setTimeout(r, 150));
+          return kept.get(key) ?? null;
+        }
+        async _remove(key: string) { kept.delete(key); }
+        _addListener() {}
+        _removeListener() {}
+      }
+      const setup = {
+        config: { apiKey: 'demo-key', projectId: 'demo-chess-trainer', authDomain: 'localhost' },
+        name: 'restoring',
+        emulators: { auth: 'http://127.0.0.1:9099', firestoreHost: '127.0.0.1', firestorePort: 8085 },
+        persistence: SlowStorage as never,
+      };
+      const first = firebaseAccountService(setup);
+      const access = await new Promise<Access>((resolve) => {
+        first.onAccess((a) => a.kind === 'allowed' && resolve(a));
+        void signInWithCredential(first.auth, GoogleAuthProvider.credential(JSON.stringify({ sub: 'sub-sam12', email: 'sam@example.com', email_verified: true, name: 'Sam Park' })));
+      });
+      const uid = (access as { uid: string }).uid;
+      expect(JSON.parse(store.get('ct.access')!)).toMatchObject({ kind: 'allowed', uid });
+      await deleteApp(first.auth.app);
+
+      // The app is opened again: it starts on the kept answer and the counter asks for its id at once.
+      const again = firebaseAccountService(setup);
+      const heard: Access[] = [];
+      again.onAccess((a) => heard.push(a));
+      expect(again.auth.currentUser).toBeNull();
+      expect(await again.countId()).toBe(uid);
+      await new Promise((r) => setTimeout(r, 400));
+      expect(again.auth.currentUser?.uid).toBe(uid);
+      expect(again.auth.currentUser?.isAnonymous).toBe(false);
+      expect(heard.some((a) => a.kind === 'signed-out')).toBe(false);
+      expect(heard.at(-1)).toMatchObject({ kind: 'allowed', uid });
+      expect(JSON.parse(store.get('ct.access')!)).toMatchObject({ kind: 'allowed', uid });
     });
 
     it('the anonymous id a device had is kept when it signs in', async () => {
