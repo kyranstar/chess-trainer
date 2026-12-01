@@ -99,7 +99,6 @@ function Position({ onNext }: { onNext: () => void }) {
       {solved ? (
         <div className="tour-say">
           <p className="tour-verdict" data-testid="tour-solved">Checkmate.</p>
-          <p className="muted">This is how you practise here: a real position, your move.</p>
         </div>
       ) : (
         <div className="tour-say">
