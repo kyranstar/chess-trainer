@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface Route {
   parts: string[];
@@ -12,6 +12,7 @@ function parse(): Route {
 }
 
 export function useRoute(): Route {
+  const initial = useRef(window.location.hash);
   const [route, setRoute] = useState(parse);
   useEffect(() => {
     const on = () => {
@@ -19,6 +20,9 @@ export function useRoute(): Route {
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', on);
+    // The address may have changed between the first render and this moment (the app opens
+    // behind a sign-in or the tour; a link followed just then would otherwise be missed).
+    if (window.location.hash !== initial.current) setRoute(parse());
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return route;
