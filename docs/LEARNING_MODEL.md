@@ -15,6 +15,7 @@ Build principled breadth before niche opening depth; new learning must remain pr
 - Track decision-specific repetition events and use documented `ts-fsrs` current API (do not rely on stale API examples). Separate unassisted first attempts, review attempts, hints and optional user self-grades.
 - Training tasks that require human understanding, e.g. chess plans, need a novel transfer check; high SRS recall alone cannot label them mastered.
 - For puzzles use both skill/difficulty ability estimates and a failed-puzzle review queue; repeated puzzle success does not inflate unseen puzzle accuracy.
+- New puzzles follow a ladder inside a sitting around that estimate (ADR-065, `src/puzzles/ladder.ts`): easier to begin, harder after each first-try solve, easier after a miss, never far under the estimate. A position with nothing to find (almost no legal choice, a bare recapture, a mate in one outside its concept) is not asked as new; a check's rating band follows the estimate.
 - Repertoire nodes are transposition-aware, but contexts and learner-side preferences remain identifiable. A sound alternative is not an automatic SRS failure unless an explicitly disclosed repertoire-recall mode is being tested.
 
 ## Adaptation v2 after enough data

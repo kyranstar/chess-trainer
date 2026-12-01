@@ -55,12 +55,15 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await expect(page.getByTestId('engine-reply')).toHaveAttribute('data-line', /\S+/);
   // With it the engine's number for the wrong move, and for the best one without naming it (ADR-054).
   await expect(page.getByTestId('wrong-eval')).toHaveText(/^([+−]\d+\.\d+|0\.00|[+−]M) for you(; the best move gives ([+−]\d+\.\d+|0\.00|\+M))?\.$/);
+  // One reply and no more (ADR-065): what follows it is stepped by hand.
+  await expect(page.getByTestId('line-steps')).toHaveAttribute('data-step', '2');
   await expect(page.getByTestId('line-steps')).toHaveAttribute('data-playing', 'false');
-  expect(Number(await page.getByTestId('line-steps').getAttribute('data-step'))).toBeGreaterThanOrEqual(2);
+  await page.waitForTimeout(1200);
+  await expect(page.getByTestId('line-steps')).toHaveAttribute('data-step', '2');
   const asked = await missed.locator('.board').getAttribute('data-fen');
   await page.getByTestId('line-prev').click();
   await expect(missed.locator('.board')).not.toHaveAttribute('data-fen', asked!);
-  // The solution is played through the same way, and then the position can be played by hand:
+  // The solution shows its first move and is stepped through, and then the position can be played by hand:
   // that second go is practice and changes nothing that was recorded.
   await page.getByRole('button', { name: 'Show the answer' }).click();
   await expect(page.getByTestId('verdict-revealed')).toBeVisible();
@@ -72,8 +75,11 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await expect(page.getByTestId('about')).toContainText(/rated \d+/);
   const solution = page.getByTestId('line-steps');
   await expect(solution).toHaveAttribute('data-line', 'best');
+  await expect(solution).toHaveAttribute('data-step', '1');
   await expect(solution).toHaveAttribute('data-playing', 'false');
+  for (let i = 1; i < Number(await solution.getAttribute('data-length')); i++) await page.getByTestId('line-next').click();
   await expect(solution).toHaveAttribute('data-step', (await solution.getAttribute('data-length'))!);
+  await expect(page.getByTestId('line-next')).toBeDisabled();
   // The wrong move stands beside the solution as a chip of its own, to be compared.
   await expect(page.getByTestId('line-you')).toBeVisible();
   await expect(page.getByTestId('line-best')).toContainText('Solution');

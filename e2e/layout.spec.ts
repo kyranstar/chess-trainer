@@ -31,12 +31,19 @@ test('the board stays in one place through every phase of a puzzle and on to the
   await expect(page.getByTestId('flag-item')).toHaveCount(0);
 
   // A wrong move: the verdict takes the place of the question, the board does not move,
-  // and what the move leads to plays on the board by itself.
+  // and the engine's one reply is played on the board by itself. The rest of the line is stepped
+  // by hand, and nothing runs under the buttons anywhere along it (ADR-065).
   await failPuzzle(page);
   expect(await boardBox(page)).toEqual(asked);
   await expect(page.getByTestId('engine-reply')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('line-steps')).toHaveAttribute('data-step', '2');
   await expect(page.getByTestId('line-steps')).toHaveAttribute('data-playing', 'false');
-  expect(Number(await page.getByTestId('line-steps').getAttribute('data-step'))).toBeGreaterThanOrEqual(2);
+  expect(await boardBox(page)).toEqual(asked);
+  for (let i = 2; i < Number(await page.getByTestId('line-steps').getAttribute('data-length')); i++) {
+    await page.getByTestId('line-next').click();
+    if (view.width < 500) expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  }
+  await expect(page.getByTestId('line-next')).toBeDisabled();
   expect(await boardBox(page)).toEqual(asked);
   const tryGap = await bottomGap(page, 'try-again');
 

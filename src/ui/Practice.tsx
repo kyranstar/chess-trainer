@@ -13,6 +13,7 @@ import { drillPositions } from '../games/metrics';
 import { moveItems, type MoveItem } from '../games/ownmove';
 import { MixRun } from './Mix';
 import { OwnMoveRun } from './OwnMove';
+import { ladderAim } from '../puzzles/ladder';
 import { conceptPicker, PuzzleStream, ReviewRunner } from './runners';
 import { RunFrame } from './Stage';
 import { movesToAsk } from '../schedule/position';
@@ -170,12 +171,12 @@ export function PracticeRun({ route, learner }: { route: Route; learner: Learner
       {mode === 'openings' && <OpeningRecallRun learner={learner} side={route.query.get('side') === 'black' ? 'black' : 'white'} onFinished={() => go('practice/openings')} />}
       {mode === 'review' && dueAtStart.current && <ReviewRunner due={dueAtStart.current} sessionId={null} onFinished={() => go('practice')} />}
       {concept && (
-        <PuzzleStream key={concept.id} pick={conceptPicker(pool.puzzles, concept, learner.level.level - 100, seed)} context="practice" conceptId={concept.id}
+        <PuzzleStream key={concept.id} pick={conceptPicker(pool.puzzles, concept, ladderAim(learner.level.level, learner.attempts, Date.now()), seed)} context="practice" conceptId={concept.id}
           sessionId={null} allowHints seen={learner.seen} onFinished={() => go('practice')} />
       )}
       {!concept && theme && (
         <PuzzleStream key={theme} context="practice" conceptId={null} sessionId={null} allowHints seen={learner.seen}
-          pick={(exclude, i) => selectPuzzles(pool.puzzles, { themes: [theme], target: learner.level.level - 100, count: 1, exclude, seed: `${seed}|${i}` })[0] ?? null}
+          pick={(exclude, i) => selectPuzzles(pool.puzzles, { themes: [theme], ...ladderAim(learner.level.level, learner.attempts, Date.now()), count: 1, exclude, seed: `${seed}|${i}` })[0] ?? null}
           onFinished={() => go('practice')} />
       )}
     </RunFrame>

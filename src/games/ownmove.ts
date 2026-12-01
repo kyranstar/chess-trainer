@@ -16,7 +16,6 @@
  */
 import { parseSquare } from 'chessops/util';
 import { applyUci, type Color, fenOf, isCheckmate, legalDests, needsPromotion, positionFromFen, sanOf } from '../chess/rules';
-import { UNDECIDED } from './analyse';
 import type { GameRecord } from './types';
 
 type Role = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
@@ -210,8 +209,14 @@ export const GRADE_LABEL: Record<MoveGrade, string> = { best: 'Best move', good:
  * the ratings are bands of expected score lost, and from 16 out of 100 no move can lose the 20
  * points that make a blunder, so a nearly lost position cannot tell a good move from a bad one
  * (found by the practice audit, ADR-049: a position at 7 out of 100 was rated "good").
+ *
+ * The upper limit was 90, the limit of the game statistics. Above about three pawns ahead
+ * (75) most moves keep the win and the engine's numbers for them differ by less than it can
+ * tell: the owner flagged two such positions, each rated "Good" with five other moves "about
+ * as good", one of them shown above the engine's own choice (ADR-065). There is nothing to
+ * find in them, so they are not asked; the limits are now the same distance either side.
  */
-export const OWN_MOVE_OPEN = { lo: 25, hi: UNDECIDED.hi };
+export const OWN_MOVE_OPEN = { lo: 25, hi: 75 };
 
 /**
  * Whether a capture that was free for the taking counts as taken, missed, or passed up.
@@ -242,7 +247,11 @@ function captureSquare(l: Loose, uci: string): boolean {
  * opponent's mistake. It is marked when the engine's own reply takes it, when taking costs
  * the opponent under ten points against his best reply, or when that could not be checked.
  */
-export function reallyLoose(x: { engineTakes: boolean; captureCost: number | null }): boolean {
+export function reallyLoose(x: { engineTakes: boolean; captureCost: number | null; grade?: MoveGrade }): boolean {
+  // Beside a move rated best or good nothing is marked as hanging: by the same engine's
+  // account the move loses nothing. The owner's 14…Nxe4 of 22 November was "Good." with his
+  // knight ringed on e4: it is taken there, and he takes the knight on d5 back (ADR-065).
+  if (x.grade === 'best' || x.grade === 'good') return false;
   return x.engineTakes || x.captureCost === null || x.captureCost < 10;
 }
 
@@ -282,11 +291,35 @@ export interface MoveItem {
 
 /** Positions are taken this many plies apart at least, so neighbours of one moment are not all asked. */
 const SPACING = 8;
+/** The fewest legal moves a position must offer: with fewer the move is found by trying what is allowed. */
+export const MIN_MOVE_CHOICE = 6;
+
+/**
+ * A position with nothing to choose (owner, 2026-11-30; ADR-065: positions "where there's only
+ * one forced move"): he has fewer than MIN_MOVE_CHOICE legal moves, or the opponent has just
+ * taken something and he can take back on that square. In the middle of an exchange the move
+ * is the one anybody plays; the position a move or two later is asked instead.
+ */
+export function nothingToChoose(fen: string, takenOn: string | null): boolean {
+  try {
+    const pos = positionFromFen(fen);
+    let n = 0;
+    let takesBack = false;
+    for (const tos of legalDests(pos).values()) {
+      n += tos.length;
+      if (takenOn && tos.includes(takenOn)) takesBack = true;
+    }
+    return n < MIN_MOVE_CHOICE || takesBack;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Ordinary positions from the learner's own games: his move, moves 10 to 19 by default (where
- * his error rate doubles), the game still undecided. Not only positions where he went wrong:
- * the point is the check, whatever the position holds.
+ * his error rate doubles), the game still undecided, and a real choice to make (see
+ * nothingToChoose). Not only positions where he went wrong: the point is the check, whatever
+ * the position holds.
  */
 export function moveItems(games: GameRecord[], opts: { fromMove?: number; toMove?: number; build?: boolean } = {}): MoveItem[] {
   const lo = ((opts.fromMove ?? 10) - 1) * 2;
@@ -296,12 +329,16 @@ export function moveItems(games: GameRecord[], opts: { fromMove?: number; toMove
     const facts = g.measure?.facts;
     if (!facts) continue;
     let fens: string[] | null = null;
+    // For each position, the square the move before it captured on (null when it took nothing).
+    const takenOn: (string | null)[] = [null];
     if (opts.build !== false) {
       try {
         fens = [];
         let pos = positionFromFen(START);
         for (const u of g.moves) {
           fens.push(fenOf(pos));
+          const to = u.slice(2, 4);
+          takenOn.push(pos.board.get(parseSquare(to)!) ? to : null);
           pos = applyUci(pos, u);
         }
       } catch {
@@ -314,6 +351,8 @@ export function moveItems(games: GameRecord[], opts: { fromMove?: number; toMove
       const fen = fens ? fens[f.ply] : '';
       const played = g.moves[f.ply];
       if (fen === undefined || !played) continue;
+      // Not counted towards the spacing: the next position of the same moment is taken in its place.
+      if (fen && nothingToChoose(fen, takenOn[f.ply] ?? null)) continue;
       last = f.ply;
       out.push({ id: `move:${g.id}:${f.ply}`, gameId: g.id, ply: f.ply, fen, color: g.color, date: g.endDate, played, bestWp: f.wp });
     }

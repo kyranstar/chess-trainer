@@ -89,6 +89,21 @@ describe('which positions are used', () => {
     // be told from a good move there. Positions below 25 are not used.
     const lost = { ...game, id: 'lost', measure: { decisions: [], events: [], facts: [{ ply: 20, wp: 16, played: 0, best: 0 }, { ply: 28, wp: 24, played: 0, best: 0 }, { ply: 36, wp: 26, played: 0, best: 0 }] } } as unknown as GameRecord;
     expect(moveItems([lost], { build: false }).map((i) => i.ply)).toEqual([36]);
+    // And above 75 most moves keep the win (ADR-065).
+    const won = { ...game, id: 'won', measure: { decisions: [], events: [], facts: [{ ply: 20, wp: 84, played: 0, best: 0 }, { ply: 28, wp: 76, played: 0, best: 0 }, { ply: 36, wp: 74, played: 0, best: 0 }] } } as unknown as GameRecord;
+    expect(moveItems([won], { build: false }).map((i) => i.ply)).toEqual([36]);
+  });
+
+  it('a position in the middle of an exchange is passed over for the next one of the same moment (ADR-065)', () => {
+    // 1.e4 d5 2.exd5: Black, to move at ply 3, takes back. Ply 5 is asked in its place.
+    const moves = ['e2e4', 'd7d5', 'e4d5', 'd8d5', 'b1c3', 'd5a5', 'd2d4', 'g8f6'];
+    const game = {
+      id: 'x', source: 'chess.com', url: null, date: '2026-11-01', endDate: '2026-11-01', endTime: null, timeControl: '600', timeClass: 'rapid', color: 'black', result: 'win',
+      termination: null, playerRating: 1, opponentRating: 1, opponent: 'x', moves, clocks: null, analysis: null, importedAt: 0, updatedAt: 0, analysisKey: null,
+      measure: { decisions: [], events: [], facts: [{ ply: 3, wp: 50, played: 0, best: 0 }, { ply: 5, wp: 50, played: 0, best: 0 }, { ply: 7, wp: 50, played: 0, best: 0 }] },
+      measureKey: 'k',
+    } as unknown as GameRecord;
+    expect(moveItems([game], { fromMove: 1, toMove: 19 }).map((i) => i.ply)).toEqual([5]);
   });
 });
 
@@ -170,7 +185,7 @@ describe('cases from the outside reviewer (fourth pass)', () => {
   });
 });
 
-import { freeTag, gradeHeadline, GRADE_MARK, reallyLoose } from './ownmove';
+import { freeTag, gradeHeadline, GRADE_MARK, nothingToChoose, OWN_MOVE_OPEN, reallyLoose } from './ownmove';
 
 describe('what the practice audits found in the messages', () => {
   // Black to move; a white knight on e5 can be taken for nothing by the d6 pawn.
@@ -211,6 +226,31 @@ describe('what the practice audits found in the messages', () => {
     expect(reallyLoose({ engineTakes: false, captureCost: 2 })).toBe(true);
     expect(reallyLoose({ engineTakes: false, captureCost: null })).toBe(true);
     expect(reallyLoose({ engineTakes: false, captureCost: 50 })).toBe(false);
+  });
+
+  it('nothing is marked as hanging beside a move rated best or good (the owner\'s flag of 27 November)', () => {
+    // 14...Nxe4 15.Nxe4 Rxd5+: his knight is taken on e4 and he takes the one on d5. "Good.", with a ring on e4.
+    expect(reallyLoose({ engineTakes: true, captureCost: 0, grade: 'good' })).toBe(false);
+    expect(reallyLoose({ engineTakes: true, captureCost: 0, grade: 'best' })).toBe(false);
+    expect(reallyLoose({ engineTakes: true, captureCost: 0, grade: 'inaccuracy' })).toBe(true);
+    expect(reallyLoose({ engineTakes: true, captureCost: 0, grade: 'blunder' })).toBe(true);
+  });
+
+  it('a position with nothing to choose is not asked: few legal moves, or a piece to take back (ADR-065)', () => {
+    // In check with three ways out.
+    expect(nothingToChoose('4k3/8/8/8/8/8/4r3/4K3 w - - 0 1', null)).toBe(true);
+    // The opponent has just taken on d5 and the queen can take back.
+    const midExchange = 'rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2';
+    expect(nothingToChoose(midExchange, 'd5')).toBe(true);
+    // The same position when nothing was taken on the move before, and the start position.
+    expect(nothingToChoose(midExchange, null)).toBe(false);
+    expect(nothingToChoose('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', null)).toBe(false);
+    // Something was taken, but on a square he cannot take back on.
+    expect(nothingToChoose('rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2', 'h1')).toBe(false);
+  });
+
+  it('positions are asked while the game is within about three pawns either way', () => {
+    expect(OWN_MOVE_OPEN).toEqual({ lo: 25, hi: 75 });
   });
 
   it('the rating is one word and a mark; what was better is shown, not said (owner, 12 November)', () => {

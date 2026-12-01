@@ -86,7 +86,7 @@ test('own-game question: the move from the game is a chip on the result, and not
     const game = page.locator('[data-testid^="line-"][data-who~="game"]');
     await expect(game).toHaveCount(1);
     if (truth === 'true') {
-      // Something was there: its line is on record and plays on the board when the chip is tapped.
+      // Something was there: its line is on record, and its move is on the board when the chip is tapped.
       await game.click();
       await expect(page.getByTestId('line-steps')).toHaveAttribute('data-playing', 'false');
       await expect(drill.locator('.board')).not.toHaveAttribute('data-fen', asked!);

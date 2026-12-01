@@ -149,13 +149,18 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   // The bar under each move is how good the position is after it: fuller is better.
   const score = async (id: string) => Number(await page.getByTestId(id).locator('.line-bar').getAttribute('data-score'));
   expect(await score('line-you')).toBeLessThan(await score('line-best'));
-  // His move plays itself on to where the line is decided, and each move of it can be gone back to.
+  // His move, tapped, is put on the board and nothing more: a line is stepped by hand, one tap a
+  // move (ADR-065), and each move of it can be gone back to.
   await page.getByTestId('line-you').click();
   const steps = page.getByTestId('line-steps');
   await expect(steps).toHaveAttribute('data-line', 'you');
   await expect(steps).toHaveAttribute('data-playing', 'false');
-  expect(Number(await steps.getAttribute('data-step'))).toBeGreaterThanOrEqual(2);
+  await expect(steps).toHaveAttribute('data-step', '1');
   await expect(board).not.toHaveAttribute('data-fen', start!);
+  await page.waitForTimeout(1200);
+  await expect(steps).toHaveAttribute('data-step', '1');
+  await page.getByTestId('line-next').click();
+  await expect(steps).toHaveAttribute('data-step', '2');
   await page.getByTestId('line-move').first().click();
   await expect(steps).toHaveAttribute('data-step', '1');
   await expect(board).toHaveAttribute('data-badge', /^\?\??@e5$/);
@@ -412,7 +417,7 @@ test('your move: play your own move in a position from your game and see exactly
   expect(otherScores).toEqual([...otherScores].sort((a, b) => b - a));
   for (const t of await other.getByTestId('line-eval').allTextContents()) expect(t).toMatch(/^([+−]\d+\.\d+|0\.00|[+−]M)$/);
   const rest = await size();
-  // One of them, tapped: its line plays on the board in its own colour, and its moves take the row's place.
+  // One of them, tapped: its move is on the board in its own colour, and its moves take the row's place.
   await other.first().click();
   await expect(page.getByTestId('own-move-line')).toHaveAttribute('data-line', 'other');
   await expect(page.getByTestId('own-move-line')).toHaveAttribute('data-playing', 'false');
@@ -426,12 +431,17 @@ test('your move: play your own move in a position from your game and see exactly
   await expect(board).toHaveAttribute('data-fen', asked!);
   await expect(others).toHaveAttribute('data-state', 'shown');
   if (page.viewportSize()!.width < 500) expect(await page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
-  // His own line, tapped: it plays itself and stops where it is decided, marks the square and says what went.
+  // His own line, tapped: his move is on the board and it waits there (ADR-065). Stepped on by
+  // hand, it ends where it is decided, marks the square and says what went.
   await page.getByTestId('line-you').click();
   const stepper = page.getByTestId('own-move-line');
   await expect(stepper).toHaveAttribute('data-playing', 'false');
+  await expect(stepper).toHaveAttribute('data-step', '1');
   const length = Number(await stepper.getAttribute('data-length'));
-  await expect(stepper).toHaveAttribute('data-step', String(length));
+  for (let i = 1; i < length; i++) {
+    await page.getByTestId('line-next').click();
+    await expect(stepper).toHaveAttribute('data-step', String(i + 1));
+  }
   await expect(page.getByTestId('line-next')).toBeDisabled();
   // What it says there depends on the engine's whole line: the knight's loss is named only when
   // nothing later in the line gives it back (ADR-053). Either way nothing else is claimed.
@@ -462,7 +472,7 @@ test('your move: play your own move in a position from your game and see exactly
   await expect(tried).toHaveAttribute('data-uci', mine.uci);
   await expect(tried).toHaveAttribute('aria-pressed', 'true');
   await expect(tried).toContainText(mine.san);
-  await expect(tried.locator('.line-who')).toHaveText('Try');
+  await expect(tried.locator('.line-label')).toHaveText('Try');
   await expect(tried.getByTestId('line-eval')).toHaveText(/^([+−]\d+\.\d+|0\.00|[+−]M)$/, { timeout: 30_000 });
   await expect(stepper).toHaveAttribute('data-line', 'other');
   await expect(stepper).toHaveAttribute('data-playing', 'false');
@@ -484,7 +494,7 @@ test('your move: play your own move in a position from your game and see exactly
   const theirs = movesIn(afterMine).find((m) => m.san !== engineReply)!;
   await playMove(page, theirs.uci);
   await expect(tried).toHaveAttribute('data-uci', theirs.uci);
-  await expect(tried.locator('.line-who')).toHaveText('Try 10…');
+  await expect(tried.locator('.line-label')).toHaveText('Try 10…');
   await expect(tried).toContainText(theirs.san);
   await expect(tried.getByTestId('line-eval')).toHaveText(/^([+−]\d+\.\d+|0\.00|[+−]M)$/, { timeout: 30_000 });
   await expect(stepper).toHaveAttribute('data-playing', 'false');

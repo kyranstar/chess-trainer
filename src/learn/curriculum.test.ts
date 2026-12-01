@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS } from '../content';
 import type { Attempt, LessonEvent } from '../db/types';
-import { CHECK, checkForSession, conceptStatuses, gradeCheck, needsRefresh, nextToLearn, REFRESH_AFTER_DAYS } from './curriculum';
+import { CHECK, checkBand, checkForSession, checkRubric, conceptStatuses, gradeCheck, needsRefresh, nextToLearn, REFRESH_AFTER_DAYS } from './curriculum';
 
 const T0 = Date.UTC(2026, 10, 10, 12);
 let k = 0;
@@ -70,6 +70,21 @@ describe('concept status', () => {
 });
 
 describe('check-understanding rubric', () => {
+  it('is drawn from a band that begins 600 under the practice level, never under 900 or over 1500 (ADR-065)', () => {
+    // Not enough answers to know the level: the band everyone had.
+    expect(checkBand({ level: 1700, n: 19 })).toEqual({ lo: 900, hi: 1300 });
+    expect(checkBand({ level: 1200, n: 100 })).toEqual({ lo: 900, hi: 1300 });
+    expect(checkBand({ level: 1602, n: 213 })).toEqual({ lo: 1000, hi: 1400 });
+    expect(checkBand({ level: 1699, n: 213 })).toEqual({ lo: 1000, hi: 1400 });
+    expect(checkBand({ level: 1700, n: 213 })).toEqual({ lo: 1100, hi: 1500 });
+    expect(checkBand({ level: 2600, n: 213 })).toEqual({ lo: 1500, hi: 1900 });
+    expect(checkBand({ level: 700, n: 213 })).toEqual({ lo: 900, hi: 1300 });
+    // The band is part of what was passed.
+    expect(checkRubric({ lo: 900, hi: 1300 })).toBe(CHECK.rubric);
+    expect(checkRubric({ lo: 1000, hi: 1400 })).toContain('check-v2');
+    expect(checkRubric({ lo: 1000, hi: 1400 })).toContain('1000–1399');
+  });
+
   it(`passes at ${CHECK.pass} of ${CHECK.size} first-try solves without hints`, () => {
     const mk = (good: number) => Array.from({ length: CHECK.size }, (_, i) => att({ outcome: i < good ? 'success' : 'fail' }));
     expect(gradeCheck(mk(CHECK.pass)).passed).toBe(true);

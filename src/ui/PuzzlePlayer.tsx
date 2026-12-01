@@ -33,6 +33,10 @@ export interface PuzzlePlayerProps {
 }
 
 type Phase = 'setup' | 'solving' | 'solved' | 'revealed';
+/** How long the position stands before the opponent's move is played into it: long enough to take the position in. */
+const SETUP_MS = 700;
+/** The beat between a right move and the opponent's answer to it. */
+const ANSWER_MS = 550;
 
 export function PuzzlePlayer(props: PuzzlePlayerProps) {
   const { puzzle, allowHints } = props;
@@ -75,7 +79,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
       setLastMove(initial.setupMove);
       setPhase('solving');
       startedAt.current = Date.now();
-    }, 450);
+    }, SETUP_MS);
     startedAt.current = 0;
     return () => clearTimeout(t);
   }, [initial]);
@@ -159,7 +163,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
       setRun(res.run);
       setLastMove(res.reply ?? null);
       setBusy(false);
-    }, 380);
+    }, ANSWER_MS);
   }
 
   async function showReply(asked: { after: string; from: string; uci: string }) {
@@ -245,8 +249,10 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
   const lines = useMemo(() => (view ? mergeLines(view.start, view.candidates) : []), [view]);
   const shown = useResultLines(view && lines.length ? view.start : null, lines, {
     me: solver, compare: view?.compare, stopThere: phase === 'solving',
-    // Solved: the board stays on the moves he played (his own checkmate, if that was accepted in place of the source's move).
-    open: phase === 'solving' ? { kind: 'you', to: 'decided', fallback: 2 } : phase === 'revealed' ? { kind: 'best', to: 'end' } : { kind: 'you', to: 'end', play: false },
+    // After a wrong move the engine's one reply is played, and what follows is stepped through by
+    // hand. A solution asked for shows its first move, from the position, and waits. Solved: the
+    // board stays on the moves he played (his own checkmate, if that was accepted in place of the source's move).
+    open: phase === 'solving' ? { kind: 'you', auto: 2 } : phase === 'revealed' ? { kind: 'best', from: 0, auto: 1 } : { kind: 'you', from: 'end' },
     startLast: phase === 'solved' ? initial.setupMove : lastMove,
   });
   const side = solver === 'white' ? 'White' : 'Black';
@@ -282,7 +288,8 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
               {reply?.state === 'loading' && <p className="muted">Asking the engine what it leads to</p>}
               {reply?.state === 'shown' && !reply.pv && <p data-testid="engine-none">The engine did not answer on this device.</p>}
               {/* The engine's number for the move just tried, and for the best one: how much was missed, not which move it is. */}
-              {reply?.wp !== undefined && (
+              {/* Standing on the move that decides the line, what happened there is said in the number's place: nothing under it moves. */}
+              {reply?.wp !== undefined && !shown.note && (
                 <p className="wrong-eval" data-testid="wrong-eval" data-score={Math.round(reply.wp)}>
                   {evalText(reply.wp)} for you{bestHere !== null && bestHere > reply.wp ? `; the best move gives ${evalText(bestHere)}` : ''}.
                 </p>
@@ -329,7 +336,8 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
         )}
       </div>
 
-      <div className="actions dock">
+      {/* After a wrong move the two buttons share one row: the line and what it comes to need the room above them. */}
+      <div className={`actions dock${phase === 'solving' && wrongSan ? ' split' : ''}`}>
         {phase === 'solving' && (
           <>
             {allowHints && !wrongSan && <button onClick={hint} disabled={!armed || busy || marks.length > 0}>Show which piece</button>}

@@ -15,6 +15,7 @@ import { useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
+import { ladderAim, levelAim } from '../puzzles/ladder';
 import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner } from './runners';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
@@ -437,7 +438,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
             <PuzzleStream
               key={`apply-${concept.id}-${testIndex}`}
               limit={1}
-              pick={conceptPicker(pool.puzzles, concept, learner.level.level - 100, `${seed}|${testIndex}`)}
+              pick={conceptPicker(pool.puzzles, concept, ladderAim(learner.level.level, learner.attempts, Date.now()), `${seed}|${testIndex}`)}
               context="apply" conceptId={concept.id} sessionId={session.id} allowHints seen={learner.seen}
               onAttempt={onAttempt}
               onFinished={(why) => (why === 'exhausted' ? void finish() : nextTestItem())}
@@ -466,7 +467,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
               const s = pickTestConcept(learner.statuses, lastTestConcept.current);
               if (!s) return null;
               lastTestConcept.current = s.concept.id;
-              return conceptPicker(pool.puzzles, s.concept, learner.level.level, `${seed}|${testIndex}`)(exclude, i);
+              return conceptPicker(pool.puzzles, s.concept, levelAim(learner.level.level), `${seed}|${testIndex}`)(exclude, i);
             }}
             context="test" conceptId={() => lastTestConcept.current}
             sessionId={session.id} allowHints={false} seen={learner.seen}

@@ -7,8 +7,15 @@
  * chips in a fixed order and fixed colours (you, game, best), merged when two are the same
  * move. Under each move a bar says how good the position is for him after it, with the
  * engine's evaluation in pawns at its end ("+0.11"; plus is good for him). The result rests on the position that was asked about, with one arrow per chip.
- * Tapping a chip plays that line on the board; the moves of the line are the stepper, so any
+ * Tapping a chip puts that move on the board; the moves of the line are the stepper, so any
  * move can be gone back to, and one step back from the first move is the starting position.
+ *
+ * A line is walked, not watched (owner, 2026-11-30; ADR-065: lines that played themselves at
+ * 650 ms a move were "way too fast, and frustrating to work with", and he skipped them). One
+ * tap is one move: the forward step is the filled button at the end of the moves. The only
+ * move that is ever played unasked is the single one that answers something just done: the
+ * engine's reply to a wrong puzzle move or to a move tried by hand, and the first move of a
+ * solution that was asked for, each after a beat long enough to see what it answers.
  *
  * A single line (what a wrong puzzle move leads to) has no chips: only the moves.
  *
@@ -20,8 +27,8 @@
  * is plainly one or the other. With a line on the board its moves take the row's place, so
  * that nothing under the board moves and nothing runs under the button.
  *
- * A line that plays itself stops where it is decided (the piece that goes, the mate) and
- * marks it, when that can be told from the moves; see consequenceOf in src/chess/line.ts.
+ * A line ends where it is decided (the piece that goes, the mate) and marks it there, when
+ * that can be told from the moves; see consequenceOf in src/chess/line.ts.
  *
  * Once the position is answered the board is live (owner request, 2026-11-17; ADR-055):
  * wherever it stands, at the position asked or any number of moves into any line, a piece
@@ -38,8 +45,11 @@ import { canonicalUci, type Color, fenAfter, positionFromFen } from '../chess/ru
 import { bestLineFor, otherLinesFor } from '../engine/interactive';
 import { evalText } from '../engine/uci';
 
-/** Time between two moves of a line that plays itself: long enough to see each move land. */
-export const STEP_MS = 650;
+/**
+ * The beat before a move that is played unasked (the engine's reply to a move just made, the
+ * first move of a solution): long enough for the move it answers to land and be looked at.
+ */
+export const REPLY_MS = 900;
 /** How many moves of a line are shown when it is not decided earlier. */
 const CAP = 6;
 /** The place of the tried line among the lines: it is not one of the listed ones. */
@@ -57,9 +67,12 @@ export interface LinesOptions {
   compare?: boolean;
   /**
    * A line that is on the board when the result appears. Without it the result rests on the
-   * starting position. `play: false` shows it at its end without playing it.
+   * starting position. `from` is the move the board stands on at first (0 = the position
+   * asked, 'end' = the line's last move); `auto` is the move up to which the line plays
+   * unasked, one beat a move (never more than one move: see above). Moves up to `auto` are
+   * always part of the line, also where it is decided earlier.
    */
-  open?: { kind: Who; to?: 'decided' | 'end'; fallback?: number; play?: boolean } | null;
+  open?: { kind: Who; from?: number | 'end'; auto?: number } | null;
   /** False for a solution, which is shown to its end; the decisive move is still marked on the way. */
   stopThere?: boolean;
   /** The move that led to the starting position, to show while the board stands on it. */
@@ -124,19 +137,20 @@ export function useSearchedBest(fen: string | null): number | null {
   return fen && got?.fen === fen ? got.wp : null;
 }
 
-interface St { key: string; sel: number | null; step: number; goal: 'decided' | 'end' | null; fallback?: number }
+/** `upto`: the move up to which the line is playing unasked; null once it is at rest or stepped by hand. */
+interface St { key: string; sel: number | null; step: number; upto: number | null }
 /** The line tried by hand: the moves from the position asked, and which of them were made by hand (counted from 1). */
 interface Tried { key: string; path: string[]; hand: number[] }
 
 export function useResultLines(start: string | null, lines: MoveLine[], opts: LinesOptions): ResultLines {
   const single = !opts.compare;
   const open = opts.open ?? null;
-  const key = start ? `${start}|${lines.map((l) => l.uci).join(',')}|${open ? `${open.kind}:${open.to ?? ''}:${open.play ?? ''}` : ''}` : '';
+  const key = start ? `${start}|${lines.map((l) => l.uci).join(',')}|${open ? `${open.kind}:${open.from ?? ''}:${open.auto ?? ''}` : ''}` : '';
   const fresh = (): St => {
     const i = open ? lines.findIndex((l) => l.who.includes(open.kind)) : -1;
-    if (i < 0) return { key, sel: single && lines.length ? 0 : null, step: 0, goal: null };
-    if (open!.play === false) return { key, sel: i, step: Number.MAX_SAFE_INTEGER, goal: null };
-    return { key, sel: i, step: 1, goal: open!.to ?? 'decided', fallback: open!.fallback };
+    if (i < 0) return { key, sel: single && lines.length ? 0 : null, step: 0, upto: null };
+    if (open!.from === 'end') return { key, sel: i, step: Number.MAX_SAFE_INTEGER, upto: null };
+    return { key, sel: i, step: open!.from ?? 1, upto: open!.auto ?? null };
   };
   const [state, setState] = useState<St>(fresh);
   // A new result starts at once, not one render late.
@@ -202,22 +216,23 @@ export function useResultLines(start: string | null, lines: MoveLine[], opts: Li
   // The number beside the line: the count of material is not said against it (consequenceOf).
   const shownScore = line ? line.score ?? (got && got !== 'loading' ? got.score : null) : null;
   const decided = useMemo(() => (start && full.length ? consequenceOf(start, full, opts.me, undefined, shownScore) : null), [start, full, opts.me, shownScore]);
-  // How much of the line can be stepped through, and where a replay "to where it is decided"
-  // rests. The line that opens with the result may ask for a least number of moves (the
-  // engine's answer to a wrong puzzle move is always shown): see replaySpan.
-  // A tried move is always answered on the board: its replay runs at least to the engine's
-  // reply, and on to where the line is decided if that comes after the move. What was decided
-  // before the move was tried is not where this line ends.
-  const least = onTry ? tr.path.length + 1 : line && open && line.who.includes(open.kind) ? open.fallback ?? 0 : 0;
+  // How much of the line can be stepped through. The line that opens with the result may ask
+  // for a least number of moves (the engine's answer to a wrong puzzle move is always part of
+  // it): see replaySpan. A tried move is always answered on the board: its line runs at least
+  // to the engine's reply, and on to where it is decided if that comes after the move. What
+  // was decided before the move was tried is not where this line ends.
+  const least = onTry ? tr.path.length + 1 : line && open && line.who.includes(open.kind) ? open.auto ?? 0 : 0;
   const decidedPly = !decided || (onTry && decided.ply < tr.path.length) ? null : decided.ply;
   const span = replaySpan({ length: full.length, decidedPly, stopThere: onTry || opts.stopThere !== false, least, cap: onTry ? tr.path.length + CAP : CAP });
   const n = !line ? 0 : span.shown;
-  const target = cur.goal === null ? Math.min(cur.step, n) : cur.goal === 'end' ? n : Math.min(span.stop, n);
-  const step = cur.goal !== null && stillMotion() ? target : Math.min(cur.step, n);
-  const playing = cur.goal !== null && step < target;
+  // The one move that plays unasked waits for the move it answers to be looked at; while the
+  // engine has not answered yet there is nothing to play, and it is played when it arrives.
+  const target = cur.upto === null ? Math.min(cur.step, n) : Math.min(Math.max(cur.upto, cur.step), n);
+  const step = cur.upto !== null && stillMotion() ? target : Math.min(cur.step, n);
+  const playing = cur.upto !== null && step < target;
   useEffect(() => {
     if (!playing) return;
-    const t = setTimeout(() => setState({ ...cur, key, step: step + 1 }), STEP_MS);
+    const t = setTimeout(() => setState({ ...cur, key, step: step + 1 }), REPLY_MS);
     return () => clearTimeout(t);
   }, [key, cur.sel, step, target, playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -260,13 +275,14 @@ export function useResultLines(start: string | null, lines: MoveLine[], opts: Li
     void bestLineFor(after, opts.nodes).then((best) => setLoaded((x) => ({ ...x, [id]: { pv: best ? best.pv.slice(0, 10) : [], score: triedScore(start, path, opts.me, best ? best.wp : null).score } })));
   }, [start, tryId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** By hand: go there and stop any replay. One step back from the first move of a comparison is the starting position. */
+  /** By hand: go there, and nothing plays unasked any more. One step back from the first move of a comparison is the starting position. */
   const go = (to: number) => {
     const s = Math.max(0, Math.min(n, to));
-    setState({ key, sel: s === 0 && !single ? null : cur.sel, step: s, goal: null });
+    setState({ key, sel: s === 0 && !single ? null : cur.sel, step: s, upto: null });
   };
-  // A chip tapped plays its line from the first move; the tried line opens on the move that was tried.
-  const select = (i: number) => setState(cur.sel === i ? { key, sel: null, step: 0, goal: null } : { key, sel: i, step: i === TRY && tr ? tr.path.length : 1, goal: 'decided' });
+  // A chip tapped puts its move on the board and waits there; the tried line opens on the move
+  // that was tried. Tapped again, the board is back on the position asked.
+  const select = (i: number) => setState(cur.sel === i ? { key, sel: null, step: 0, upto: null } : { key, sel: i, step: i === TRY && tr ? tr.path.length : 1, upto: null });
   /** A move made by hand on the board, wherever it stands. */
   const play = (raw: string) => {
     if (!start || single) return;
@@ -278,7 +294,8 @@ export function useResultLines(start: string | null, lines: MoveLine[], opts: Li
     // Moves made by hand earlier in the same tried line stay marked as such.
     const hand = [...(onTry ? tr.hand.filter((h) => h < b.path.length) : []), b.path.length];
     setTried({ key, path: b.path, hand });
-    setState({ key, sel: TRY, step: b.path.length, goal: 'decided' });
+    // The engine's reply to the move is played when it is in, and no further.
+    setState({ key, sel: TRY, step: b.path.length, upto: b.path.length + 1 });
   };
 
   const at = useMemo(() => (start && line ? lineAt(start, full, step) : null), [start, line?.uci, full, step]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -309,7 +326,7 @@ export function useResultLines(start: string | null, lines: MoveLine[], opts: Li
     const score = scoreOf(l);
     return (
       <button key={i === TRY ? 'try' : l.uci} className={`line-chip is-${l.kind}`} data-testid={testid} data-who={who} data-uci={uci} data-state={i === TRY && tryGot === 'loading' ? 'loading' : undefined} aria-pressed={cur.sel === i} onClick={() => select(i)}>
-        <span className="line-who">{l.label}</span>
+        <span className="line-who"><span className="line-label">{l.label}</span><span className="line-open" aria-hidden>{cur.sel === i ? '×' : '›'}</span></span>
         <span className="line-san">{l.san}</span>
         {score !== null && (
           <span className="line-score">
@@ -366,7 +383,8 @@ export function useResultLines(start: string | null, lines: MoveLine[], opts: Li
         ))}
         {got === 'loading' && <span className="line-wait" data-testid="line-wait">…</span>}
       </span>
-      <button className="step" data-testid="line-next" disabled={step >= n} onClick={() => go(step + 1)} aria-label="One move on">›</button>
+      {/* The way on: the one filled control under the board, a thumb's width, while there is a move to see. */}
+      <button className="step step-on" data-testid="line-next" disabled={step >= n} onClick={() => go(step + 1)} aria-label="Next move">›</button>
     </div>
   );
   const note = onIt ? <p className="line-note" data-testid="line-consequence">{decided!.text}</p> : null;

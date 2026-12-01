@@ -25,9 +25,33 @@ export const KPK_CHECK = {
 export const CHECK = {
   size: 5,
   pass: 4,
+  /** The band of a learner whose level is not known yet, and the lowest there is. */
   band: { lo: 900, hi: 1300 } as Band,
   rubric: 'check-v1: 5 unseen puzzles on the concept, Lichess rating 900–1299, no hints; pass = 4 or more solved first try',
+  /** How far under the practice level a check's band begins, the highest it begins, and the answers a level needs to count. */
+  under: 600,
+  top: 1500,
+  minLevelN: 20,
 };
+
+/**
+ * The rating band a check is drawn from. It was 900–1299 for everyone: the owner, at a
+ * practice level near 1600, solved 35 of 38 check positions in about 20 seconds each, which
+ * checked nothing (ADR-065). The band now begins CHECK.under points under the practice level,
+ * in steps of 100, never under 900 and never over CHECK.top: about nine in ten solved at
+ * every level, so 4 of 5 is still a pass for someone who has the idea and no longer a
+ * formality. Until the level rests on CHECK.minLevelN answers the band is the old one.
+ */
+export function checkBand(level: { level: number; n: number }): Band {
+  if (level.n < CHECK.minLevelN) return CHECK.band;
+  const lo = Math.max(CHECK.band.lo, Math.min(CHECK.top, Math.floor((level.level - CHECK.under) / 100) * 100));
+  return { lo, hi: lo + (CHECK.band.hi - CHECK.band.lo) };
+}
+
+/** The rubric recorded with a check's result: the band it was drawn from is part of what was passed. */
+export function checkRubric(band: Band): string {
+  return band.lo === CHECK.band.lo ? CHECK.rubric : `check-v2: 5 unseen puzzles on the concept, Lichess rating ${band.lo}–${band.hi - 1} (from ${CHECK.under} under the practice level), no hints, none forced or a bare recapture; pass = 4 or more solved first try`;
+}
 
 /**
  * A passed check is asked again after this many days. One 4-of-5 result on the day (or the

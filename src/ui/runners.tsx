@@ -3,7 +3,8 @@ import { CONCEPT_BY_ID, conceptOpenings, conceptThemes, LESSON_BY_ID } from '../
 import type { Concept } from '../content/types';
 import { recordLessonEvent } from '../db/db';
 import type { Attempt, AttemptContext, ReviewState } from '../db/types';
-import { CHECK, gradeCheck, KPK_CHECK } from '../learn/curriculum';
+import { CHECK, checkBand, checkRubric, gradeCheck, KPK_CHECK } from '../learn/curriculum';
+import type { Aim } from '../puzzles/ladder';
 import { selectPuzzles } from '../puzzles/select';
 import type { Puzzle } from '../puzzles/types';
 import { type Learner, useDb, usePool } from '../app/store';
@@ -101,12 +102,13 @@ export function PuzzleStream(props: {
   );
 }
 
-/** Picker for unseen puzzles of one concept near a target rating. */
-export function conceptPicker(pool: Puzzle[], concept: Concept, target: number, seed: string): Picker {
+/** Picker for unseen puzzles of one concept, aimed as src/puzzles/ladder.ts says (or at a plain rating). */
+export function conceptPicker(pool: Puzzle[], concept: Concept, aim: number | Aim, seed: string): Picker {
   // No filter would mean "any puzzle": a concept without puzzle tags has nothing to pick.
   if (conceptThemes(concept).length === 0 && conceptOpenings(concept).length === 0) return () => null;
+  const how = typeof aim === 'number' ? { target: aim } : aim;
   return (exclude, i) =>
-    selectPuzzles(pool, { themes: conceptThemes(concept), openings: conceptOpenings(concept), target, count: 1, exclude, seed: `${seed}|${i}` })[0] ?? null;
+    selectPuzzles(pool, { themes: conceptThemes(concept), openings: conceptOpenings(concept), ...how, count: 1, exclude, seed: `${seed}|${i}` })[0] ?? null;
 }
 
 /** The check for concepts assessed by exact endgame play-outs. */
@@ -190,9 +192,12 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
     attempts.current = [...carried.current];
   }
   const remaining = CHECK.size - carried.current.length;
+  // Fixed when the check begins: answering its positions moves the level, not the check.
+  const bandRef = useRef(checkBand(learner.level));
+  const band = bandRef.current;
   if (pool && drawn.current === null) {
     drawn.current = selectPuzzles(pool.puzzles, {
-      themes: conceptThemes(concept), openings: conceptOpenings(concept), band: CHECK.band, target: (CHECK.band.lo + CHECK.band.hi) / 2,
+      themes: conceptThemes(concept), openings: conceptOpenings(concept), band, target: (band.lo + band.hi) / 2,
       count: remaining, exclude: learner.seen, seed: `check|${concept.id}|${priorChecks}|${carried.current.length}`,
     });
   }
@@ -201,7 +206,7 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
     const g = gradeCheck(attempts.current);
     void recordLessonEvent(db, {
       conceptId: concept.id, lessonId: null, url: null, type: g.passed ? 'check-passed' : 'check-failed', ts: Date.now(),
-      detail: { correct: g.correct, total: g.total, attemptUuids: attempts.current.map((a) => a.uuid), rubric: CHECK.rubric },
+      detail: { correct: g.correct, total: g.total, attemptUuids: attempts.current.map((a) => a.uuid), rubric: checkRubric(band) },
     }).then(() => setResult(g));
   };
   // All five were answered before the reload and only the grading was lost.
@@ -219,7 +224,7 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
     return (
       <div className="empty" data-testid="check-unavailable">
         <h2>Check not available</h2>
-        <p>A fair check needs {CHECK.size} positions you have never seen, rated {CHECK.band.lo}–{CHECK.band.hi - 1}. Only {set.length} are left for “{concept.title}” in the installed pack.</p>
+        <p>A fair check needs {CHECK.size} positions you have never seen, rated {band.lo}–{band.hi - 1}. Only {set.length} are left for “{concept.title}” in the installed pack.</p>
         <div className="actions"><button className="primary" onClick={() => onDone(null)}>Back</button></div>
       </div>
     );

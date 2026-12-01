@@ -11,6 +11,7 @@ import { isTimed, TIMED_SECONDS } from '../schedule/pace';
 import { pickTestConcept, puzzleBacked } from '../schedule/session';
 import { OwnGameDrill, useGames } from './Games';
 import { OwnMoveDrill } from './OwnMove';
+import { ladderAim } from '../puzzles/ladder';
 import { conceptPicker, PuzzleStream, ReviewRunner } from './runners';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { KeepLast } from './Stage';
@@ -160,7 +161,7 @@ export function MixRun({ learner, onFinished, looking, onLooked, onCount }: {
       : t.kind === 'safe' || t.kind === 'chance' ? <SenseDrill key={`mix-${n}`} item={t.sense!} sessionId={null} context="practice" onDone={next} />
         : t.kind === 'missed' ? <OwnGameDrill key={`mix-${n}`} drill={t.drill!} sessionId={null} onDone={next} />
           : (
-            <PuzzleStream key={`mix-${n}`} limit={1} pick={conceptPicker(pool.puzzles, t.concept!, learner.level.level, `mix|${run.current}|${n}`)}
+            <PuzzleStream key={`mix-${n}`} limit={1} pick={conceptPicker(pool.puzzles, t.concept!, ladderAim(learner.level.level, learner.attempts, Date.now()), `mix|${run.current}|${n}`)}
               context="practice" conceptId={t.concept!.id} sessionId={null} allowHints={false} seen={learner.seen} onFinished={next} />
           );
   const onTurn = body.key !== null;

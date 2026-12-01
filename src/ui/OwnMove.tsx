@@ -263,7 +263,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
   const onMine = !!shownLines.selected?.who.includes('you') && shownLines.step === 1;
   // A piece of his that can now be taken is ringed on the board, with a thin arrow from what
   // takes it, while his move stands there: only if it is really hanging (see reallyLoose).
-  const loose = result && facts && facts.loose.length > 0 && !facts.mateInOne && reallyLoose({ engineTakes, captureCost: result.captureCost }) ? facts.loose : [];
+  const loose = result && facts && facts.loose.length > 0 && !facts.mateInOne && reallyLoose({ engineTakes, captureCost: result.captureCost, grade: result.verdict }) ? facts.loose : [];
   const mark = result ? GRADE_MARK[result.verdict] : null;
   const shown = phase === 'done' && shownLines.board
     ? { fen: shownLines.board.fen, last: shownLines.board.lastMove, marks: shownLines.board.marks, arrows: shownLines.board.arrows, line: shownLines.board.line, turn: shownLines.board.turn }
