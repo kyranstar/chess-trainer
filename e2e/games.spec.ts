@@ -20,7 +20,6 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await openApp(page, '#/progress/all');
 
   // Before any game the dashboard says so and shows only the ratings that were typed in.
-  await expect(page.getByTestId('card-ratings')).toContainText('No games are on this device yet');
   await expect(page.getByTestId('card-errors')).toHaveCount(0);
   await expect(page.getByTestId('card-early')).toHaveCount(0);
   await page.goto('./#/progress/more/data');
@@ -60,7 +59,7 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await page.goto('./#/progress/how');
   await expect(page.getByTestId('how-rows').locator('li')).toHaveCount(4);
   await page.getByTestId('seg-clock').click();
-  await expect(page.getByTestId('clock-insufficient')).toContainText('at least 30 moves are needed in each group');
+  await expect(page.getByTestId('clock-insufficient')).toHaveText('Too few to compare: 30 moves are needed in each group.');
   await page.getByTestId('seg-colour').click();
   await expect(page.getByTestId('how-rows').locator('li')).toHaveCount(2);
 
@@ -114,7 +113,6 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await expect(errors).toContainText('3 in 27 decisions');
   await expect(errors).toContainText('provisional');
   await expect(errors).toContainText('6 of 6 imported games analysed');
-  await expect(errors).toContainText('not an explanation of why they were played');
   await expect(page.getByTestId('errors-blitz')).toContainText('1/5');
   await expect(page.getByTestId('card-missed')).toContainText('2 of 5');
   await expect(page.getByTestId('clock-insufficient')).toContainText('at least 30 are needed in each group');
@@ -1084,7 +1082,7 @@ test('repertoire: read from your own games; your courses decide inside their ope
   await expect(page.getByTestId('courses-card')).toBeHidden();
   await page.getByTestId('openings-more').locator('summary').click();
   await expect(page.getByTestId('courses-card')).toContainText('The Italian Game');
-  await expect(page.getByTestId('course-note')).toContainText('the app does not know them');
+  await expect(page.getByTestId('course-note')).toHaveText('The courses stay on Chessreps. Confirm a course move here, or play it on the board.');
   const sources = page.getByTestId('repertoire-sources');
   await expect(sources).toContainText('from your games', { timeout: 30_000 });
   const rows = page.getByTestId('repertoire-row');

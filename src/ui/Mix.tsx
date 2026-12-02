@@ -135,7 +135,7 @@ export function MixRun({ learner, onFinished, looking, onLooked, onCount }: {
     </div>
   ) : !t.kind ? (
     <div className="empty" data-testid="mix-empty">
-      <p>{n === 0 ? 'There is nothing to practise on this device yet. Positions are installed the first time the app is opened with a connection.' : 'That is everything there is to practise right now.'}</p>
+      <p>{n === 0 ? 'Nothing to practise on this device yet. It needs a connection once.' : 'Nothing more to practise right now.'}</p>
       <div className="actions"><button className="primary" onClick={onFinished}>Back</button></div>
     </div>
   ) : t.kind === 'review' ? <ReviewRunner key={`mix-${n}`} due={[t.review!]} sessionId={null} single onFinished={next} />

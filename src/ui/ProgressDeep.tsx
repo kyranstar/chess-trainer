@@ -187,7 +187,7 @@ function OpeningsPage({ games, side, cohort, names }: { games: GameRecord[]; sid
             </>
           ) : folded ? (
             <>{pick!.others} other moves after {folded.path.length ? lineText(folded.path) : 'the start'}, {plural(foldedGames, 'game')} between them</>
-          ) : 'Tap a move for its games.'}
+          ) : ''}
         </Readout>
       </DCard>
 
@@ -233,7 +233,7 @@ function OpeningsPage({ games, side, cohort, names }: { games: GameRecord[]; sid
 
       <About items={[
         ['Tree', 'Your games with this colour by their first three moves each. Blue: you scored 60% or more from them; red: 40% or less; gray between; an outline under three games.'],
-        ['Names', 'A game is named by the deepest named position it reached in its first 20 moves, from the Lichess opening names (CC0), so a transposition gets its name too. Names only: nothing about the openings is claimed.'],
+        ['Names', 'A game is named by the deepest named position it reached in its first 20 moves, from the Lichess opening names (CC0).'],
         ['After the opening', `Your expected score before your 11th move with best play, from the engine's measurement of the game. Ahead: ${AHEAD} or more (about a pawn better); behind: ${BEHIND} or less.`],
       ]} />
     </>
@@ -283,7 +283,7 @@ function TacticsPage({ games, cohort, learner }: { games: GameRecord[]; cohort: 
                   {p.taken.length > 0 && <a href={ev(`motif:taken:${p.motif}`)}>{p.taken.length} taken</a>}
                   {MOTIF_CONCEPT[p.motif] && <a href={href(`learn/${MOTIF_CONCEPT[p.motif]}`)}>Learn: {CONCEPT_BY_ID.get(MOTIF_CONCEPT[p.motif]!)?.title}</a>}
                 </span>
-              ) : 'Tap a tactic for its positions.'}
+              ) : ''}
             </Readout>
           </>
         )}
@@ -450,9 +450,9 @@ function StrategyPage({ games, cohort }: { games: GameRecord[]; cohort: Cohort }
       <About items={[
         ['Move by move', 'Your expected score before each of your moves with best play, from the engine\'s measurement of the game: seven shades from lost (red) through level (gray) to won (blue). A dot marks a big mistake (20 points or more).'],
         ['Winning and saving', `Winning: your expected score was ${WINNING} or more before one of your moves (about three pawns up); lost: ${LOSING} or less. Saved: not lost.`],
-        ['King safety', 'The move you castled on, read from the moves. Results beside it are what happened, not what castling did.'],
+        ['King safety', 'The move you castled on.'],
         ['Time left', 'The clock after each move as a share of the starting time, the middle value over games that reached that move, while at least ten did. Daily games are left out.'],
-        ['Thinking time', 'The clock before the move less the clock after it, plus the increment. Moves 1 to 10 and positions already decided (expected score under 10 or over 90) are left out, as in the clock rule.'],
+        ['Thinking time', 'The clock before the move less the clock after it, plus the increment. Moves 1 to 10 and positions already decided (expected score under 10 or over 90) are left out.'],
         ['How games end', 'Chess.com\'s own words for how each game ended.'],
       ]} />
     </>

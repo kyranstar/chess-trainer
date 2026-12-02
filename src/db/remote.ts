@@ -130,7 +130,7 @@ export function remoteMessage(r: RemoteResult): string {
   if (r.ok) return `Sent ${new Date(r.at).toLocaleString()} (${(r.bytes / 1024).toFixed(0)} KB).`;
   if (r.reason === 'unauthorized') return 'GitHub refused the token. It may have expired, or it lacks “Contents: read and write” for this repository.';
   if (r.reason === 'no-repo') return 'GitHub found no such repository for this token. Check the name and that the token is for it.';
-  if (r.reason === 'offline') return 'No connection. It will be sent when there is one.';
+  if (r.reason === 'offline') return 'No connection.';
   if (r.reason === 'not-set') return 'Sending is not set up on this device.';
-  return `Not sent: ${r.detail ?? 'unknown error'}. It will be tried again.`;
+  return `Not sent: ${r.detail ?? 'unknown error'}.`;
 }

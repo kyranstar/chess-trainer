@@ -30,10 +30,10 @@ export function whenSaid(at: number, now: number = Date.now()): string {
 }
 
 function copyStatus(at: number | undefined, error: string | undefined): string {
-  if (error === 'offline') return 'Not saved yet: there is no connection. It is saved as soon as there is one.';
-  if (error === 'newer-app') return 'Your account has progress from a newer version of the app. Close and reopen the app to update it, and it is brought in.';
-  if (error) return `Not saved: ${error}. It is tried again by itself.`;
-  if (at) return `Saved to your account ${whenSaid(at)}. Sign in on another device and it picks up from here.`;
+  if (error === 'offline') return 'Not saved yet: no connection.';
+  if (error === 'newer-app') return 'Your account has progress from a newer version of the app. Close and reopen the app to update it.';
+  if (error) return `Not saved: ${error}.`;
+  if (at) return `Saved to your account ${whenSaid(at)}.`;
   return 'Saved to your account as soon as you have practised.';
 }
 
@@ -73,7 +73,7 @@ export function AccountPage() {
           <LinkChessCom compact db={db} {...mine} onDone={() => setChanging(false)} skipLabel="Cancel" />
         ) : (
           <>
-            <p data-testid="account-chesscom">{username ? <>Linked to <strong>{username}</strong>. Your games come in by themselves.</> : 'Not linked.'}</p>
+            <p data-testid="account-chesscom">{username ? <>Linked to <strong>{username}</strong>.</> : 'Not linked.'}</p>
             <div className="actions">
               <button data-testid="chesscom-change" onClick={() => setChanging(true)}>{username ? 'Change' : 'Link Chess.com'}</button>
               {username && <button data-testid="chesscom-unlink" onClick={() => void unlink()}>Unlink</button>}

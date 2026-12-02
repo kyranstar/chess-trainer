@@ -313,7 +313,7 @@ describe('games actually played count as play days', () => {
     const played = [localDate(T0 - 2 * DAY), localDate(T0 - 1 * DAY)];
     const s = suggestSessionKind(history, T0, played);
     expect(s.kind).toBe('study');
-    expect(s.reason).toContain('played');
+    expect(s.reason).toBe('Two play days already this week.');
   });
   it('a game played after the last study sessions restarts the count', () => {
     const history = [study(4), study(3)];

@@ -255,7 +255,7 @@ function BookLesson({ lesson: printed, sessionId, onFinished, onExit, showExit =
               <span data-testid="lesson-source">{source.author}, {sourceYear(source.id)}in the book’s words</span>
               <details className="source-details" data-testid="lesson-provenance">
                 <summary aria-label="About this excerpt">ⓘ</summary>
-                <p className="note"><cite>{source.title}</cite>. The words are the book’s own ({lesson.locator}); passages are excerpts and may be shortened or rearranged. Moves are written in modern notation. Every paragraph was matched against the book, positions against its diagrams or moves, and the moves you are asked to find were checked with Stockfish.{lesson.review.ownerReview === 'pending' ? ' Not yet reviewed by you.' : ''} <a href={source.url} target="_blank" rel="noreferrer">The book</a></p>
+                <p className="note"><cite>{source.title}</cite>. The book’s own words ({lesson.locator}), shortened in places; moves in modern notation. <a href={source.url} target="_blank" rel="noreferrer">The book</a></p>
               </details>
             </div>
             {lesson.notationNote && <p className="notation-note">{lesson.notationNote}</p>}

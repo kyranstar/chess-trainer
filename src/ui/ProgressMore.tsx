@@ -90,10 +90,10 @@ function RetentionCard({ attempts }: { attempts: Attempt[] }) {
       )}
       {calibration.n > 0 && (
         <p data-testid="calibration">
-          The scheduler expected {formatPct(calibration.predicted)}; {formatPct(calibration.observed)} were recalled (n={calibration.n}{calibration.n < PROVISIONAL_N ? ', too few to judge the scheduler' : ''}).
+          The scheduler expected {formatPct(calibration.predicted)}; {formatPct(calibration.observed)} were recalled (n={calibration.n}).
         </p>
       )}
-      <p className="definition-small">Positions you missed before, solved when they came back on schedule. Repeats done early are left out. The scheduler aims for 90% once an item is established and expects less for items missed only recently.</p>
+      <p className="definition-small">Positions you missed before, solved when they came back on schedule.</p>
       {ret.n > 0 && <a href={href('progress/positions', { set: 'retention' })}>View the {ret.n} reviews</a>}
     </section>
   );
@@ -106,7 +106,7 @@ function EndgameCard({ attempts }: { attempts: Attempt[] }) {
       <h2>Endgame technique, exact</h2>
       <RateLine m={endgame} unit="king-and-pawn play-outs" />
       {endgame.n > 0 && <p>Winning: {endgame.win.successes} of {endgame.win.n}. Holding the draw: {endgame.hold.successes} of {endgame.hold.n}.</p>}
-      <p className="definition-small">King and pawn against king, the first time each start is seen: the win or draw kept on every move against perfect play, with no help. Moves are judged by the complete table of this ending, so a failure is a move that changed the result, not an engine preference.</p>
+      <p className="definition-small">King and pawn against king, the first time each start is seen: the win or draw kept on every move against perfect play, with no help.</p>
       <a href={href('practice/run', { mode: 'kpk' })}>Practise this ending</a>
     </section>
   );
@@ -179,7 +179,7 @@ function JournalCard() {
           </ul>
         </>
       )}
-      <p className="definition-small">Entered by you on play days. A handful of results says little about strength, and none of this is engine analysis.</p>
+      <p className="definition-small">Entered by you on play days.</p>
     </section>
   );
 }
@@ -189,7 +189,7 @@ function LevelCard({ learner }: { learner: Learner }) {
     <section className="card" data-testid="card-level">
       <h2>Puzzle level</h2>
       <p className="metric-line"><span className="metric-value">{learner.level.level}</span><span className="metric-range">Lichess puzzle scale, from {learner.level.n} unseen positions</span></p>
-      <p className="definition-small">Used only to choose how hard practice positions are. Starts at 1200 and moves after each unseen position. It is not a playing-strength rating.</p>
+      <p className="definition-small">Sets how hard practice positions are. It moves after each unseen position.</p>
     </section>
   );
 }
@@ -197,10 +197,9 @@ function LevelCard({ learner }: { learner: Learner }) {
 function RangesCard() {
   return (
     <section className="card" data-testid="card-ranges">
-      <p><strong>95% range.</strong> A rate from a few dozen positions is uncertain. The range is where the true rate probably lies, given how many there were: the fewer positions, the wider it is. Two ranges that overlap a lot show no clear difference.</p>
-      <p><strong>Provisional.</strong> Fewer than {PROVISIONAL_N} games, chances or new positions behind the number. It is shown, but read it as a first impression.</p>
-      <p><strong>New positions only.</strong> Training numbers count a position only the first time you see it. A position you have seen before says more about memory than about seeing.</p>
-      <p><strong>Not cause and effect.</strong> A number that moves after you trained shows that it moved, not why.</p>
+      <p><strong>95% range.</strong> Where the true rate probably lies: the fewer positions, the wider.</p>
+      <p><strong>Provisional.</strong> Fewer than {PROVISIONAL_N} games, chances or new positions behind the number.</p>
+      <p><strong>New positions only.</strong> A position counts only the first time you see it.</p>
     </section>
   );
 }
@@ -293,7 +292,7 @@ export function OwnMoveDetails({ attempts }: { attempts: Attempt[] }) {
           {rapid.losses > 0 && ` Of ${rapid.losses} lost games, ${rapid.lossesOnTime} ${rapid.lossesOnTime === 1 ? 'was' : 'were'} lost on time. Of the other ${rapid.losses - rapid.lossesOnTime}, ${rapid.lossesOverHalfUnused} had more than half the clock left after your last completed move.`}
         </p>
       )}
-      <p className="definition-small">Each move is rated by the built-in engine against its own first choice: under 5 points below is good, under 10 an inaccuracy, under 20 a mistake, more a blunder; allowing mate in one is always a blunder. The engine is a small one and can be wrong. The rapid figures are from your own games’ clocks, recorded after each move you made.</p>
+      <p className="definition-small">Each move is rated by the built-in engine against its own first choice: under 5 points below is good, under 10 an inaccuracy, under 20 a mistake, more a blunder; allowing mate in one is always a blunder.</p>
     </section>
   );
 }

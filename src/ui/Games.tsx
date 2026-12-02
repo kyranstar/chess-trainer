@@ -64,7 +64,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
     return (
       <section className="card" data-testid="card-ratings">
         <h2>Game ratings</h2>
-        <p className="definition-small">No games on this device yet. Link your Chess.com account on the Account page and they arrive by themselves.</p>
+        <p className="definition-small">No games yet. Link Chess.com on the Account page.</p>
       </section>
     );
   }
@@ -75,7 +75,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
         <ul className="rating-list">
           {STARTING_PROFILE.ratings.map((r) => (<li key={r.label}><span>{r.label}</span><strong>{r.value}</strong></li>))}
         </ul>
-        <p className="definition-small">{STARTING_PROFILE.source}, {STARTING_PROFILE.enteredOn}. Each is a separate scale and they are not comparable. No games are on this device yet, so there is no trend and no game-error analysis. Enter your Chess.com username under “Your games” and they arrive by themselves.</p>
+        <p className="definition-small">{STARTING_PROFILE.source}, {STARTING_PROFILE.enteredOn}.</p>
       </section>
     );
   }
@@ -110,7 +110,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
             Chess.com now: {([['rapid', 'Rapid'], ['blitz', 'Blitz'], ['daily', 'Daily'], ['bullet', 'Bullet']] as const).filter(([k]) => live[k]).map(([k, label]) => `${label} ${live[k]!.rating}`).join(', ')} (checked {new Date(live.checkedAt).toLocaleString()}).
           </p>
         )}
-        <p className="definition-small">Your rating after each game on this device, all time, never combined across time controls. Ratings move with opponents and luck as well as skill; a few games show nothing.</p>
+        <p className="definition-small">Your rating after each game, by time control.</p>
       </section>
 
       <section className="card" data-testid="card-errors">
@@ -141,7 +141,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
           </>
         )}
         <p className="definition-small">
-          A major error is one of your moves that lowered the engine’s expected score by 20 points or more; the rate is per decision you made in analysed games; {periodLabel}. Coverage: {cov.analysedGames} of {cov.games} imported games analysed ({cov.decisions} decisions){cov.analysisKeys.length === 1 ? `, all with ${cov.analysisKeys[0]}` : cov.analysisKeys.length > 1 ? `. Mixed engine settings (${cov.analysisKeys.join('; ')}): figures are not strictly comparable` : ''}. This is the engine’s judgement of moves, not an explanation of why they were played.
+          A major error is one of your moves that lowered the engine’s expected score by 20 points or more; the rate is per decision you made in analysed games; {periodLabel}. Coverage: {cov.analysedGames} of {cov.games} imported games analysed ({cov.decisions} decisions){cov.analysisKeys.length === 1 ? `, all with ${cov.analysisKeys[0]}` : cov.analysisKeys.length > 1 ? `. Mixed engine settings (${cov.analysisKeys.join('; ')}): figures are not strictly comparable` : ''}.
         </p>
       </section>
 
@@ -160,7 +160,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
             ) : (
               <p className="metric-empty" data-testid="missed-clear">No chance with one clearly best move was found in these games.</p>
             )}
-            <p className="definition-small">A chance counts here only if one move beats every other by 20 points or more, and it counts once however many moves it stayed on the board. Where several moves win about as much there is nothing to find.</p>
+            <p className="definition-small">A chance: one move beats every other by 20 points or more. Counted once.</p>
             {missed.undecided.available > 0 && (
               <p data-testid="missed-undecided">While the game was still open: {missed.undecided.missed} of {missed.undecided.available} chances were answered with a move other than the engine’s first choice ({formatPct(missed.undecided.rate)}).</p>
             )}
@@ -181,7 +181,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
         ) : (
           <p className="metric-empty" data-testid="clock-insufficient">Insufficient data: {clock.low.decisions} moves begun with under 10% of the starting time left and {clock.normal.decisions} otherwise; at least {CLOCK_MIN_DECISIONS} are needed in each group before the two are compared.</p>
         )}
-        <p className="definition-small">Clock times come from the game file; {clock.noClock} analysed game{clock.noClock === 1 ? ' has' : 's have'} no clock data and {clock.noClock === 1 ? 'is' : 'are'} left out; {periodLabel}. Only positions that were still undecided are compared (expected score 10 to 90 before the move, from this device’s own analysis): most moves made with little time come in games already won or lost, where a major error is impossible.{clock.unmeasured > 0 ? ` ${clock.unmeasured} game${clock.unmeasured === 1 ? ' is' : 's are'} waiting to be measured and not yet included.` : ''} The clock is the time left when the move was begun.</p>
+        <p className="definition-small">Clock times come from the game file; {clock.noClock} analysed game{clock.noClock === 1 ? ' has' : 's have'} no clock data and {clock.noClock === 1 ? 'is' : 'are'} left out; {periodLabel}. Only undecided positions are compared (expected score 10 to 90 before the move).{clock.unmeasured > 0 ? ` ${clock.unmeasured} game${clock.unmeasured === 1 ? ' is' : 's are'} not measured yet.` : ''}</p>
       </section>
     </>
   );
@@ -250,7 +250,7 @@ function whatHappened(event: EventRef['event']): { title: string; detail: string
   if (event.target) {
     return {
       title: event.target === 'mate' ? 'Allowed a short mate' : 'Lost material in a short line',
-      detail: `The best move avoided it. The game was already largely decided (the expected score moved by ${Math.round(event.loss)} points), so it is not counted as a big mistake; it is counted as an early blunder.${chance}`,
+      detail: `The best move avoided it. Expected score moved by ${Math.round(event.loss)} points: an early blunder, not a big mistake.${chance}`,
       tone: 'mid',
     };
   }
@@ -317,7 +317,6 @@ export function GameEventView({ gameId, ply, ask = false }: { gameId: string; pl
             {event.bestLine && <span className="ev-line">{event.bestLine}</span>}
           </div>
         )}
-        <p className="muted small">The bar is the expected score after the move: fuller is better for you.</p>
       </div>
       <div className={`ev-what is-${what.tone}`} data-testid="ev-what">
         <strong>{what.title}</strong>
@@ -333,7 +332,7 @@ export function GameEventView({ gameId, ply, ask = false }: { gameId: string; pl
       </div>
       <details className="more">
         <summary>About this analysis</summary>
-        <p className="muted small">{game.url ? 'A game fetched from Chess.com' : 'An imported game'}, analysed on this device: {game.analysisKey}. The app says what the engine found, not why the move was played.</p>
+        <p className="muted small">{game.url ? 'A game fetched from Chess.com' : 'An imported game'}, analysed on this device: {game.analysisKey}.</p>
       </details>
     </div>
   );
@@ -503,10 +502,10 @@ export function OwnGameRun({ learner, onFinished }: { learner: Learner; onFinish
 
 const SYNC_TEXT: Record<string, string> = {
   ok: 'up to date',
-  offline: 'could not reach Chess.com (offline); it will try again next time',
-  'rate-limited': 'Chess.com asked us to slow down; it will try again later',
+  offline: 'could not reach Chess.com (offline)',
+  'rate-limited': 'Chess.com asked us to slow down',
   'not-found': 'Chess.com does not know this username',
-  error: 'Chess.com returned an error; it will try again later',
+  error: 'Chess.com returned an error',
 };
 
 /** Automatic import from Chess.com. Shown under "Your data". */
@@ -552,16 +551,16 @@ export function GamesImport() {
       </div>
       <p className="definition-small" data-testid="sync-status" role="status">
         {!saved
-          ? 'With a username, the app fetches your ratings and new games by itself every time it is opened and analyses them on this device.'
+          ? 'Your ratings and games are fetched from Chess.com and analysed on this device.'
           : sync.syncing
             ? 'Checking Chess.com'
             : lastSync
-              ? `Last checked ${new Date(lastSync.at).toLocaleString()}: ${SYNC_TEXT[lastSync.status] ?? lastSync.status}${lastSync.added ? `, ${lastSync.added} new game${lastSync.added === 1 ? '' : 's'}` : ''}. Checked again whenever the app is opened (at most every 3 hours).`
+              ? `Last checked ${new Date(lastSync.at).toLocaleString()}: ${SYNC_TEXT[lastSync.status] ?? lastSync.status}${lastSync.added ? `, ${lastSync.added} new game${lastSync.added === 1 ? '' : 's'}` : ''}.`
               : 'Not checked yet.'}
-        {sync.analysing ? ` Analysing games on this device: ${sync.analysing.done} of ${sync.analysing.total} done; it continues while the app is open.` : ''}
+        {sync.analysing ? ` Analysing games on this device: ${sync.analysing.done} of ${sync.analysing.total} done.` : ''}
         {sync.engineError ? ` The in-app engine could not start (${sync.engineError}).` : ''}
       </p>
-      <p className="definition-small">Changing the username removes the games fetched for the previous one. Your device asks Chess.com’s public API directly for your own public games and ratings, and analysis happens here with a small built-in engine. If you are signed in, the games are part of the copy saved to your account.</p>
+      <p className="definition-small">Changing the username removes the games fetched for the previous one.</p>
     </section>
   );
 }

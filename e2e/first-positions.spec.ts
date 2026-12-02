@@ -25,7 +25,7 @@ test('the first positions to solve: the task is said, another move is answered o
   await expect(page.getByTestId('lesson')).toHaveCount(0);
   await expect(page.getByTestId('lesson-source')).toHaveText('Positions from Lichess puzzles');
   await page.getByTestId('lesson-provenance').locator('summary').click();
-  await expect(page.getByTestId('lesson-provenance')).toContainText('written for this app, not taken from a book');
+  await expect(page.getByTestId('lesson-provenance')).toHaveText(/The sentences were written for this app\./);
   await expect(lesson).toHaveAttribute('data-steps', '6');
   await expect(lesson).toContainText('The black bishop on b6 is unprotected: if it is taken, no black piece can take back.');
   await expect(page.getByTestId('hand-task')).toHaveText('Take the bishop with the knight.');

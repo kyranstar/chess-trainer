@@ -104,8 +104,8 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
     setResetKey((k) => k + 1);
   }
   const about = lesson.sourceId === 'chess-trainer-rules'
-    ? { line: 'The rules of chess, one move at a time', note: 'Written for this app, not taken from a book. It states the rules of the game and nothing else, and every move asked for is checked by the app’s rules of chess. The chapter of a book on the same rules is on this topic’s page in Course.', link: 'The rules in full (FIDE)' }
-    : { line: 'Positions from Lichess puzzles', note: 'The positions are from the Lichess puzzle database (CC0), chosen by fixed rules: one piece can be taken and nothing can take back. The sentences were written for this app, not taken from a book, and each is worked out on the position by the app’s rules of chess. A book’s chapter on the same idea is on this topic’s page in Course.', link: 'The Lichess puzzle database' };
+    ? { line: 'The rules of chess, one move at a time', note: 'Written for this app, not taken from a book.', link: 'The rules in full (FIDE)' }
+    : { line: 'Positions from Lichess puzzles', note: 'Positions from the Lichess puzzle database (CC0). The sentences were written for this app.', link: 'The Lichess puzzle database' };
 
   if (summary) {
     const alone = steps.length - helped.length;

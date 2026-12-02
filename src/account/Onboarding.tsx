@@ -159,7 +159,7 @@ async function lookUp(name: string): Promise<Player | 'none'> {
 }
 
 /** Find a Chess.com account and confirm it by its name and ratings. Used on first open and on the Account page. */
-export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = false, heading = 'Your Chess.com account', lede = 'Your games come in by themselves, and practice is built from them.' }: {
+export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = false, heading = 'Your Chess.com account', lede = 'Practice is built from your own games.' }: {
   db: TrainerDB;
   /** The account whose profile also notes the link; a guest has none. */
   service?: AccountService; uid?: string;

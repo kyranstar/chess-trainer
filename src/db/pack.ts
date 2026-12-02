@@ -29,7 +29,7 @@ async function get(fetcher: Fetcher, url: string): Promise<Response> {
   try {
     res = await fetcher(url);
   } catch {
-    throw new Error('The practice pack could not be downloaded (no connection). Anything already installed still works.');
+    throw new Error('The practice pack could not be downloaded (no connection).');
   }
   if (!res.ok) throw new Error(`The practice pack could not be downloaded (server answered ${res.status}).`);
   return res;

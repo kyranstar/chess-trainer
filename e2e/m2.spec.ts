@@ -18,7 +18,6 @@ test('baseline: samples unseen positions, can be paused and resumed, and never c
 
   const result = page.getByTestId('baseline-result');
   await expect(result).toHaveAttribute('data-complete', 'false');
-  await expect(result).toContainText('Two positions cannot show strength or weakness');
   await expect(result).toContainText('untested');
   // The only readings a sampled concept can get are "provisional" or an invitation to pre-test.
   const readings = await result.locator('tbody tr td:nth-child(3)').allTextContents();
@@ -63,7 +62,7 @@ test('play day: suggested after two study sessions, game logged by hand, shown o
   await expect(card).toContainText('0 won, 0 drawn, 1 lost');
   await expect(card).toContainText('Latest rapid rating you entered: 449');
   await expect(card).toContainText('Move 14: left the knight on f6 undefended.');
-  await expect(card).toContainText('none of this is engine analysis');
+  await expect(card).toContainText('Entered by you on play days.');
 
   await page.goto('./#/progress/more/data');
   const download = page.waitForEvent('download');

@@ -59,7 +59,7 @@ export function KeepProgress({ where: _where }: { where: 'summary' | 'account' }
   return (
     <section className="card keep-card" data-testid="keep-progress">
       <h2>Keep your progress</h2>
-      <p>It is on this device only, and a browser can clear what a site keeps (Safari does after a week without a visit). Sign in and it is saved to your account, and follows you to another phone or computer.</p>
+      <p>It is on this device only, and a browser can clear it. Sign in to keep it.</p>
       {error && <p className="note is-error" role="alert" data-testid="sign-in-error">{error}</p>}
       <button className="primary big" data-testid="keep-sign-in" disabled={busy} onClick={signIn}>Continue with Google</button>
     </section>

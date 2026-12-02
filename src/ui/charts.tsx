@@ -69,7 +69,7 @@ export function GameSquares({ rows, interactive, marker, title }: { rows: { name
           );
         })}
       </svg>
-      {interactive && <Readout text={picked ? picked.label : 'Tap a square for that game.'} />}
+      {interactive && <Readout text={picked ? picked.label : ''} />}
     </div>
   );
 }
@@ -168,7 +168,7 @@ export function LineChart(props: {
             return <Hit key={i} x={x0} y={0} w={Math.max(1, x1 - x0)} h={H} onPick={() => setPick(p.x)} label={p.label ?? format(p.y)} />;
           })}
       </svg>
-      {interactive && <Readout text={picked ? picked.label ?? format(picked.y) : 'Tap the chart for a value.'} />}
+      {interactive && <Readout text={picked ? picked.label ?? format(picked.y) : ''} />}
     </div>
   );
 }
@@ -262,7 +262,7 @@ export function BlockChart({ blocks, pending, size, title, interactive, noun }: 
         )}
         {interactive && Array.from({ length: slots }, (_, i) => <Hit key={i} x={cx(i) - step / 2} y={0} w={step} h={H} onPick={() => setPick(i)} label={label(i)} />)}
       </svg>
-      {interactive && <Readout text={pick === null ? `Each point is ${size} ${noun.toLowerCase()} in a row. Tap one.` : label(pick)} />}
+      {interactive && <Readout text={pick === null ? `Each point is ${size} ${noun.toLowerCase()} in a row.` : label(pick)} />}
     </div>
   );
 }

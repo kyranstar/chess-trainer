@@ -136,7 +136,7 @@ function RatingDetail({ frame, setFrame, rows, tIdx }: FrameProps & { rows: Game
     <Detail testid="detail-rating" title="Rapid rating" {...{ frame, setFrame }}
       value={last ? <strong>{live?.rapid?.rating ?? last.y}</strong> : undefined}
       sub={first && last ? `${signed(last.y - first.y)} over the last ${pts.length} games${live?.rapid ? ` · Chess.com now ${live.rapid.rating}` : ''}` : null}
-      about="Your Chess.com rapid rating after each rated rapid game. Ratings move with opponents and luck as well as skill, so a few games show little. Never combined with blitz, daily or puzzle ratings."
+      about="Your Chess.com rapid rating after each rated rapid game."
       links={<a href={href('progress/more/games')}>Blitz, daily and all time controls</a>}>
       {pts.length > 1 ? <LineChart interactive points={pts} xMin={first!.x} xMax={last!.x} format={(y) => String(Math.round(y))} xLabel="games" vline={tIdx !== null ? { x: tIdx, label: 'Training' } : null} title={`Rapid rating over the last ${pts.length} rated games, from ${first!.y} to ${last!.y}.`} height={150} /> : <Empty text="Not enough rated rapid games for a line yet." />}
     </Detail>
@@ -267,7 +267,7 @@ function ChecksDetail({ learner, now }: { learner: Learner; now: number }) {
   return (
     <Detail testid="detail-checks" title="Topics passed"
       value={<><strong>{passed}</strong><span className="pcard-unit">passed</span></>}
-      sub={`of ${cells.length} concepts · a passed test is asked again after 21 days`}
+      sub={`of ${cells.length} concepts`}
       about="A test is five positions you have not seen, given on a later day than the lesson, with no hints; four right passes it. Passing once is evidence, not mastery, so it is asked again after 21 days. A struck-through cell has no test of its own yet."
       links={<a href={href('learn')}>Open the curriculum</a>}>
       <ConceptGrid cells={cells} title={`Topics passed: ${passed} of ${cells.length}.`} />
@@ -413,7 +413,7 @@ export function HowYouPlay({ learner }: { learner: Learner }) {
         <p className="pcard-sub">Big mistakes per 100 moves</p>
         <BarList testid="how-rows" max={Math.max(1, r(c.low) ?? 0, r(c.normal) ?? 0)} format={(v) => v.toFixed(1)}
           rows={[{ key: 'low', label: 'Under 10% of your time left', meta: `${c.low.errors} in ${c.low.decisions} moves`, value: r(c.low), bad: true }, { key: 'normal', label: 'More time left', meta: `${c.normal.errors} in ${c.normal.decisions} moves`, value: r(c.normal) }]} />
-        <p className="pcard-sub" data-testid={c.enough ? 'clock-compare' : 'clock-insufficient'}>{c.enough ? 'Enough moves in both groups to set them side by side.' : `Too few to compare yet: at least ${CLOCK_MIN_DECISIONS} moves are needed in each group.`}</p>
+        {!c.enough && <p className="pcard-sub" data-testid="clock-insufficient">Too few to compare: {CLOCK_MIN_DECISIONS} moves are needed in each group.</p>}
         <p className="muted small">The time on your clock when the move was begun. Only positions still undecided are counted (expected score between 10 and 90): most moves made with little time come in games already won or lost.{c.noClock ? ` ${c.noClock} game${c.noClock === 1 ? ' has' : 's have'} no clock record.` : ''}{c.unmeasured ? ` ${c.unmeasured} ${c.unmeasured === 1 ? 'is' : 'are'} waiting to be measured.` : ''}</p>
       </>
     );
@@ -440,7 +440,6 @@ export function HowYouPlay({ learner }: { learner: Learner }) {
         <span className="pcard-title">{scope}</span>
         {rows.length === 0 ? <Empty text="No rated rapid games yet." /> : body}
       </div>
-      <p className="muted small">What happened in your games, counted. It does not say why a move was played, and a difference between two small groups can be chance.</p>
     </div>
   );
 }

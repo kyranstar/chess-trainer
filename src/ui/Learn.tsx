@@ -104,7 +104,7 @@ export function LearnHome({ learner }: { learner: Learner }) {
         <h1>Course</h1>
         <p data-testid="learn-counts"><Ring done={learned} of={courseSize(isAdminLike())} size={30} /><span><strong>{learned}</strong> of {courseSize(isAdminLike())} learned</span></p>
       </div>
-      {!online && <p className="muted small">Offline: lessons that need a connection wait for one.</p>}
+      {!online && <p className="muted small">Offline.</p>}
       {next && (
         <section className="hero up-next">
           <div className="up-next-text">
@@ -255,7 +255,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
       {links.length > 0 && (
         <details className="more" open={local.length === 0 || !!opened || openedBefore} data-testid="more-lessons">
           <summary>More lessons{online ? '' : ' (need a connection)'}</summary>
-          <p className="muted small">These open on another site. Mark one finished yourself when you come back.</p>
+          <p className="muted small">These open on another site.</p>
           {!online && <p className="note" data-testid="offline-links">You are offline. These lessons need a connection.</p>}
           {links.map((l) => (
             <div className="resource" key={l.url}>
@@ -275,7 +275,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
           )}
         </details>
       )}
-      {!status.hasAnyLesson && <p className="note">No lesson for this yet; it can still be practised.</p>}
+      {!status.hasAnyLesson && <p className="note">No lesson for this yet.</p>}
 
       <details className="more" data-testid="about-concept">
         <summary>About this</summary>

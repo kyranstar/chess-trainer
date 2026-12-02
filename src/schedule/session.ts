@@ -118,7 +118,7 @@ export function planSession(input: PlanInput): SessionRecord {
     learn = block('learn', {
       budgetSec: 0,
       status: 'skipped',
-      reason: deferred ? 'New learning is deferred today.' : 'No new concept is ready: every concept with a lesson is studied or waiting on an earlier topic\u2019s test.',
+      reason: deferred ? '' : 'No new lesson is ready.',
       notice: deferredNote,
     });
   }
@@ -134,8 +134,8 @@ export function planSession(input: PlanInput): SessionRecord {
       : applyTarget === pick
         ? `New positions on today’s lesson${input.ownGames === false ? '' : ', and questions from your own games'}.`
         : applyTarget.stage === 'taught'
-          ? `“${applyTarget.concept.title}” was studied but not yet shown on unseen positions.`
-          : `“${applyTarget.concept.title}” has the least evidence so far (${applyTarget.evidence.n} unseen positions).`,
+          ? `“${applyTarget.concept.title}”: read, not yet tested.`
+          : `“${applyTarget.concept.title}”: ${applyTarget.evidence.n} unseen positions so far, the fewest.`,
   });
 
   // A topic's test that is due today (never on the day of its lesson; see checkForSession).
@@ -154,7 +154,7 @@ export function planSession(input: PlanInput): SessionRecord {
   // shown the moves; the lessons that follow can be done on the same day (see the learn block).
   if (pick?.concept.audience === 'new-to-chess') {
     learn.budgetSec = b.learn + b.apply + b.test;
-    learn.reason = 'The rules of the game come first.';
+    learn.reason = '';
     for (const later of [apply, test]) Object.assign(later, { budgetSec: 0, status: 'skipped', conceptId: null, reason: RULES_FIRST });
   }
 
@@ -257,7 +257,7 @@ export function planPlaySession(input: { id: string; now: number; dueCount: numb
     status: 'active',
     blocks: [
       dueCount > 0
-        ? block('review', PLAY_MINUTES.review, `Warm up on ${dueCount} due position${dueCount === 1 ? '' : 's'} before playing.`)
+        ? block('review', PLAY_MINUTES.review, `${dueCount} due position${dueCount === 1 ? '' : 's'}.`)
         : block('review', 0, 'Nothing is due.', { status: 'skipped' }),
       block('play', PLAY_MINUTES.play, 'One rapid game, 10 minutes plus 5 seconds a move.'),
       block('reflect', PLAY_MINUTES.reflect, 'Write down the result and the moment the game turned.'),
@@ -318,7 +318,7 @@ export function suggestSessionKind(history: SessionRecord[], now: number, played
   ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.at - b.at));
   const weekAgo = localDate(now - 6 * 86_400_000);
   const recentPlay = new Set(past.filter((s) => s.kind === 'play' && s.date >= weekAgo).map((s) => s.date)).size;
-  if (recentPlay >= PLAY_DAYS_PER_WEEK) return { kind: 'study', reason: `You already played on two days in the last week (two play days a week is the plan), so today is for study.` };
+  if (recentPlay >= PLAY_DAYS_PER_WEEK) return { kind: 'study', reason: 'Two play days already this week.' };
   let lastPlay = -1;
   past.forEach((s, i) => {
     if (s.kind === 'play') lastPlay = i;

@@ -818,7 +818,7 @@ export function BaselineRun({ learner }: { learner: Learner }) {
       <div className="page" data-testid="baseline-result" data-complete={progress.complete}>
         <a className="back" href={href('today')}>Today</a>
         <h1>{progress.complete ? 'Early topics sampled' : 'Paused'}</h1>
-        <p className="lede">{progress.sampled} of {progress.total} early topics have at least {DIAGNOSTIC.perConcept} new positions. Two positions cannot show strength or weakness; they only tell the app where to look next.</p>
+        <p className="lede">{progress.sampled} of {progress.total} early topics have at least {DIAGNOSTIC.perConcept} new positions.</p>
         <table className="concept-table">
           <thead><tr><th scope="col">Topic</th><th scope="col">First try</th><th scope="col">Reading</th></tr></thead>
           <tbody>
@@ -831,7 +831,6 @@ export function BaselineRun({ learner }: { learner: Learner }) {
             ))}
           </tbody>
         </table>
-        <p className="definition-small">“Pre-test to skip” appears when every sampled position was solved first try: the 5-position check on the concept page decides, not this sampler.</p>
         <div className="actions">
           <a className="button primary" href={href('today')}>Done</a>
           {!progress.complete && <button onClick={() => setStopped(false)}>Continue the baseline</button>}

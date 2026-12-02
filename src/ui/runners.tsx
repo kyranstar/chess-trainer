@@ -294,7 +294,7 @@ export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, sing
     if (itemId === undefined) {
       return (
         <div className="empty" data-testid="review-empty">
-          <p>{queue.current.length === 0 ? 'Nothing is due for review.' : 'Review queue cleared for now.'}</p>
+          <p>{queue.current.length === 0 ? 'Nothing is due for review.' : 'Nothing more is due.'}</p>
           <div className="actions"><button className="primary" onClick={() => onFinished('done')}>Continue</button></div>
         </div>
       );

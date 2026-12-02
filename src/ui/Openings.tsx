@@ -88,7 +88,7 @@ function EvidenceText({ ev, san }: { ev: MoveEvidence; san: string }) {
       {ev.played !== undefined && <p>Played here by {formatPct(ev.played)} of players at this level.</p>}
       {ev.verdict === 'sound' && <p>Engine evidence: about {Math.round(ev.wp!)}% expected score after it; the engine’s first choice scores {Math.round(ev.bestWp!)}%. Within {SOUND_MARGIN} points counts as sound here.</p>}
       {ev.verdict === 'weaker' && <p>Engine evidence: about {Math.round(ev.wp!)}% expected score after it, against {Math.round(ev.bestWp!)}% for the engine’s first choice ({ev.bestSan}). That is a clear gap. It is your repertoire: keep it or choose another move.</p>}
-      {ev.verdict === 'unknown' && <p>No engine evaluation is stored for this move here, so nothing is claimed about it.</p>}
+      {ev.verdict === 'unknown' && <p>No engine evaluation for this move.</p>}
     </div>
   );
 }
@@ -327,7 +327,7 @@ export function OpeningsHome({ learner }: { learner: Learner }) {
       </div>
       <section className="card" data-testid="recall-card">
         <p><strong>{mine.length} move{mine.length === 1 ? '' : 's'}</strong> as {prefs.side === 'white' ? 'White' : 'Black'}; {toRecall.length} to recall now.</p>
-        {(count('own-games') > 0 || count('suggested') > 0) && <p className="muted small" data-testid="repertoire-sources">{count('own-games')} from your games, {count('suggested')} suggested, {count(undefined)} confirmed by you.{mine.filter(needsConfirming).length > 0 ? ` ${mine.filter(needsConfirming).length} in your courses’ openings are asked about, not tested, until you confirm them.` : ''}</p>}
+        {(count('own-games') > 0 || count('suggested') > 0) && <p className="muted small" data-testid="repertoire-sources">{count('own-games')} from your games, {count('suggested')} suggested, {count(undefined)} confirmed by you.{mine.filter(needsConfirming).length > 0 ? ` ${mine.filter(needsConfirming).length} in your courses’ openings wait for you to confirm them.` : ''}</p>}
         {toRecall.length > 0 && <div className="actions"><a className="button primary" data-testid="start-recall" href={href('practice/run', { mode: 'openings', side: prefs.side })}>Recall {toRecall.length} move{toRecall.length === 1 ? '' : 's'}</a></div>}
       </section>
       {left.length > 0 && (
@@ -352,7 +352,7 @@ export function OpeningsHome({ learner }: { learner: Learner }) {
       )}
       <details className="source-details" data-testid="openings-more">
         <summary>Courses, coverage and files</summary>
-        <p className="definition-small">One set of answers. In the openings your courses cover, the course decides: the app suggests nothing there and asks you to confirm a move before it is recalled. Elsewhere your moves are read from your own games, and common positions with no move get a suggestion from open game data and an engine check.</p>
+        <p className="definition-small">In the openings your courses cover, you confirm each move. Elsewhere moves come from your games, or a suggestion.</p>
       <section className="card" data-testid="courses-card">
         <h2>Your courses</h2>
         <ul className="attempt-list">
@@ -367,7 +367,7 @@ export function OpeningsHome({ learner }: { learner: Learner }) {
           ))}
           {activeCourses().every((c) => c.side !== prefs.side) && <li className="muted">No course recorded for this side.</li>}
         </ul>
-        <p className="definition-small" data-testid="course-note">The courses stay on Chessreps: its terms do not allow their lines to be copied or collected, so the app does not know them. It learns a course move from you, when you confirm it or play it on the board here, and then holds you to it.</p>
+        <p className="definition-small" data-testid="course-note">The courses stay on Chessreps. Confirm a course move here, or play it on the board.</p>
       </section>
       <fieldset className="choice">
         <legend>Opponents rated (Lichess scale)</legend>
@@ -409,7 +409,7 @@ export function OpeningsHome({ learner }: { learner: Learner }) {
       {doubtful.filter((d) => d.side === prefs.side).length > 0 && (
         <section className="card" data-testid="doubtful-card">
           <h2>Habits not taken over</h2>
-          <p className="muted">In these positions the move you usually play is rated clearly below the best move by the engine check, so it was not added and no suggestion was put in its place. Record the move you want when the position comes up above.</p>
+          <p className="muted">The move you usually play here is rated clearly below the best move, so it was not added.</p>
           <ul className="attempt-list">
             {doubtful.filter((d) => d.side === prefs.side).map((d) => (
               <li key={d.positionKey} data-testid="doubtful-row">After {pathText(d.path)} you usually play {d.san} ({d.played} of {d.reached} games){d.bestSan ? `; the engine’s first choice is ${d.bestSan}` : ''}.</li>
