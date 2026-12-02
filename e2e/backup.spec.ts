@@ -7,7 +7,7 @@ test('backup on one device restores on a clean one; a damaged file changes nothi
   await solvePuzzle(page);
   await page.getByTestId('next').click();
   await failPuzzle(page);
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('card-unseen')).toContainText('1 of 2');
   await page.goto('./#/progress/more/data');
   await expect(page.getByTestId('last-backup')).toContainText('No backup has been made');
@@ -24,7 +24,7 @@ test('backup on one device restores on a clean one; a damaged file changes nothi
   // A second, clean browser profile stands in for the other device.
   const other = await browser.newContext({ ...testInfo.project.use });
   const page2 = await other.newPage();
-  await openApp(page2, '#/progress');
+  await openApp(page2, '#/progress/all');
   // A clean device has nothing to show yet, and says so in one card.
   await expect(page2.getByTestId('progress-start')).toBeVisible();
   await page2.goto('./#/progress/more/data');
@@ -34,16 +34,17 @@ test('backup on one device restores on a clean one; a damaged file changes nothi
   await page2.getByTestId('restore-input').setInputFiles(damaged);
   await expect(page2.getByTestId('data-message')).toContainText('does not match its checksum');
   await expect(page2.getByTestId('data-message')).toContainText('Nothing on this device was changed');
-  await page2.goto('./#/progress');
+  await page2.goto('./#/progress/all');
   // A clean device has nothing to show yet, and says so in one card.
   await expect(page2.getByTestId('progress-start')).toBeVisible();
 
   await page2.goto('./#/progress/more/data');
   await page2.getByTestId('restore-input').setInputFiles(file);
   await expect(page2.getByTestId('data-message')).toContainText('added 2 attempts');
-  await page2.goto('./#/progress');
+  await page2.goto('./#/progress/all');
   await expect(page2.getByTestId('card-unseen')).toContainText('1 of 2');
-  await page2.getByTestId('tab-practice').click();
+  await page2.getByTestId('tab-learn').click();
+  await page2.getByTestId('course-more').click();
   await expect(page2.getByTestId('practice-review')).toContainText('1 in the queue');
 
   // Restoring again is harmless.

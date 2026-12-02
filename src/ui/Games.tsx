@@ -245,11 +245,11 @@ export function GameEventView({ gameId, ply }: { gameId: string; ply: number }) 
   if (!games) return <div className="page"><p className="muted">Loading</p></div>;
   const game = games.find((g) => g.id === gameId);
   const event = game?.analysis?.events.find((e) => e.ply === ply) ?? game?.measure?.events.find((e) => e.ply === ply);
-  if (!game || !event) return <div className="page"><a className="back" href={href('progress')}>Progress</a><p>Position not found.</p></div>;
+  if (!game || !event) return <div className="page"><a className="back" href={href('progress/all')}>Statistics</a><p>Position not found.</p></div>;
   const mins = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   return (
     <div className="page" data-testid="game-event">
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <p className="kicker">{game.endDate}, {game.timeControl} {game.timeClass} vs {game.opponent} ({game.result ?? 'no result'})</p>
       <h1>Move {Math.floor(event.ply / 2) + 1}, {game.color === 'white' ? 'White' : 'Black'} to move</h1>
       <Board fen={event.fen} orientation={game.color} movable={null} />

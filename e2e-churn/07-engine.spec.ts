@@ -5,7 +5,7 @@ import { clones, measured, mockChessCom, openApp, setUsername, store, waitMeasur
 test('the engine check of the learner\'s own move still answers while background analysis is running', async ({ page }) => {
   await mockChessCom(page, clones(600));
   await page.clock.install({ time: new Date(2026, 10, 10, 9, 0, 0) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 20);
 

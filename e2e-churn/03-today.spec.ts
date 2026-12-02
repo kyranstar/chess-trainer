@@ -25,7 +25,7 @@ const topButton = (page: Page) => page.evaluate(() => {
 test('the start buttons on Today keep their places when the launch sync brings in yesterday\'s game and changes the suggestion', async ({ page }) => {
   const mock = await mockChessCom(page, []);
   await page.clock.install({ time: new Date(2026, 10, 10, 8, 0, 0) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await expect(page.getByTestId('card-games-import')).toHaveAttribute('data-sync', 'ok');
 

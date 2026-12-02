@@ -42,7 +42,7 @@ test('with a username the app fetches ratings and games by itself and analyses t
 
   // The built-in engine analyses them in the background; the dashboard fills in.
   await expect(page.getByTestId('games-count')).toHaveText('6 games on this device, 6 analysed.', { timeout: 120_000 });
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('headline-rating')).toHaveText('455');
   await page.goto('./#/progress/more/games');
   await expect(page.getByTestId('live-ratings')).toContainText('Rapid 455, Blitz 431');

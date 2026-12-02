@@ -76,3 +76,59 @@ test('a first day, a finished day and the day after: the run of days, the level 
   await expect(page.getByTestId('streak')).toHaveAttribute('data-current', '0');
   await expect(page.getByTestId('streak')).toContainText('Start a new run today');
 });
+
+test('Course is Learn and Practice in one screen, with three tabs; Progress opens on what a person follows, with every number one tap away', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 2, 18, 0, 0) });
+  await openApp(page, '#/today');
+  // Three tabs.
+  await expect(page.locator('nav.tabs a')).toHaveText(['Today', 'Course', 'Progress']);
+
+  // Course: how far it is, the next thing as the one filled block, the topics in groups with only the one in hand open.
+  await page.getByTestId('tab-learn').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Course');
+  await expect(page.getByTestId('learn-counts')).toHaveText('0 of 29 learned');
+  await expect(page.locator('.up-next')).toContainText('Hanging pieces');
+  await expect(page.getByTestId('learn-next')).toHaveText('Start');
+  const groups = page.getByTestId('course-group');
+  await expect(groups.locator('h2')).toHaveText(['Board vision and safety', 'Checkmates', 'Tactics', 'Openings', 'Endgames', 'Strategy and calculation', 'The rules']);
+  await expect(page.locator('[data-testid=course-group][open]')).toHaveCount(1);
+  await expect(page.getByTestId('concept-safety.hanging-pieces')).toBeVisible();
+  await expect(page.getByTestId('concept-tactics.pin')).toBeHidden();
+  await groups.nth(2).locator('summary').click();
+  await expect(page.getByTestId('concept-tactics.pin')).toBeVisible();
+  await expect(page.getByTestId('concept-tactics.pin')).toContainText('after Hanging pieces');
+  // The whole course fits in under two screens; it was nearly five.
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight / window.innerHeight)).toBeLessThan(2.3);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Practice is reached from here, and leads back.
+  await expect(page.getByTestId('course-review')).toHaveCount(0);
+  await page.getByTestId('course-more').click();
+  await expect(page.getByTestId('practice-mix')).toBeVisible();
+  await expect(page.locator('nav.tabs a.is-on')).toHaveText('Course');
+  await page.locator('a.back').click();
+  await expect(page.getByTestId('learn-home')).toBeVisible();
+
+  // Something practised: ten puzzles from the course's own practice.
+  await page.goto('./#/practice/run?concept=mate.in-one');
+  for (let i = 0; i < 5; i++) {
+    await solvePuzzle(page);
+    await page.getByTestId('next').click();
+    await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
+  }
+
+  // Progress: three tiles and the last four weeks; no games, so no games block; everything else behind one row.
+  await page.goto('./#/progress');
+  await expect(page.getByTestId('progress-overview')).toBeVisible();
+  await expect(page.getByTestId('overview-streak')).toHaveText('1day in a row');
+  await expect(page.getByTestId('overview-level')).toContainText('puzzle level');
+  await expect(page.getByTestId('overview-course')).toHaveText('0 / 29topics learned');
+  await expect(page.getByTestId('overview-weeks')).toContainText('1 of 28 days');
+  await expect(page.getByTestId('games-hero')).toHaveCount(0);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight / window.innerHeight)).toBeLessThan(1.5);
+  await page.getByTestId('all-stats').click();
+  await expect(page.getByTestId('progress-home')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('All statistics');
+  await expect(page.getByTestId('card-unseen')).toBeVisible();
+  await page.getByTestId('stats-back').click();
+  await expect(page.getByTestId('progress-overview')).toBeVisible();
+});

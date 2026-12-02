@@ -7,7 +7,7 @@ const START = new Date(2026, 10, 10, 9, 0, 0);
 async function ready(page: Page, n: number) {
   await mockChessCom(page, clones(n));
   await page.clock.install({ time: START });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 40); // the rest keeps being analysed in the background, as on the phone
 }

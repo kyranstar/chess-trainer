@@ -44,7 +44,7 @@ test('after one online visit the app runs with no network: launch, practise, per
   await expect(page.getByTestId('lesson')).toContainText('There are two kinds of elementary attack.');
 
   // Restart while still offline: attempts survived.
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await page.reload();
   await expect(page.getByTestId('card-unseen')).toContainText('1 of 2');
   await page.goto('./#/progress/more/data');
@@ -64,7 +64,7 @@ test('no personal data leaves the device: only same-origin GET requests are made
   });
   await openApp(page, '#/practice/run?concept=mate.in-one');
   await solvePuzzle(page);
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('card-unseen')).toContainText('1 of 1');
   await page.getByTestId('tab-learn').click();
   await page.getByTestId('tab-today').click();
@@ -98,7 +98,7 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await page.reload();
   await expect(page.getByTestId('offline-strip')).toBeVisible();
   await expect(page.getByTestId('games-count')).toHaveText('6 games on this device, 6 analysed.');
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('headline-rating')).toContainText('455');
   await expect(page.getByTestId('recent-games').getByTestId('game-row').first()).toBeVisible();
   await page.goto('./#/progress/more/data');

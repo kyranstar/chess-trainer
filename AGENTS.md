@@ -19,7 +19,7 @@
 - No invented instructional facts, synthetic citations, or unverified engine-based claims. An unsupported position is 'needs review', not a published teaching example.
 
 ## UX and reliability
-- One-tap resume for today's session. Four clear destinations: Today, Learn, Practice, Progress. Users can see why a task is scheduled and replace it if needed.
+- One-tap resume for today's session. Three clear destinations since ADR-069: Today, Course (what Learn and Practice were: the topics, and every way to practise from there), Progress (what a person follows, with every statistic one tap away). Users can see why a task is scheduled and replace it if needed.
 - When a linked course opens in another app/site, show an honest return/complete/check-understanding flow; don't claim to auto-observe partner-platform completion.
 - Mobile touch targets, accessible contrast, board coordinates, flip option, undo only where pedagogically appropriate, no forced hints, clear explanation before/after according to lesson policy.
 - Offline available content, attempts, review scheduler and dashboards must work with no network and no local Mac worker. Linked protected courses may be unavailable offline; label them clearly.

@@ -1,8 +1,8 @@
 import { isAdminLike } from '../account/role';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { go, href } from '../app/router';
-import { type Learner, useDb, useOnline } from '../app/store';
-import { CONCEPT_BY_ID, CONCEPTS, COURSE_SIZE, LESSON_BY_ID, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from '../content';
+import { type Learner, useDb, useDueReviews, useNow, useOnline } from '../app/store';
+import { CONCEPT_BY_ID, COURSE_SIZE, LESSON_BY_ID, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from '../content';
 import type { Concept, Lesson, LessonLink } from '../content/types';
 import { recordLessonEvent } from '../db/db';
 import { CHECK, type ConceptStatus, KPK_CHECK, needsRefresh, nextToLearn } from '../learn/curriculum';
@@ -11,6 +11,7 @@ import { formatPct } from '../metrics/metrics';
 import { LessonPlayer } from './LessonPlayer';
 import { CheckRunner } from './runners';
 import { RunFrame } from './Stage';
+import { Ring, Tick } from './Home';
 
 const STAGE_LABEL: Record<ConceptStatus['stage'], string> = {
   new: 'Not started',
@@ -35,48 +36,119 @@ export function evidenceText(s: ConceptStatus): string {
   return `${s.evidence.successes} of ${s.evidence.n} ${what} (${formatPct(s.evidence.rate)}, plausible range ${formatPct(iv.lo)}–${formatPct(iv.hi)})${s.evidenceState === 'provisional' ? ', provisional' : ''}`;
 }
 
+/**
+ * The course as six groups (ADR-069). The topics' twelve areas made a list five screens long
+ * with a heading every three rows; for the screen they are gathered into groups a person
+ * would name, and only the group being worked on is open. An area not named here is a group
+ * of its own, so a new area in the content cannot go missing.
+ */
+const GROUPS: { name: string; areas: string[] }[] = [
+  { name: 'Board vision and safety', areas: ['Board vision and safety'] },
+  { name: 'Checkmates', areas: ['Checkmates'] },
+  { name: 'Tactics', areas: ['Tactical motifs'] },
+  { name: 'Openings', areas: ['Opening principles', 'Repertoire'] },
+  { name: 'Endgames', areas: ['Pawn endgames', 'Rook endgames'] },
+  { name: 'Strategy and calculation', areas: ['Defense and conversion', 'Candidate moves and calculation', 'Positional play', 'Time management'] },
+];
+
+/** What a topic's row says beside its name, only where there is something to do or to know. */
+function rowNote(s: ConceptStatus, online: boolean): { text: string; due: boolean } | null {
+  const label = learnLabel(s);
+  if (label === 'Test due') return { text: 'Test due', due: true };
+  if (label === 'Lesson again') return { text: 'Read again', due: true };
+  if (label === 'Started') return { text: 'Started', due: true };
+  if (!s.hasAnyLesson) return { text: 'no lesson yet', due: false };
+  if (!online && !s.offlineLesson && s.stage === 'new') return { text: 'needs a connection', due: false };
+  if (!s.prereqsMet && s.stage === 'new') return { text: `after ${s.unmetPrereqs.map((p) => CONCEPT_BY_ID.get(p)?.title).join(', ')}`, due: false };
+  return null;
+}
+
+/**
+ * Course: what was Learn and Practice (ADR-069). One screen for "what am I learning and what
+ * can I practise": how far the course is, the next thing as the one filled block, the topics
+ * in groups, and the ways to practise as three chips (everything Practice listed is behind "More").
+ */
 export function LearnHome({ learner }: { learner: Learner }) {
   const online = useOnline();
-  // The rules of the game are the first group for someone who said they are new to chess, and the last for everyone else (ADR-067).
-  const forAll = (area: string) => CONCEPTS.some((c) => c.area === area && !c.audience);
-  const all = [...new Set(CONCEPTS.map((c) => c.area))];
-  const areas = learner.newToChess ? all : [...all.filter(forAll), ...all.filter((a) => !forAll(a))];
+  const now = useNow();
+  const due = useDueReviews(learner.reviews, now);
   // The same choice the daily session makes, so "next" means one thing in the app.
-  const next = nextToLearn(learner.statuses, { online, newToChess: learner.newToChess }).pick;
+  const { pick: next, again } = nextToLearn(learner.statuses, { online, newToChess: learner.newToChess });
+  const groups = useMemo(() => {
+    const named = new Set(GROUPS.flatMap((g) => g.areas));
+    const rules = learner.statuses.filter((s) => s.concept.audience);
+    const extra = [...new Set(learner.statuses.filter((s) => !s.concept.audience && !named.has(s.concept.area)).map((s) => s.concept.area))];
+    const course = [...GROUPS, ...extra.map((a) => ({ name: a, areas: [a] }))]
+      .map((g) => ({ name: g.name, topics: learner.statuses.filter((s) => !s.concept.audience && g.areas.includes(s.concept.area)) }))
+      .filter((g) => g.topics.length > 0);
+    const rulesGroup = rules.length ? [{ name: 'The rules', topics: rules }] : [];
+    // The rules of the game are the first group for someone who said they are new to chess, and the last for everyone else (ADR-067).
+    return learner.newToChess ? [...rulesGroup, ...course] : [...course, ...rulesGroup];
+  }, [learner.statuses, learner.newToChess]);
+  const doneIn = (topics: ConceptStatus[]) => topics.filter((s) => (s.concept.audience ? s.stage === 'taught' : s.stage === 'demonstrated')).length;
+  // Open: the group of the next topic, and any group with something due in it; with neither, the first.
+  const wanted = (g: { topics: ConceptStatus[] }) => g.topics.some((s) => s.concept.id === next?.concept.id || rowNote(s, online)?.due);
+  const [open, setOpen] = useState<Set<string> | null>(null);
+  const isOpen = (g: { name: string; topics: ConceptStatus[] }, i: number) => (open ? open.has(g.name) : wanted(g) || (i === 0 && !groups.some(wanted)));
+  const toggle = (name: string, to: boolean) => setOpen((was) => {
+    const set = new Set(was ?? groups.filter((g, i) => isOpen(g, i)).map((g) => g.name));
+    if (to) set.add(name);
+    else set.delete(name);
+    return set;
+  });
+  const learned = learnedCount(learner.statuses);
+  const lesson = next ? LESSON_BY_ID.get(next.concept.localLessons[0] ?? '') : undefined;
   return (
-    <div className="page" data-testid="learn-home">
-      <h1>Learn</h1>
-      <p className="muted" data-testid="learn-counts">{learnedCount(learner.statuses)} of {COURSE_SIZE} learned{online ? '' : ' · offline: lessons that need a connection wait for one'}</p>
+    <div className="page course" data-testid="learn-home">
+      <div className="course-head">
+        <h1>Course</h1>
+        <p data-testid="learn-counts"><Ring done={learned} of={COURSE_SIZE} size={30} /><span><strong>{learned}</strong> of {COURSE_SIZE} learned</span></p>
+      </div>
+      {!online && <p className="muted small">Offline: lessons that need a connection wait for one.</p>}
       {next && (
-        <section className="card up-next">
-          <p className="kicker">Up next</p>
-          <h2>{next.concept.title}</h2>
-          <a className="button primary big" data-testid="learn-next" href={href(`learn/${next.concept.id}`)}>Start</a>
+        <section className="hero up-next">
+          <div className="up-next-text">
+            <p className="hero-kicker">Up next</p>
+            <h2>{next.concept.title}</h2>
+            <p className="hero-line">{again ? 'The lesson again' : next.stage === 'started' ? 'Lesson, started' : 'Lesson'}{lesson ? `, ${lesson.estMinutes} min` : ''}</p>
+          </div>
+          <a className="hero-go" data-testid="learn-next" href={href(`learn/${next.concept.id}`)}>{next.stage === 'started' ? 'Continue' : 'Start'}</a>
         </section>
       )}
-      {areas.map((area) => (
-        <section key={area} className="concept-group">
-          <h2>{area}</h2>
-          <ul className="concept-list">
-            {learner.statuses.filter((s) => s.concept.area === area).map((s) => (
-              <li key={s.concept.id}>
-                <a href={href(`learn/${s.concept.id}`)} data-testid={`concept-${s.concept.id}`} data-stage={s.stage}>
-                  <span className={`stage-mark stage-${s.stage}`} aria-hidden />
-                  <span className="concept-name">{s.concept.title}</span>
-                  <span className="concept-meta">
-                    {[
-                      learnLabel(s),
-                      !s.prereqsMet && s.stage === 'new' ? `after ${s.unmetPrereqs.map((p) => CONCEPT_BY_ID.get(p)?.title).join(', ')}` : '',
-                      !online && !s.offlineLesson && s.hasAnyLesson ? 'needs a connection' : '',
-                      !s.hasAnyLesson ? 'no lesson yet' : '',
-                    ].filter(Boolean).join(' · ')}
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {groups.map((g, i) => {
+        const done = doneIn(g.topics);
+        return (
+          <details key={g.name} className="concept-group" data-testid="course-group" data-group={g.name} open={isOpen(g, i)} onToggle={(e) => toggle(g.name, (e.currentTarget as HTMLDetailsElement).open)}>
+            <summary>
+              <h2>{g.name}</h2>
+              <span className="group-bar" aria-hidden="true"><i style={{ width: `${(100 * done) / g.topics.length}%` }} /></span>
+              <span className="group-count">{done} of {g.topics.length}</span>
+            </summary>
+            <ul className="course-list">
+              {g.topics.map((s) => {
+                const note = rowNote(s, online);
+                // A topic passed once keeps its tick while its test is due again: the chip says that.
+                const mark = s.stage === 'demonstrated' ? 'done' : s.stage === 'new' ? 'new' : 'part';
+                return (
+                  <li key={s.concept.id}>
+                    <a href={href(`learn/${s.concept.id}`)} data-testid={`concept-${s.concept.id}`} data-stage={s.stage}>
+                      <span className={`topic-mark is-${mark}`} aria-hidden="true">{mark === 'done' && <Tick size={12} />}</span>
+                      <span className="concept-name">{s.concept.title}</span>
+                      {note && <span className={note.due ? 'topic-chip' : 'topic-note'}>{note.text}</span>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        );
+      })}
+      <div className="course-practise" data-testid="course-practise">
+        <span>Practise</span>
+        <a className="is-games" data-testid="course-mix" href={href('practice/run', { mode: 'mix' })}>A mix</a>
+        {due.length > 0 && <a className="is-review" data-testid="course-review" href={href('practice/run', { mode: 'review' })}>{due.length} to review</a>}
+        <a className="is-more" data-testid="course-more" href={href('practice')}>More</a>
+      </div>
     </div>
   );
 }

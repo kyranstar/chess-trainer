@@ -77,7 +77,7 @@ test('a session finished after midnight ends on "No session is running" with no 
 test('a game-sense question answered as practice time runs out is not asked again in the test', async ({ page }) => {
   await mockChessCom(page, clones(60));
   await page.clock.install({ time: new Date(2026, 10, 10, 9, 0, 0) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 60);
   await page.goto('./#/today');

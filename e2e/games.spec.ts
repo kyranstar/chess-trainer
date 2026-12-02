@@ -17,7 +17,7 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
     if (url === `${API}/games/2026/11`) return route.fulfill({ headers, json: archive });
     return route.fulfill({ status: 404, headers, json: {} });
   });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
 
   // Before any game the dashboard says so and shows only the ratings that were typed in.
   await expect(page.getByTestId('card-ratings')).toContainText('No games are on this device yet');
@@ -33,7 +33,7 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await expect(page.getByTestId('games-count')).toHaveText('6 games on this device, 6 analysed.', { timeout: 120_000 });
 
   // The overview (ADR-061): one thing to do, the latest rated rapid games, cards for the rapid games.
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('next-up')).toBeVisible();
   await expect(page.getByTestId('recent-games').getByTestId('game-row')).toHaveCount(3);
   await expect(page.getByTestId('recent-games')).toContainText('All 4 games');
@@ -63,7 +63,7 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
 
   // The deep dive (ADR-062): three pages behind one section; every card opens what it counts.
   const noSideScroll = async () => expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('deep-dive')).toBeVisible();
   await expect(page.getByTestId('deep-dive').locator('a.deep-tile')).toHaveCount(3);
   await page.getByTestId('deep-tile-openings').click();
@@ -201,7 +201,7 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   // It is now in the review queue, and it never counts as an unseen puzzle.
   await page.goto('./#/practice');
   await expect(page.getByTestId('practice-review')).toContainText('1 in the queue');
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   // A missed move from an own game is not a puzzle: there is no puzzle card yet.
   await expect(page.getByTestId('progress-home')).toBeVisible();
   await expect(page.getByTestId('card-unseen')).toHaveCount(0);
@@ -310,7 +310,7 @@ test('one button: "Just practise" mixes own-game questions, missed moves and new
   await page.getByTestId('mix-resume').click();
   await expect(mix).toHaveAttribute('data-turn', '9');
   // Everything was recorded as ordinary practice.
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('card-unseen')).toBeVisible();
 });
 
@@ -655,7 +655,7 @@ test('your move on the clock: it is announced over a covered board and starts wh
     if (url === `${API}/games/2026/11`) return route.fulfill({ headers, json: { games: [long] } });
     return route.fulfill({ status: 404, headers, json: {} });
   });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   // Nothing played yet: the card is not there (ADR-066).
   await expect(page.getByTestId('progress-home')).toBeVisible();
   await expect(page.getByTestId('card-ownmove')).toHaveCount(0);
@@ -746,7 +746,7 @@ test('your move on the clock: it is announced over a covered board and starts wh
     };
   }))).toEqual([['pace:2', 'clock:2', 'late'], ['pace:2', 'clock:2']]);
 
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('card-ownmove')).toContainText('sound');
   await page.goto('./#/progress/metric/own-move');
   await expect(page.getByTestId('ownmove-pace')).toContainText('1 was made after the time ran out');

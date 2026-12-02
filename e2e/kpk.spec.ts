@@ -80,7 +80,7 @@ test('king and pawn ending: win against best defence, hold a draw, and a result-
   const card = page.getByTestId('card-endgame');
   await expect(card).toContainText('2 of 3');
   await expect(card).toContainText('Winning: 1 of 2. Holding the draw: 1 of 1.');
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   // An ending played out is not a puzzle: there is no puzzle card yet.
   await expect(page.getByTestId('card-activity')).toBeVisible();
   await expect(page.getByTestId('card-unseen')).toHaveCount(0);

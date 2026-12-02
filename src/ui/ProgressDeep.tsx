@@ -117,10 +117,10 @@ export function DeepPage({ area, route, learner }: { area: string; route: Route;
   const set = (q: { c?: Cohort; side?: Side }) => go(`progress/deep/${area}`, { c: q.c ?? cohort, ...(area === 'openings' ? { side: q.side ?? side } : {}) });
   const gs = useMemo(() => (games ? cohortGames(games, cohort) : []), [games, cohort]);
   const meta = DEEP_AREAS.find((a) => a.key === area);
-  if (!meta) return <div className="page"><a className="back" href={href('progress')}>Progress</a><p>Not found.</p></div>;
+  if (!meta) return <div className="page"><a className="back" href={href('progress/all')}>Statistics</a><p>Not found.</p></div>;
   return (
     <div className="page progress deep" data-testid={`deep-${area}`}>
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <h1>{meta.title}</h1>
       <div className="deep-filters">
         <Seg value={cohort} options={[{ key: 'rapid', label: 'Rated rapid' }, { key: 'all', label: 'All games' }]} onChange={(c) => set({ c })} label="Games" />

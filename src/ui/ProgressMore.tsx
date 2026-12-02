@@ -56,7 +56,7 @@ export function MorePageView({ page, learner }: { page: string; learner: Learner
   const meta = MORE_PAGES.find((p) => p.key === page);
   return (
     <div className="page" data-testid={`more-${page}`}>
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <h1>{meta?.title ?? 'Not found'}</h1>
       {page === 'games' && <GameCards sinceDate={undefined} periodLabel="all time" period="all" />}
       {page === 'retention' && <RetentionCard attempts={learner.attempts} />}

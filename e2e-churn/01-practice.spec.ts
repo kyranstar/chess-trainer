@@ -8,7 +8,7 @@ const START = new Date(2026, 10, 10, 9, 0, 0);
 async function background(page: Page, n = 400, firstMeasured = 12) {
   const mock = await mockChessCom(page, clones(n));
   await page.clock.install({ time: START });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, firstMeasured);
   return mock;

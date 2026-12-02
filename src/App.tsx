@@ -15,7 +15,7 @@ import { OpeningsHome } from './ui/Openings';
 import { PracticeHome, PracticeRun } from './ui/Practice';
 import { DeviceCheck } from './ui/DeviceCheck';
 import { GameEventsList, GameEventView } from './ui/Games';
-import { PositionsList, PositionView, ProgressHome, sinceDateOf } from './ui/Progress';
+import { PositionsList, PositionView, ProgressAll, ProgressHome, sinceDateOf } from './ui/Progress';
 import { GameBreakdown, GamesList, HowYouPlay, MetricDetail } from './ui/ProgressDetail';
 import { MorePageView } from './ui/ProgressMore';
 import { DeepGamesList, DeepPage } from './ui/ProgressDeep';
@@ -24,8 +24,8 @@ import { BaselineRun, SessionRun, Today } from './ui/Today';
 /** The four places, each with an icon so they can be told apart at a glance (ADR-064). */
 const TABS = [
   { key: 'today', label: 'Today', icon: 'M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z' },
-  { key: 'learn', label: 'Learn', icon: 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z' },
-  { key: 'practice', label: 'Practice', icon: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 12h16M12 4v16' },
+  // Course is what Learn and Practice were (ADR-069): the address stays `learn`, and Practice's pages are reached from it.
+  { key: 'learn', label: 'Course', icon: 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z' },
   { key: 'progress', label: 'Progress', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
 ] as const;
 
@@ -101,6 +101,7 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
     else if (route.parts[1] === 'position' && route.parts[2]) page = <PositionView key={route.parts[2]} uuid={route.parts[2]} learner={learner} />;
     else if (route.parts[1] === 'metric' && route.parts[2]) page = <MetricDetail key={route.parts[2]} id={route.parts[2]} learner={learner} />;
     else if (route.parts[1] === 'game' && route.parts[2]) page = <GameBreakdown key={route.parts[2]} gameId={route.parts[2]} learner={learner} />;
+    else if (route.parts[1] === 'all') page = <ProgressAll learner={learner} />;
     else if (route.parts[1] === 'games') page = <GamesList learner={learner} />;
     else if (route.parts[1] === 'how') page = <HowYouPlay learner={learner} />;
     else if (route.parts[1] === 'more' && route.parts[2]) page = <MorePageView key={route.parts[2]} page={route.parts[2]} learner={learner} />;
@@ -125,7 +126,7 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
       {currentRole() === 'admin' && <ScreenFlag floating />}
       <nav className="tabs" aria-label="Main">
         {TABS.map((t) => (
-          <a key={t.key} href={href(t.key)} className={tab === t.key ? 'is-on' : ''} aria-current={tab === t.key ? 'page' : undefined} data-testid={`tab-${t.key}`}>
+          <a key={t.key} href={href(t.key)} className={tab === t.key || (t.key === 'learn' && tab === 'practice') ? 'is-on' : ''} aria-current={tab === t.key || (t.key === 'learn' && tab === 'practice') ? 'page' : undefined} data-testid={`tab-${t.key}`}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
             {t.label}
           </a>

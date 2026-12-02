@@ -782,7 +782,7 @@ test('the admin flags any screen with a note', async ({ page }) => {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('backup-download').click()]);
   const backup = JSON.parse(await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
   const flags = backup.data.settings.filter((r: { key: string }) => r.key.startsWith('flag:')).map((r: { value: unknown }) => r.value);
-  expect(flags).toContainEqual(expect.objectContaining({ kind: 'screen', route: '#/learn', heading: 'Learn', note: 'Too much text at the top' }));
+  expect(flags).toContainEqual(expect.objectContaining({ kind: 'screen', route: '#/learn', heading: 'Course', note: 'Too much text at the top' }));
 });
 
 test('a member has no flag on any screen', async ({ page }) => {
@@ -1121,7 +1121,7 @@ test('a new person\'s Practice has one row for their own games, offering the lin
 test('a new person\'s Progress is one card with a way to start; cards appear once they have something in them', async ({ page }) => {
   await fakeAccounts(page, SAM);
   await tourToToday(page);
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   const home = page.getByTestId('progress-home');
   await expect(page.getByTestId('progress-start')).toContainText('Results appear here after your first training');
   await expect(home).not.toContainText(/No .* yet/);
@@ -1133,7 +1133,7 @@ test('a new person\'s Progress is one card with a way to start; cards appear onc
   // One puzzle answered: the puzzle card and the learning cards are there, the own-game cards are not.
   await openApp(page, '#/practice/run?concept=mate.in-one');
   await failPuzzle(page);
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await expect(page.getByTestId('progress-start')).toHaveCount(0);
   await expect(page.getByTestId('card-unseen')).toContainText('0 of 1');
   await expect(page.getByTestId('card-coverage')).toContainText('Topics passed');
@@ -1323,7 +1323,7 @@ test('a position opened and left unanswered does not empty Progress', async ({ p
   await tourToToday(page);
   await openApp(page, '#/practice/run?concept=mate.in-one');
   await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await expect(page.getByTestId('progress-start')).toBeVisible();
   await expect(page.getByTestId('progress-home')).not.toContainText('New positions only');
 });

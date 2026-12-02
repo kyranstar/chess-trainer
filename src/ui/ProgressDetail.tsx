@@ -39,7 +39,7 @@ function Detail({ testid, title, frame, setFrame, value, sub, range, provisional
 }) {
   return (
     <div className="page progress" data-testid={testid}>
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <h1>{title}</h1>
       {frame && setFrame && <Seg value={frame} options={FRAMES} onChange={setFrame} label="Window" />}
       <div className="pcard is-static">
@@ -76,7 +76,7 @@ export function MetricDetail({ id, learner }: { id: string; learner: Learner }) 
     case 'puzzles': return <PuzzlesDetail {...f} learner={learner} />;
     case 'checks': return <ChecksDetail learner={learner} now={p.now} />;
     case 'activity': return <ActivityDetail {...f} learner={learner} now={p.now} />;
-    default: return <div className="page"><a className="back" href={href('progress')}>Progress</a><p>Not found.</p></div>;
+    default: return <div className="page"><a className="back" href={href('progress/all')}>Statistics</a><p>Not found.</p></div>;
   }
 }
 
@@ -315,7 +315,7 @@ export function GameBreakdown({ gameId, learner }: { gameId: string; learner: Le
   const { rows, games } = useProgress(learner);
   if (!games) return <div className="page"><p className="muted">Loading</p></div>;
   const row = rows.find((r) => r.game.id === gameId);
-  if (!row) return <div className="page"><a className="back" href={href('progress')}>Progress</a><p>This game is not among your rated rapid games.</p></div>;
+  if (!row) return <div className="page"><a className="back" href={href('progress/all')}>Statistics</a><p>This game is not among your rated rapid games.</p></div>;
   const g = row.game;
   const moments = momentsOf(row).sort((a, b) => a.ply - b.ply);
   const line = timelineOf(g);
@@ -323,7 +323,7 @@ export function GameBreakdown({ gameId, learner }: { gameId: string; learner: Le
   const taken = row.chances.filter((c) => c.taken).length;
   return (
     <div className="page progress" data-testid="game-breakdown">
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <p className="kicker">{shortDate(g.endDate)} · {g.timeControl.replace(/^(\d+)/, (s) => `${Math.round(Number(s) / 60)} min`)} · vs {g.opponent}{g.opponentRating ? ` (${g.opponentRating})` : ''}</p>
       <h1>{g.result ? RESULT_WORD[g.result] : 'No result'} as {colourWord(g.color)}</h1>
       <div className="stat-row">
@@ -367,7 +367,7 @@ export function GamesList({ learner }: { learner: Learner }) {
   const { rows } = useProgress(learner);
   return (
     <div className="page progress" data-testid="games-list">
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <h1>Rated rapid games</h1>
       <div className="pcard is-list">{rows.slice().reverse().map((r) => <GameRowLink key={r.game.id} row={r} />)}</div>
     </div>
@@ -432,7 +432,7 @@ export function HowYouPlay({ learner }: { learner: Learner }) {
   }
   return (
     <div className="page progress" data-testid="how-you-play">
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <h1>How you play</h1>
       <Seg value={view} options={[{ key: 'phase', label: 'Move' }, { key: 'type', label: 'Type' }, { key: 'clock', label: 'Clock' }, { key: 'colour', label: 'Colour' }]} onChange={setView} label="Breakdown" />
       <Seg value={span} options={[{ key: 'trend', label: 'Last 40 games' }, { key: 'history', label: 'All games' }]} onChange={setSpan} label="Games" />

@@ -4,7 +4,7 @@ import { isAdminLike } from '../account/role';
 import { href, type Route } from '../app/router';
 import { type Learner, useDb, useDueReviews, useNow, usePool } from '../app/store';
 import { applyUci, positionFromFen, sanOf } from '../chess/rules';
-import { CONCEPT_BY_ID, LESSON_BY_ID, THEMES } from '../content';
+import { CONCEPT_BY_ID, COURSE_SIZE, LESSON_BY_ID, THEMES } from '../content';
 import { getMeta } from '../db/db';
 import type { Attempt } from '../db/types';
 import { withdrawnControls } from '../games/sense';
@@ -18,6 +18,10 @@ import { Board } from './Board';
 import { BarList, BlockChart, CELL_TEXT, ConceptGrid, DayBars, GameSquares, Legend, LineChart, MarkStrip, RangeRows, shortDate, type Square } from './charts';
 import { GameCards, useGames, useLiveRatings } from './Games';
 import { MORE_PAGES } from './ProgressMore';
+import { useTrainedDays } from './Home';
+import { lastDays, streakOf } from '../progress/streak';
+import { learnedCount } from '../learn/labels';
+import { levelBefore } from '../metrics/metrics';
 import { DeepSection } from './ProgressDeep';
 import { PuzzlePlayer } from './PuzzlePlayer';
 
@@ -115,7 +119,80 @@ function GamesRow({ linked }: { linked: boolean }) {
   );
 }
 
+/**
+ * Progress (ADR-069). It was one page 6.6 screens long with 170 numbers on it. The overview is
+ * now what a person follows: real games as the one filled block (the rating, its line, and one
+ * sentence on early blunders), three tiles (the run of days, the puzzle level, the course),
+ * the last four weeks, and one thing to look at. Every card that was here is under "All
+ * statistics" (ProgressAll below), unchanged.
+ */
 export function ProgressHome({ learner }: { learner: Learner }) {
+  const { games, rows, now } = useProgress(learner);
+  const db = useDb();
+  const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
+  const due = useDueReviews(learner.reviews, now);
+  const dueFromGames = due.filter((r) => r.itemId.startsWith('pos:') || r.itemId.startsWith('game:')).length;
+  const trained = useTrainedDays(learner);
+  const answered = learner.attempts.filter((a) => a.outcome !== 'skipped');
+  const practised = answered.length > 0 || learner.events.length > 0;
+  const pts = ratingPoints(rows);
+  const last = pts[pts.length - 1];
+  const twentyAgo = pts.length > 20 ? pts[pts.length - 21]!.y : null;
+  const early = earlyView(rows);
+  const shown = pts.slice(-30);
+  const lo = Math.min(...shown.map((p) => p.y));
+  const hi = Math.max(...shown.map((p) => p.y));
+  const line = shown.map((p, i) => `${((i / Math.max(1, shown.length - 1)) * 116 + 2).toFixed(1)},${(40 - ((p.y - lo) / Math.max(1, hi - lo)) * 34).toFixed(1)}`).join(' ');
+  const run = trained ? streakOf(trained, now) : null;
+  const four = trained ? lastDays(trained, now, 28) : [];
+  const week = learner.level.n > 0 ? learner.level.level - levelBefore(learner.attempts, learner.levelStart, now - 7 * 86_400_000) : 0;
+  const learned = learnedCount(learner.statuses);
+  const days = run?.current ?? 0;
+  return (
+    <div className="page progress overview" data-testid="progress-overview">
+      <h1>Progress</h1>
+      {learner.ready && !practised && <StartCard />}
+      {last && (
+        <a className="hero is-games" data-testid="games-hero" href={href('progress/games')}>
+          <div className="hero-head"><p className="hero-kicker">In your games</p><span>rated rapid</span></div>
+          <div className="games-hero-row">
+            <div>
+              <strong data-testid="overview-rating">{last.y}</strong>
+              <span>{twentyAgo !== null ? `rating, ${last.y - twentyAgo >= 0 ? 'up' : 'down'} ${Math.abs(last.y - twentyAgo)} over 20 games` : `rating, ${pts.length} rated game${pts.length === 1 ? '' : 's'}`}</span>
+            </div>
+            {shown.length > 2 && <svg aria-hidden="true" width="120" height="44" viewBox="0 0 120 44"><polyline points={line} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+          </div>
+          {early.now.n > 0 && (
+            <p className="games-hero-line" data-testid="overview-early">An early blunder in {early.now.k} of your last {early.now.n} games.{early.prev ? ` It was ${early.prev.k} in the ${early.prev.n} before.` : ''}</p>
+          )}
+        </a>
+      )}
+      {games && games.length === 0 && !isAdminLike() && username !== undefined && <GamesRow linked={!!username} />}
+      {practised && (
+        <div className="ptiles" data-testid="overview-tiles">
+          <div className="ptile is-streak" data-testid="overview-streak"><strong>{days}</strong><span>{days === 1 ? 'day' : 'days'} in a row{run && run.best > run.current ? `, best ${run.best}` : ''}</span></div>
+          <a className="ptile is-level" data-testid="overview-level" href={href('progress/more/level')}><strong>{learner.level.level}</strong><span>puzzle level{week > 0 ? `, +${week} in a week` : ''}</span></a>
+          <a className="ptile is-course" data-testid="overview-course" href={href('learn')}><strong>{learned}<i> / {COURSE_SIZE}</i></strong><span>topics learned</span></a>
+        </div>
+      )}
+      {practised && four.length > 0 && (
+        <section className="pcard is-static weeks" data-testid="overview-weeks">
+          <div className="weeks-head"><span className="pcard-title">Last four weeks</span><span className="pcard-sub">{four.filter((d) => d.done).length} of 28 days</span></div>
+          <div className="weeks-grid" role="img" aria-label={`The last 28 days, ${four.filter((d) => d.done).length} of them trained`}>
+            {four.map((d) => <span key={d.date} className={`${d.done ? 'is-done' : ''}${d.today ? ' is-today' : ''}`} />)}
+          </div>
+        </section>
+      )}
+      {games && games.length > 0 && <NextUp rows={rows} dueFromGames={dueFromGames} />}
+      <ul className="rowlist" data-testid="overview-more">
+        <li><a href={href('progress/all')} data-testid="all-stats"><span><strong>All statistics</strong><small>Games, openings, tactics, training</small></span><span className="chev" aria-hidden>›</span></a></li>
+      </ul>
+    </div>
+  );
+}
+
+/** Every card and number Progress has: what the overview's "All statistics" opens. */
+export function ProgressAll({ learner }: { learner: Learner }) {
   const { games, rows, tIdx, now, withdrawn } = useProgress(learner);
   const db = useDb();
   const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
@@ -128,7 +205,8 @@ export function ProgressHome({ learner }: { learner: Learner }) {
   const trained = answered.some((a) => a.exerciseKind === 'sense' || a.exerciseKind === 'own-move' || a.exerciseKind === 'puzzle');
   return (
     <div className="page progress" data-testid="progress-home">
-      <h1>Progress</h1>
+      <a className="back" data-testid="stats-back" href={href('progress')}>Progress</a>
+      <h1>All statistics</h1>
       {learner.ready && !practised && <StartCard />}
       {games && games.length > 0 && <NextUp rows={rows} dueFromGames={dueFromGames} />}
       {games && games.length > 0 && <RecentGames rows={rows} />}
@@ -445,7 +523,7 @@ export function PositionsList({ route, learner }: { route: Route; learner: Learn
   const rows = learner.attempts.filter((a) => wanted.has(a.uuid)).sort((a, b) => b.ts - a.ts);
   return (
     <div className="page" data-testid="positions">
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <h1>{title}</h1>
       <p className="muted">{rows.length} attempt{rows.length === 1 ? '' : 's'}, newest first. These are exactly the rows behind the number.</p>
       <ul className="attempt-list">
@@ -471,7 +549,7 @@ export function PositionView({ uuid, learner }: { uuid: string; learner: Learner
   const a = learner.attempts.find((x) => x.uuid === uuid);
   if (!learner.ready || !pool) return <div className="page"><p className="muted">Loading</p></div>;
   if (!a) return <div className="page"><p>Attempt not found.</p><a href={href('progress')}>Progress</a></div>;
-  const back = <a className="back" href={href('progress')}>Progress</a>;
+  const back = <a className="back" href={href('progress/all')}>Statistics</a>;
   const when = new Date(a.ts).toLocaleString();
 
   if (a.exerciseKind === 'lesson-try') {

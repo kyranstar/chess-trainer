@@ -7,7 +7,7 @@ const START = new Date(2026, 10, 10, 9, 0, 0);
 test('Progress: what is being read or typed under "Your games" while games are fetched and analysed', async ({ page }) => {
   const mock = await mockChessCom(page, clones(400));
   await page.clock.install({ time: START });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 5);
   // The learner is reading the status line under "Your games" and has it in view.
@@ -42,7 +42,7 @@ test('OBSERVATION: the list of error positions while analysis adds rows', async 
   const games = Array.from({ length: 10 }, (_, d) => clones(30, d * 30, `2026.10.${String(10 + d).padStart(2, '0')}`)).flat();
   await mockChessCom(page, games);
   await page.clock.install({ time: START });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 20);
   await page.goto('./#/progress/game-events?kind=errors&period=all');
@@ -66,7 +66,7 @@ test('OBSERVATION: the list of error positions while analysis adds rows', async 
 test('own-game question: the move from the game is a chip on the result, and nothing on it leaves the exercise', async ({ page }) => {
   await mockChessCom(page, clones(40));
   await page.clock.install({ time: START });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 40);
   await page.goto('./#/practice/run?mode=sense');
@@ -105,7 +105,7 @@ test('SYNTHETIC: a review item from an own game whose analysis changes while it 
   // analysis arriving): the stored analysis of the game behind the question on screen changes.
   const mock = await mockChessCom(page, clones(40));
   await page.clock.install({ time: START });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 40);
   await page.goto('./#/practice/run?mode=own');

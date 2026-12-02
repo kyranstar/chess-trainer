@@ -54,8 +54,8 @@ A new person starts at a puzzle level of 800 (or what they say on the way in) an
 ## Signing in asked for on the way in — BUILT 2026-12-01 (ADR-068, owner request)
 The tour asks for a Google sign-in as its fourth screen (skippable), Chess.com follows it and never blocks, and a guest's Today says "Sign in" in the corner and shows one next step from the first day. Not verified by the builder: a real sign-in by redirect on a phone from the tour.
 
-## Redesign: one focal point a screen, signs of progress — STARTED 2026-12-01 (ADR-069, owner request)
-Built: the home screen (the run of days and this week, one filled block for the day, tiles for puzzle level, course and rating), "Done for today", the first screen, softer headings and four meaning colours in every look. Not built: Course (Learn and Practice merged, three tabs) and Progress (four signals, the rest under "All statistics").
+## Redesign: one focal point a screen, signs of progress — BUILT 2026-12-01 (ADR-069, owner request)
+The home screen (the run of days and this week, one filled block for the day, tiles for puzzle level, course and rating), "Done for today", the first screen, softer headings and four meaning colours in every look; Course (Learn and Practice as one screen; three tabs); Progress (real games as the filled block, three tiles, four weeks, every card under "All statistics"). Not redesigned: the Practice page's own list, the statistics pages, topic pages, lessons and exercises.
 
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

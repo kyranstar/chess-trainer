@@ -32,7 +32,7 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
   await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · test due');
 
   await page.clock.setSystemTime(new Date(2026, 10, 10, 9, 0, 0));
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 20);
   await page.goto('./#/today');
@@ -127,7 +127,7 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
 test('midnight passes while a session question is on screen', async ({ page }) => {
   await mockChessCom(page, clones(300));
   await page.clock.install({ time: new Date(2026, 10, 10, 23, 56, 30) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 20);
   await page.goto('./#/today');
@@ -158,7 +158,7 @@ test('midnight passes while a session question is on screen', async ({ page }) =
 test('play day: the reflection being typed survives churn, clock ticks, midnight, offline and app switches', async ({ page }) => {
   await mockChessCom(page, clones(300));
   await page.clock.install({ time: new Date(2026, 10, 10, 23, 57, 0) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 10);
   await page.goto('./#/today');
@@ -187,7 +187,7 @@ test('play day: the reflection being typed survives churn, clock ticks, midnight
 test('lesson step with a move to find, and the check started from the concept page, hold under churn', async ({ page }) => {
   await mockChessCom(page, clones(500));
   await page.clock.install({ time: new Date(2026, 10, 10, 9, 0, 0) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 10);
   await page.goto('./#/learn/tactics.double-attack');
@@ -247,7 +247,7 @@ test('baseline, opening gap builder with a pending choice, opening recall, and "
   test.setTimeout(300_000);
   await mockChessCom(page, clones(700));
   await page.clock.install({ time: new Date(2026, 10, 10, 9, 0, 0) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 10);
 
@@ -312,7 +312,7 @@ test('session learn block: a lesson step with a move to find holds under churn a
   test.setTimeout(300_000);
   await mockChessCom(page, clones(700));
   await page.clock.install({ time: new Date(2026, 10, 10, 9, 0, 0) });
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await setUsername(page);
   await waitMeasured(page, 10);
   await page.goto('./#/today');

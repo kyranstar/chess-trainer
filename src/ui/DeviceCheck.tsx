@@ -19,7 +19,7 @@ export function DeviceCheck() {
   const passed = results?.filter((r) => r.status === 'pass').length ?? 0;
   return (
     <div className="page" data-testid="device-check" data-state={results ? (failed ? 'failed' : 'passed') : 'running'} data-failed={failed}>
-      <a className="back" href={href('progress')}>Progress</a>
+      <a className="back" href={href('progress/all')}>Statistics</a>
       <h1>Device check</h1>
       <p className="lede">{results ? (failed ? `${failed} check${failed === 1 ? '' : 's'} failed, ${passed} passed.` : `All ${passed} checks passed on this device.`) : 'Running checks on this device'}</p>
       <p className="muted">These run here, on this device, with throwaway test data. Your history is not touched. {navigator.onLine ? 'You are online.' : 'You are offline, so this also shows what works with no connection.'}</p>

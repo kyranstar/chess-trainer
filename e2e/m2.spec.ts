@@ -57,6 +57,7 @@ test('play day: suggested after two study sessions, game logged by hand, shown o
 
   await expect(page.getByTestId('summary-game')).toHaveText('10+5 rapid, lost as black');
   await page.getByTestId('tab-progress').click();
+  await page.getByTestId('all-stats').click();
   await page.getByTestId('more-link-playdays').click();
   const card = page.getByTestId('card-journal');
   await expect(card).toContainText('0 won, 0 drawn, 1 lost');
@@ -98,13 +99,13 @@ test('Today has one thing to do, and Progress is one page of cards with every ot
   await expect(page.getByTestId('today-length')).toHaveText('20 min');
 
   // Nothing practised yet: one card says so and offers the way to start; no card with nothing in it (ADR-066).
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('progress-start')).toBeVisible();
   for (const id of ['card-danger', 'card-ownmove', 'card-spot-chances', 'card-unseen', 'card-coverage', 'card-activity']) await expect(page.getByTestId(id)).toHaveCount(0);
   // One puzzle answered. No folds and no period picker: every card that has something is on the page, each in its own window (ADR-061).
   await openApp(page, '#/practice/run?concept=mate.in-one');
   await failPuzzle(page);
-  await openApp(page, '#/progress');
+  await openApp(page, '#/progress/all');
   await expect(page.getByTestId('progress-start')).toHaveCount(0);
   for (const id of ['card-ratings', 'card-unseen', 'card-coverage', 'card-activity']) await expect(page.getByTestId(id)).toBeVisible();
   await expect(page.getByRole('button', { name: '7 days' })).toHaveCount(0);
@@ -116,7 +117,7 @@ test('Today has one thing to do, and Progress is one page of cards with every ot
   await page.getByTestId('seg-recent').click();
   await expect(page.getByTestId('seg-recent')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('about')).toContainText('first time they were ever shown');
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await page.getByTestId('more-link-data').click();
   await expect(page.getByTestId('backup-download')).toBeVisible();
 });

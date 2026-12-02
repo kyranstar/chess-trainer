@@ -128,6 +128,7 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await expect(page.getByTestId('check-result')).toHaveAttribute('data-passed', 'true');
   await page.getByTestId('check-done').click();
   await page.getByTestId('tab-progress').click();
+  await page.getByTestId('all-stats').click();
   await expect(page.getByTestId('card-unseen')).toContainText('6 of 7');
   await expect(page.getByTestId('card-unseen')).toContainText('Provisional');
   await expect(page.getByTestId('card-coverage')).toContainText('1 of 29');
@@ -152,7 +153,9 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await expect(page.getByTestId('summary')).toBeVisible();
   await page.getByTestId('tab-learn').click();
   await expect(page.getByTestId('concept-safety.hanging-pieces')).toHaveAttribute('data-stage', 'demonstrated');
-  await page.getByTestId('tab-practice').click();
+  // Practice has no tab of its own since ADR-069: it is reached from Course.
+  await page.getByTestId('tab-learn').click();
+  await page.getByTestId('course-more').click();
   await expect(page.getByTestId('practice-review')).toContainText('1 in the queue');
 });
 
@@ -198,7 +201,7 @@ test('a hint makes the attempt assisted and keeps it out of first-try successes'
   await expect(page.getByTestId('puzzle')).toHaveAttribute('data-outcome', 'assisted');
   await solvePuzzle(page);
   await expect(page.getByTestId('verdict-solved')).toContainText('assisted');
-  await page.goto('./#/progress');
+  await page.goto('./#/progress/all');
   await expect(page.getByTestId('card-unseen')).toContainText('0 of 1');
 });
 
@@ -216,7 +219,7 @@ test('fits an iPhone-size screen: board fully visible and tabs reachable', async
   await expect(page.getByTestId('tab-today')).toBeHidden();
   await page.getByRole('link', { name: 'Practice' }).click();
   await expect(page.getByTestId('tab-today')).toBeVisible();
-  for (const t of ['today', 'learn', 'practice', 'progress']) {
+  for (const t of ['today', 'learn', 'progress']) {
     const box = (await page.getByTestId(`tab-${t}`).boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
