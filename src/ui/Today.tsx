@@ -10,18 +10,18 @@ import { defaultLength, LENGTH_KEY } from '../app/firstDay';
 import { ShareButton } from './Share';
 import { daysInARow, HomeTiles, StreakRow, Tick, useTrainedDays, WeekRow } from './Home';
 import { dayLine } from '../schedule/dayLine';
-import { streakOf } from '../progress/streak';
+import { DAY_POSITIONS, streakOf } from '../progress/streak';
 import { levelBefore } from '../metrics/metrics';
 import { learnedCount } from '../learn/labels';
 import { courseSize } from '../content';
-import { type Learner, useDb, useDueReviews, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
+import { type Learner, useDb, useDueReviews, useFocusMode, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
 import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db';
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn, REFRESH_AFTER_DAYS } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, completeBlock, pickTestConcept, planPlaySession, planSession, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, completeBlock, endEarly, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -46,6 +46,28 @@ function hashOf(text: string): number {
 
 const BLOCK_NAME: Record<BlockKind, string> = { review: 'Review', learn: 'Learn', apply: 'Practice', test: 'Test', play: 'Play', reflect: 'Reflect' };
 const mins = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+/** Positions answered today, in a session or out of one: what makes a day count without a finished session (see ../progress/streak.ts). */
+function answeredToday(attempts: Attempt[], now: number): number {
+  const today = localDate(now);
+  return attempts.filter((a) => a.outcome !== 'skipped' && localDate(a.ts) === today).length;
+}
+
+/** Whether the day counts yet, as one plain line (ADR-070). */
+function countsLine(n: number): string {
+  const need = DAY_POSITIONS - n;
+  return need <= 0 ? 'The day counts already.' : `${need} more position${need === 1 ? '' : 's'} and the day counts.`;
+}
+
+/** Hides the tab bar while it is on screen, as a board does: the card between two parts is part of the run. */
+function Focus() {
+  useFocusMode();
+  return null;
+}
+
+const PART: Record<BlockKind, string> = { review: 'review', learn: 'the lesson', apply: 'the practice', test: 'the test', play: 'the game', reflect: 'the notes' };
+const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** `ownGames`: whether the device holds games of the learner's own to ask about; without them the plan does not name any (ADR-066). */
 function blockSubject(b: SessionBlock, ownGames: boolean): string {
@@ -73,7 +95,7 @@ function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { se
             {b.notice && <p className="sheet-notice" data-testid={`notice-${b.kind}`}>{b.notice}</p>}
           </div>
           <span className="sheet-time">
-            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : b.reason === RULES_FIRST ? 'after the rules' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
+            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : b.reason === RULES_FIRST ? 'after the rules' : b.reason === LEFT_FOR_LATER ? 'another day' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
           </span>
         </li>
       ))}
@@ -125,6 +147,8 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
   const passedNow = checks.filter((c) => c.type === 'check-passed').length;
   const learned = learnedCount(learner.statuses);
   const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+  // Closed with "Enough for today": what was not reached, said as what comes first next time (ADR-070).
+  const left = session.endedEarly ? session.blocks.filter((b) => b.status === 'skipped' && b.reason === LEFT_FOR_LATER && (b.kind === 'learn' || b.kind === 'test') && b.conceptId) : [];
   return (
     <>
       <section className="done-card" data-testid="summary">
@@ -151,6 +175,9 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
         {concept && concept.stage === 'taught' && !concept.again && (
           <li className="is-read"><span className="done-mark" aria-hidden="true"><Tick size={15} /></span><p><strong>{concept.concept.title}</strong> {concept.assessable ? 'read: its test comes on a later day' : 'read'}</p></li>
         )}
+        {left.map((b) => (
+          <li key={b.kind} className="is-read" data-testid="done-left"><span className="done-mark" aria-hidden="true">→</span><p><strong>{CONCEPT_BY_ID.get(b.conceptId!)?.title}</strong> {b.kind === 'learn' ? 'the lesson is first next time' : 'its test is first next time'}</p></li>
+        ))}
         {missed > 0 && <li className="is-back"><span className="done-mark" aria-hidden="true">↺</span><p><strong>{missed} position{missed === 1 ? '' : 's'}</strong> to see again, from tomorrow</p></li>}
       </ul>
       <div className="actions">
@@ -321,26 +348,68 @@ export function Today({ learner }: { learner: Learner }) {
   }
 
   const idx = activeBlockIndex(session);
+  const head = (
+    <div className="page-head home-head">
+      <div>
+        <p className="kicker">{dateLabel}</p>
+        {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
+      </div>
+      {account && <AccountLink name={account.name} guest={account.guest} />}
+    </div>
+  );
+  if (session.status === 'done') {
+    return (
+      <div className="page home" data-testid="today" data-state="done">
+        {head}
+        {session.kind === 'play' ? <PlaySummary session={session} entry={journal.find((j) => j.sessionId === session.id)} /> : <Summary session={session} learner={learner} trained={trained} now={now} />}
+      </div>
+    );
+  }
+  // A day begun and left (ADR-070; it was a button and the list of parts): the same filled block
+  // as before starting, saying what is done and what is left, with "Continue". A day can be
+  // closed from here too, and the line beside it says whether it counts yet.
+  const open = dayLine(session, ownGames);
+  const begun = session.blocks.some((b) => b.spentSec > 0 || b.status === 'done');
+  const leftMin = Math.max(1, Math.round(session.blocks.filter((b) => b.status === 'pending' || b.status === 'active').reduce((t, b) => t + Math.max(0, b.budgetSec - b.spentSec), 0) / 60));
+  const doneParts = session.blocks.filter((b) => b.status === 'done').map((b) => PART[b.kind]);
+  const leftParts = session.blocks.filter((b) => b.status === 'pending' || b.status === 'active').map((b) => PART[b.kind]);
+  const answeredNow = answeredToday(learner.attempts, now);
+  const study = (session.kind ?? 'study') === 'study';
   return (
     <div className="page home" data-testid="today" data-state={session.status}>
-      <div className="page-head home-head">
-        <div>
-          <p className="kicker">{dateLabel}</p>
-          {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
+      {head}
+      {trained && <StreakRow days={trained} now={now} />}
+      <section className="hero" data-testid="today-card" data-kind={session.kind ?? 'study'}>
+        <div className="hero-head">
+          <p className="hero-kicker">{study ? 'Today’s training' : 'Today is a play day'}</p>
+          <span data-testid="today-left">{study ? `${leftMin} min left` : ''}</span>
         </div>
-        {account && <AccountLink name={account.name} guest={account.guest} />}
-      </div>
-      {session.status === 'done' ? (
-        session.kind === 'play' ? <PlaySummary session={session} entry={journal.find((j) => j.sessionId === session.id)} /> : <Summary session={session} learner={learner} trained={trained} now={now} />
-      ) : (
-        <div className="actions">
-          <a className="button primary big" data-testid="resume-session" href={href('today/run')}>
-            {session.blocks.some((b) => b.spentSec > 0 || b.status === 'done') ? `Resume: ${BLOCK_NAME[session.blocks[idx]!.kind]}` : 'Begin'}
-          </a>
+        <h2>{open.title}</h2>
+        <p className="hero-line" data-testid="today-line">
+          {begun && doneParts.length > 0
+            ? `${cap(listed(doneParts))} ${doneParts.length === 1 ? 'is' : 'are'} done. ${cap(listed(leftParts))} ${leftParts.length === 1 ? 'is' : 'are'} left.`
+            : open.line}
+        </p>
+        {study && (
+          <div className="hero-parts" role="img" aria-label={open.parts.map((p) => `${p.label}${p.done ? ', done' : ` ${p.minutes} min`}`).join('; ')}>
+            {open.parts.map((p) => <span key={p.kind} className={p.done ? 'is-done' : undefined} style={{ flex: `${p.minutes} 1 0` }}><i />{p.label}</span>)}
+          </div>
+        )}
+        <a className="hero-go" data-testid="resume-session" href={href('today/run')}>{begun ? 'Continue' : 'Begin'}</a>
+        <details className="hero-plan" data-testid="plan">
+          <summary>What is in it</summary>
+          <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />
+        </details>
+      </section>
+      {study && begun && (
+        <div className="today-counts" data-testid="today-counts" data-counts={answeredNow >= DAY_POSITIONS}>
+          <span className={`done-mark${answeredNow >= DAY_POSITIONS ? ' is-on' : ''}`} aria-hidden="true">{answeredNow >= DAY_POSITIONS ? <Tick size={15} /> : answeredNow}</span>
+          <p>{answeredNow >= DAY_POSITIONS ? <><strong>Today counts</strong> {answeredNow} positions so far</> : <><strong>{answeredNow} of {DAY_POSITIONS} positions</strong> for the day to count</>}</p>
+          {/* Offered once something was done: a day with nothing in it is not closed from here. */}
+          {(answeredNow > 0 || doneParts.length > 0) && <button className="link" data-testid="enough-today" onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
         </div>
       )}
-      {/* A day that is done does not list its parts again (owner, 2026-12-01: "the days parts can be removed"). */}
-      {session.status !== 'done' && <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />}
+      <HomeTiles learner={learner} games={myGames} now={now} />
     </div>
   );
 }
@@ -386,7 +455,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const dueNow = useDueReviews(learner.reviews, now);
   const idx = session ? activeBlockIndex(session) : -1;
   const block = session && idx >= 0 ? session.blocks[idx]! : null;
-  const spent = useBlockClock(session ?? null, Math.max(idx, 0), !!block);
+  // The part whose card is on screen: its clock does not run while the card is read.
+  const pausedAt = useRef<number | null>(null);
+  const spent = useBlockClock(session ?? null, Math.max(idx, 0), !!block && pausedAt.current !== idx);
   const [testPhase, setTestPhase] = useState<'check' | 'mixed'>('check');
   // A topic's test is named and begun by the person (ADR-067); it used to start by itself, unnamed.
   const [testBegun, setTestBegun] = useState(false);
@@ -404,6 +475,12 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const senseShown = useRef(new Set<string>());
   const learnShown = useRef(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // Between two parts the run stops on a card: what was just done, what is next, and a way to
+  // end the day there (ADR-070). Shown when a part ends while the run is open, not on coming back.
+  const [seenIdx, setSeenIdx] = useState<number | null>(null);
+  const [between, setBetween] = useState<{ at: number; from: number } | null>(null);
+  // The part left by the bar's own button ("Next part"): the person has just said what they want, so no card follows it.
+  const [leftByHand, setLeftByHand] = useState<number | null>(null);
   // The item for a turn is chosen once: recording its attempt must not swap it for another mid-question.
   const senseLatch = useRef<{ index: number; item: SenseItem | null } | null>(null);
   const moveLatch = useRef<{ index: number; pick: { item: MoveItem; pace: number } | null } | null>(null);
@@ -413,14 +490,23 @@ export function SessionRun({ learner }: { learner: Learner }) {
   if (block?.kind !== 'review') dueAtStart.current = null;
 
   useEffect(() => {
-    if (session?.status === 'done') sessionFinished(session.id);
+    // A day closed early is not counted as a finished session in the daily count.
+    if (session?.status === 'done' && !session.endedEarly) sessionFinished(session.id);
     if (session && (session.status === 'done' || idx < 0)) go('today');
   }, [session, idx]);
 
   if (session === undefined || !learner.ready) return <div className="page"><p className="muted">Loading</p></div>;
   if (!session || !block) return <div className="page"><a className="back" href={href('today')}>Today</a><p>No session is running.</p></div>;
 
+  const study = (session.kind ?? 'study') === 'study';
+  if (seenIdx !== idx) {
+    setSeenIdx(idx);
+    // Not after a lesson: its own last card says "Continue to practice" and offers the same way out.
+    if (study && seenIdx !== null && seenIdx >= 0 && idx > seenIdx && leftByHand !== seenIdx && session.blocks[seenIdx]?.kind !== 'learn') { pausedAt.current = idx; setBetween({ at: idx, from: seenIdx }); }
+  }
   const untimed = block.kind === 'play' || block.kind === 'reflect';
+  // The last part to be done: nothing after it is still to come (on a day of the rules the lesson is the last, ADR-067).
+  const last = session.blocks.slice(idx + 1).every((b) => b.status === 'done' || b.status === 'skipped');
   const left = Math.max(0, block.budgetSec - spent);
   const timeUp = !untimed && left === 0;
   const finish = (how: 'done' | 'skipped' = 'done') => updateSession(db, session.id, (s) => (s.blocks[idx]?.status === 'done' || s.blocks[idx]?.status === 'skipped' ? s : completeBlock(s, idx, Date.now(), how)));
@@ -460,8 +546,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
     senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? '');
     setTestIndex((n) => n + 1);
     if (timeUp) {
-      // The test block does not end on whatever came up last: one harder position closes the session.
-      if (block.kind === 'test' && !stretch) return setStretch(true);
+      // The day does not end on whatever came up last: one harder position closes it. It follows
+      // the last part, which is the practice when a topic's test led the day (ADR-070).
+      if (last && (block.kind === 'test' || block.kind === 'apply') && !stretch) return setStretch(true);
       // Without this the next item would be on screen for an instant before the block changes.
       setLeavingIdx(idx);
       void finish();
@@ -471,13 +558,17 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const afterCheck = () => {
     checkConcept.current = null;
     setTestPhase('mixed');
-    if (timeUp) setStretch(true);
+    if (!timeUp) return;
+    if (last) return setStretch(true);
+    // A test that led the day and used its minutes: on to the next part.
+    setLeavingIdx(idx);
+    void finish();
   };
   const leaving = leavingIdx === idx;
   // Practice block: two of every three own-game turns are "Your move" (his own move in an
   // ordinary position from his games), when such positions exist. Chosen once per turn.
   const moveTurn: { item: MoveItem; pace: number } | null = (() => {
-    if (block.kind !== 'apply' || !games || leaving) return null;
+    if (block.kind !== 'apply' || !games || leaving || stretch) return null;
     if (testIndex % 2 === 1 && concept) return null;
     if (moveLatch.current?.index === testIndex) return moveLatch.current.pick;
     let pick: { item: MoveItem; pace: number } | null = null;
@@ -508,9 +599,51 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return item;
   })();
 
-  // The last part to be done: nothing after it is still to come (on a day of the rules the lesson is the last, ADR-067).
-  const last = session.blocks.slice(idx + 1).every((b) => b.status === 'done' || b.status === 'skipped');
-  const leave = () => void finish(block.spentSec > 0 || spent > 0 ? 'done' : 'skipped');
+  const leave = () => { setLeftByHand(idx); void finish(block.spentSec > 0 || spent > 0 ? 'done' : 'skipped'); };
+  if (between && between.at === idx) {
+    const prev = session.blocks[between.from]!;
+    const result = prev.kind === 'test' && prev.conceptId
+      ? learner.events.filter((e) => e.conceptId === prev.conceptId && (e.type === 'check-passed' || e.type === 'check-failed') && e.ts >= session.createdAt).pop() ?? null
+      : null;
+    const answeredNow = answeredToday(learner.attempts, now);
+    const after = session.blocks.slice(idx + 1).find((b) => b.status === 'pending');
+    const lessonLeft = session.blocks.slice(idx).some((b) => b.kind === 'learn' && b.status === 'pending' && b.conceptId);
+    const nextTitle = block.kind === 'learn' ? `Lesson: ${concept?.title ?? ''}` : block.kind === 'test' ? (concept ? `Test: ${concept.title}` : 'Test') : block.kind === 'apply' ? 'Practice' : BLOCK_NAME[block.kind];
+    const nextLine = block.kind === 'learn'
+      ? (after ? `Read at your own pace. Then ${Math.max(1, Math.round(after.budgetSec / 60))} minutes of ${after.kind === 'apply' ? 'positions' : PART[after.kind].replace('the ', '')}.` : 'Read at your own pace.')
+      : block.kind === 'apply' ? `Positions to solve${games && games.some((g) => g.analysis !== null) ? ', some from your own games' : ''}.`
+        : block.kind === 'test' ? 'Positions you have not seen, no hints.' : '';
+    const go2 = () => { pausedAt.current = null; setBetween(null); };
+    return (
+      <RunFrame testid="session-run" attrs={{ 'data-block': 'between' }} back={{ href: href('today'), label: 'Today' }} title={`${cap(PART[prev.kind].replace('the ', ''))} done`}>
+        <div className="between" data-testid="between" data-from={prev.kind} data-next={block.kind}>
+          <Focus />
+          <section className="done-card is-small">
+            <span className="done-check" aria-hidden="true"><Tick size={24} /></span>
+            <div className="done-title">
+              <h2>{result?.type === 'check-passed' ? 'Test passed' : `${cap(PART[prev.kind].replace('the ', ''))} done`}</h2>
+              <p className="muted" data-testid="between-what">
+                {result
+                  ? `${CONCEPT_BY_ID.get(prev.conceptId!)?.title ?? ''}${result.type === 'check-failed' ? ': not passed this time. Its lesson comes back.' : ''}`
+                  : prev.attemptUuids.length > 0 ? `${prev.attemptUuids.length} position${prev.attemptUuids.length === 1 ? '' : 's'}` : prev.kind === 'learn' && prev.conceptId ? CONCEPT_BY_ID.get(prev.conceptId)?.title : ''}
+              </p>
+            </div>
+            {result?.type === 'check-passed' && <div className="done-stat is-course"><strong>{learnedCount(learner.statuses)}</strong><span>of {courseSize(isAdminLike())} topics learned</span></div>}
+          </section>
+          <section className="hero">
+            <div className="hero-head"><p className="hero-kicker">Next</p><span>{block.kind === 'learn' ? '' : `${Math.max(1, Math.round(block.budgetSec / 60))} min`}</span></div>
+            <h2>{nextTitle}</h2>
+            {nextLine && <p className="hero-line">{nextLine}</p>}
+            <button className="hero-go" data-testid="between-continue" disabled={!armed} onClick={go2}>Continue</button>
+          </section>
+          <div className="between-end">
+            <button className="link" data-testid="enough" disabled={!armed} onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>
+            <p className="muted small" data-testid="enough-line">{countsLine(answeredNow)}{lessonLeft ? ' The lesson is first next time.' : ''}</p>
+          </div>
+        </div>
+      </RunFrame>
+    );
+  }
   return (
     <RunFrame testid="session-run" attrs={{ 'data-block': block.kind }} back={{ href: href('today'), label: 'Today' }}
       title={`${idx + 1}. ${BLOCK_NAME[block.kind]}`}
@@ -548,7 +681,10 @@ export function SessionRun({ learner }: { learner: Learner }) {
           {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && !learnStatus.again && !concept.audience && (
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
               <p><strong>{learnStatus.stage === 'demonstrated' ? 'Already demonstrated.' : 'Lesson studied.'}</strong>{learnStatus.assessable && learnStatus.stage === 'taught' ? ' Its test comes on a later day.' : ''}</p>
-              <div className="actions"><button className="primary" data-testid="learn-continue" disabled={!armed} onClick={() => void finish()}>Continue to practice</button></div>
+              <div className="actions">
+                {!last && <button data-testid="enough" disabled={!armed} onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
+                <button className="primary" data-testid="learn-continue" disabled={!armed} onClick={() => void finish()}>{last ? 'Finish' : session.blocks.slice(idx + 1).find((b) => b.status === 'pending')?.kind === 'apply' ? 'Continue to practice' : 'Continue'}</button>
+              </div>
             </div>
           )}
           <ConceptStudy key={concept.id} concept={concept} learner={learner} sessionId={session.id} embedded />
@@ -557,7 +693,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
 
       {leaving && <p className="muted" data-testid="leaving-block">Moving on</p>}
       {/* One exercise at a time; the one before it stays reachable through "Last" in the bar. */}
-      {block.kind === 'apply' && !leaving && (
+      {block.kind === 'apply' && !leaving && !stretch && (
         <KeepLast>
           {moveTurn ? (
             <OwnMoveDrill key={moveTurn.item.id} item={moveTurn.item} sessionId={session.id} context="apply" pace={moveTurn.pace} onRecorded={onAttempt} onDone={nextTestItem} />
@@ -598,7 +734,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {block.kind === 'test' && pool && activeCheck && testBegun && (
         <CheckRunner key={`check-${activeCheck.id}`} concept={activeCheck} learner={learner} sessionId={session.id} onDone={afterCheck} />
       )}
-      {block.kind === 'test' && pool && !activeCheck && stretch && !leaving && (
+      {(block.kind === 'test' || block.kind === 'apply') && pool && !activeCheck && stretch && !leaving && (
         <PuzzleStream
           key="stretch"
           limit={1}

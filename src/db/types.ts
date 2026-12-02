@@ -130,6 +130,8 @@ export interface SessionRecord {
   plannerVersion: string;
   status: 'active' | 'done';
   blocks: SessionBlock[];
+  /** Closed with "Enough for today" before every part was done (ADR-070). Such a day counts as trained only by its answers. */
+  endedEarly?: boolean;
 }
 
 export interface MetaRow {

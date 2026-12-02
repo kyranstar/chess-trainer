@@ -1101,11 +1101,11 @@ test('a new person: Today offers ten minutes, promises nothing from games they d
   await expect(page.getByTestId('today-length')).toHaveText('20 min');
 });
 
-test('the admin is still offered thirty minutes', async ({ page }) => {
+test('the admin is offered fifteen minutes (ADR-070)', async ({ page }) => {
   await fakeAccounts(page, ADMIN, { state: state({ profiles: [profileOf(ADMIN, 'Kyran')] }) });
   await signIn(page);
   await openApp(page, '#/today');
-  await expect(page.getByTestId('today-length')).toHaveText('30 min');
+  await expect(page.getByTestId('today-length')).toHaveText('15 min');
 });
 
 test('a new person\'s Practice has one row for their own games, offering the link, and says nothing of what is untested', async ({ page }) => {

@@ -2,7 +2,8 @@
  * Days trained, and the run of them (owner, 2026-12-01, ADR-069: "give people indications of
  * their progress/gamification"; of the four signals offered he chose all four, this one first).
  *
- * A day counts when the day's training was finished, or when DAY_POSITIONS positions were
+ * A day counts when the day's training was finished (all of it: a day closed early with
+ * "Enough for today" counts by its answers only, ADR-070), or when DAY_POSITIONS positions were
  * answered on it (a couple of minutes of practice: someone who only ever uses "Just practise"
  * trains too, and one stray answer is not a day). A day is the local
  * day of the device reading it, as everywhere in Progress.
@@ -18,9 +19,9 @@ import { localDate } from '../schedule/session';
 export const DAY_POSITIONS = 5;
 
 /** The local dates that count as trained. */
-export function trainedDays(attempts: Attempt[], sessions: Pick<SessionRecord, 'date' | 'status'>[]): Set<string> {
+export function trainedDays(attempts: Attempt[], sessions: Pick<SessionRecord, 'date' | 'status' | 'endedEarly'>[]): Set<string> {
   const days = new Set<string>();
-  for (const s of sessions) if (s.status === 'done') days.add(s.date);
+  for (const s of sessions) if (s.status === 'done' && !s.endedEarly) days.add(s.date);
   const answered = new Map<string, number>();
   for (const a of attempts) {
     if (a.outcome === 'skipped') continue;

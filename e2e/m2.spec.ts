@@ -79,7 +79,7 @@ test('play day: suggested after two study sessions, game logged by hand, shown o
 
 test('Today has one thing to do, and Progress is one page of cards with every other number and the backup one row away', async ({ page }) => {
   await openApp(page, '#/today');
-  await expect(page.getByTestId('today-length')).toHaveText('30 min');
+  await expect(page.getByTestId('today-length')).toHaveText('15 min');
   await expect(page.getByTestId('start-mix')).toBeVisible();
   // The day's plan is in the card, as the reason for its one main button (ADR-064); the other
   // lengths and the optional baseline are folded away until asked for.

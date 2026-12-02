@@ -97,6 +97,10 @@ test('a game-sense question answered as practice time runs out is not asked agai
   await page.clock.runFor(23 * 60_000); // longer than the practice block (16 minutes, plus review minutes when nothing is due)
   await expect(page.getByTestId('time-up')).toBeVisible();
   await page.getByTestId('sense-next').click();
+  // The run stops on the card between two parts (ADR-070); the question just answered is not behind it.
+  await expect(run).toHaveAttribute('data-block', 'between');
+  await expect(page.getByTestId('sense-drill')).toHaveCount(0);
+  await page.getByTestId('between-continue').click();
   await expect(run).toHaveAttribute('data-block', 'test');
   // The test block opens on something new (a puzzle here), not on the question just answered.
   await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');

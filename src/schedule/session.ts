@@ -1,10 +1,16 @@
 /**
  * Deterministic daily session planner (v1).
  *
- * A study day is four blocks in a fixed order: review 4, learn 6, practice 16, test 4
- * minutes (scaled for other session lengths; v3, after a first-principles review: more than
- * half the session is practice, led by the learner's own moves in positions from his own
- * games). Rules:
+ * A study day is four blocks: review 4, learn 6, practice 16, test 4 minutes (scaled for other
+ * session lengths; v3, after a first-principles review: more than half the session is
+ * practice, led by the learner's own moves in positions from his own games).
+ *
+ * v4 (ADR-070, from the owner's own three weeks: 12 of 22 days left unfinished, the test
+ * reached on 10): when a topic's test is due the test is the second block, straight after
+ * review, because it is what moves the course on and it was the part that was not reached.
+ * With no test due the order is as before, with mixed unseen positions last. A day can be
+ * ended at any point (`endEarly`): what was not reached is planned again by the next day.
+ * Rules:
  *  - review is hard-capped at its budget no matter how large the backlog is;
  *  - the learn block is always reserved when a concept is ready, and is never replaced by
  *    review;
@@ -14,12 +20,14 @@
  *  - unused minutes flow to practice (review -> apply, learn -> apply).
  */
 import type { BlockKind, SessionBlock, SessionRecord, StudyBlockKind } from '../db/types';
-import { awaitingCheck, type ConceptStatus, nextToLearn } from '../learn/curriculum';
+import { awaitingCheck, checkForSession, type ConceptStatus, nextToLearn } from '../learn/curriculum';
 
-export const PLANNER_VERSION = 'planner-v3';
+export const PLANNER_VERSION = 'planner-v4';
 export const BLOCK_MINUTES: Record<StudyBlockKind, number> = { review: 4, learn: 6, apply: 16, test: 4 };
 export const PLAY_MINUTES = { review: 5, play: 25, reflect: 5 };
-export const SESSION_LENGTHS = [10, 20, 30, 45, 60] as const;
+export const SESSION_LENGTHS = [10, 15, 20, 30, 45, 60] as const;
+/** Why a part was not done on a day that was ended early (ADR-070). */
+export const LEFT_FOR_LATER = 'Left for another day.';
 /** Said in the plan and over the lesson when a lesson is back after a test that was not passed. */
 export const LESSON_AGAIN = 'Its test was not passed: the lesson once more, then the test on a later day.';
 /** Why a day of the rules has no practice and no test. */
@@ -127,7 +135,15 @@ export function planSession(input: PlanInput): SessionRecord {
           : `“${applyTarget.concept.title}” has the least evidence so far (${applyTarget.evidence.n} unseen positions).`,
   });
 
-  const test = block('test', { budgetSec: b.test, reason: 'Unseen positions across concepts, no hints. This is what the accuracy numbers on Progress are built from.' });
+  // A topic's test that is due today (never on the day of its lesson; see checkForSession).
+  const due = checkForSession(statuses, now)?.concept ?? null;
+  const test = block('test', {
+    budgetSec: b.test,
+    conceptId: due?.id ?? null,
+    reason: due
+      ? `The test on “${due.title}”: positions you have not seen, no hints. It comes before the lesson because passing it is what moves the course on.`
+      : 'Unseen positions across concepts, no hints. This is what the accuracy numbers on Progress are built from.',
+  });
   apply.budgetSec = b.apply;
 
   // A day of the rules (ADR-067): until someone new to chess has read how the men move, the
@@ -148,8 +164,30 @@ export function planSession(input: PlanInput): SessionRecord {
     budgetMin: input.budgetMin,
     plannerVersion: PLANNER_VERSION,
     status: 'active',
-    blocks: [review, learn, apply, test],
+    blocks: due && test.status !== 'skipped' ? [review, test, learn, apply] : [review, learn, apply, test],
   };
+}
+
+/** True when the topic's test is placed before the lesson (planner v4). */
+export function testFirst(s: SessionRecord): boolean {
+  const t = s.blocks.findIndex((b) => b.kind === 'test' && b.status !== 'skipped');
+  const l = s.blocks.findIndex((b) => b.kind === 'learn' || b.kind === 'apply');
+  return t >= 0 && l >= 0 && t < l && !!s.blocks[t]!.conceptId;
+}
+
+/**
+ * "Enough for today" (ADR-070): the day is closed where it stands. A part that was begun
+ * counts as done; parts not reached are marked as left, and the next day plans them again by
+ * itself (a lesson not read is still the next lesson, a test not taken is still due).
+ */
+export function endEarly(s: SessionRecord, now: number): SessionRecord {
+  if (s.status === 'done') return s;
+  const blocks = s.blocks.map((b): SessionBlock => {
+    if (b.status === 'done' || b.status === 'skipped') return b;
+    if (b.status === 'active' && (b.spentSec > 0 || b.attemptUuids.length > 0)) return { ...b, status: 'done' };
+    return { ...b, status: 'skipped', reason: LEFT_FOR_LATER };
+  });
+  return { ...s, blocks, updatedAt: now, status: 'done', endedEarly: true };
 }
 
 export function activeBlockIndex(s: SessionRecord): number {

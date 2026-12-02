@@ -1072,3 +1072,21 @@ a.hero.is-games { background: var(--games); color: var(--games-on); box-shadow: 
 .ev-what.is-mid { background: var(--streak-soft); color: var(--streak-ink); }
 .ev-what.is-good { background: var(--course-soft); color: var(--course-ink); }
 .ev-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0; font-size: 0.9rem; color: var(--muted); }
+
+/* A day that gets finished (ADR-070): Today for a day begun and left, and the card between two parts. */
+a.hero-go { display: flex; align-items: center; justify-content: center; min-height: 3.4rem; border-radius: 16px; background: var(--felt-ink); color: var(--felt); font-size: 1.06rem; font-weight: 700; text-decoration: none; }
+.hero-parts span.is-done { opacity: 1; }
+.hero-parts span.is-done i { opacity: 1; }
+.today-counts { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.9rem; border-radius: 16px; background: var(--surface); }
+.today-counts p { margin: 0; flex: 1; font-size: 0.95rem; line-height: 1.35; color: var(--muted); }
+.today-counts strong { font-weight: 600; color: var(--ink); }
+.today-counts .done-mark { background: var(--level-soft); color: var(--level-ink); font-size: 0.85rem; }
+.today-counts .done-mark.is-on { background: var(--streak-soft); color: var(--streak-ink); }
+.today-counts button.link, .between-end button.link { min-height: 2.75rem; font-size: 0.92rem; font-weight: 600; color: var(--secondary-ink); white-space: nowrap; }
+.between { display: flex; flex-direction: column; gap: 1.1rem; padding-top: 0.5rem; }
+.done-card.is-small { gap: 0.7rem; padding: 1.2rem 1rem 1rem; }
+.done-card.is-small .done-check { width: 3.2rem; height: 3.2rem; box-shadow: 0 0 0 8px var(--course-soft); }
+.done-card.is-small .done-title h2 { font-size: 1.3rem; font-weight: 600; }
+.done-card.is-small .done-stat { flex-direction: row; align-items: baseline; gap: 0.4rem; padding: 0.45rem 0.9rem; }
+.between .hero h2 { font-size: 1.35rem; }
+.between-end { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; text-align: center; }

@@ -12,6 +12,7 @@ A personally useful chess coach that teaches new chess concepts in a coherent pr
 **Progress:** game outcomes, error evidence, unseen exercise performance, retention, curriculum coverage, and actionable drill-through.
 
 ## Daily experience (30 minutes)
+Since ADR-070 the owner is offered 15 minutes (ten for a new person; any length can be chosen), a topic's test that is due comes second, before the new lesson, and a day can be closed at any point. The split below is the first sketch; the shares in use are in `src/schedule/session.ts` (review 4, learn 6, practice 16, test 4 of 30).
 1. Review 7 min: due opening decisions, spaced endgame facts, recent misses; respect hard time cap.
 2. Learn 9 min: always reserve protected new-learning time when a vetted concept is ready. Keep a progression through course prerequisites. If an online course cannot be reached, show an honest offline fallback, not copied text.
 3. Apply 8 min: guided then unseen exercises for the concept just taught; distinguish hints from unassisted success.

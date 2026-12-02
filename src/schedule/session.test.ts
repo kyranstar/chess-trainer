@@ -3,7 +3,7 @@ import { CONCEPTS, COURSE } from '../content';
 import type { LessonEvent } from '../db/types';
 import { conceptStatuses } from '../learn/curriculum';
 import type { SessionRecord } from '../db/types';
-import { activeBlock, BLOCK_MINUTES, completeBlock, currentSession, localDate, planPlaySession, planSession, PLANNER_VERSION, pickTestConcept, RULES_FIRST, spend, suggestSessionKind } from './session';
+import { activeBlock, addAttempt, BLOCK_MINUTES, completeBlock, currentSession, endEarly, LEFT_FOR_LATER, localDate, planPlaySession, planSession, PLANNER_VERSION, pickTestConcept, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind, testFirst } from './session';
 
 const T0 = new Date(2026, 10, 10, 9, 0, 0).getTime();
 let k = 0;
@@ -111,6 +111,64 @@ describe('session plan', () => {
     // apply goes to a concept that was studied and still awaits its check
     const taught = CONCEPTS.filter((c) => c.localLessons.length && c.assessment.kind !== 'none-yet').map((c) => c.id);
     expect(taught).toContain(s.blocks[2]!.conceptId);
+  });
+});
+
+describe('a day that gets finished (planner v4, ADR-070)', () => {
+  const first = COURSE[0]!;
+  const readBefore = (): LessonEvent => ({ ...ev(first.id, 'local-completed'), ts: T0 - 2 * 86_400_000 });
+
+  it('fifteen minutes is offered, and its parts add up', () => {
+    expect(SESSION_LENGTHS).toContain(15);
+    const s = plan([], { budgetMin: 15 });
+    expect(s.blocks.map((b) => b.budgetSec / 60)).toEqual([2, 3, 8, 2]);
+  });
+
+  it('a topic\'s test that is due is the second part, named, before the new lesson; the minutes are the same', () => {
+    const s = plan([readBefore()], { budgetMin: 15 });
+    expect(s.blocks.map((b) => b.kind)).toEqual(['review', 'test', 'learn', 'apply']);
+    expect(s.blocks[1]!.conceptId).toBe(first.id);
+    expect(s.blocks[1]!.reason).toContain(first.title);
+    expect(s.blocks.map((b) => b.budgetSec / 60)).toEqual([2, 2, 3, 8]);
+    expect(testFirst(s)).toBe(true);
+    expect(s.blocks[2]!.conceptId).not.toBe(first.id); // the day still teaches the next topic
+  });
+
+  it('a lesson read today is not tested today: the order is as it was, with mixed positions last', () => {
+    const s = plan([ev(first.id, 'local-completed')]);
+    expect(s.blocks.map((b) => b.kind)).toEqual(['review', 'learn', 'apply', 'test']);
+    expect(s.blocks[3]!.conceptId).toBeNull();
+    expect(testFirst(s)).toBe(false);
+  });
+
+  it('a day of the rules is not led by a test', () => {
+    const s = plan([readBefore()], { newToChess: true });
+    expect(s.blocks.filter((b) => b.status !== 'skipped').map((b) => b.kind)).toEqual(['review', 'learn']);
+    expect(testFirst(s)).toBe(false);
+  });
+
+  it('"Enough for today": a part that was begun is done, the rest is left for another day, and the day is closed as ended early', () => {
+    let s = plan([readBefore()], { budgetMin: 15 });
+    s = completeBlock(spend(s, 0, 90, T0 + 1), 0, T0 + 2);
+    s = addAttempt(s, 1, 'a1', T0 + 3);
+    const e = endEarly(s, T0 + 9);
+    expect(e.status).toBe('done');
+    expect(e.endedEarly).toBe(true);
+    expect(e.blocks.map((b) => b.status)).toEqual(['done', 'done', 'skipped', 'skipped']);
+    expect(e.blocks[2]!.reason).toBe(LEFT_FOR_LATER);
+    expect(e.blocks[2]!.conceptId).not.toBeNull(); // the summary can still name the lesson that was left
+    expect(e.updatedAt).toBe(T0 + 9);
+    expect(endEarly(e, T0 + 20)).toBe(e); // a day that is done is left as it is
+    // A part opened and not touched is left, not done.
+    const untouched = endEarly(completeBlock(plan([]), 0, T0 + 1), T0 + 2);
+    expect(untouched.blocks.map((b) => b.status)).toEqual(['done', 'skipped', 'skipped', 'skipped']);
+  });
+
+  it('a session finished in full is not marked as ended early', () => {
+    let s = plan([]);
+    for (const i of [0, 1, 2, 3]) s = completeBlock(s, i, T0 + i);
+    expect(s.status).toBe('done');
+    expect(s.endedEarly).toBeUndefined();
   });
 });
 

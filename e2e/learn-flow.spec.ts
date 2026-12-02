@@ -261,7 +261,7 @@ test('a tap lands on the right square after something appears above the board wi
   await expect(puzzle).toHaveAttribute('data-outcome', 'success');
 });
 
-test('the test for a studied concept comes in a later day’s session, named and begun by the person, and passing it demonstrates the concept', async ({ page, context }) => {
+test('the test for a studied concept leads a later day’s session, named and begun by the person; passing it demonstrates the concept; the day can be ended between parts and says what is left (ADR-070)', async ({ page, context }) => {
   await page.clock.install({ time: new Date(2026, 10, 10, 9, 0, 0) });
   await openApp(page, '#/learn/safety.hanging-pieces');
   const popup = context.waitForEvent('page');
@@ -271,21 +271,18 @@ test('the test for a studied concept comes in a later day’s session, named and
   await page.getByTestId('mark-done').click();
   await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · test due');
 
-  // Next morning: the session's test block opens with the check.
+  // Next morning: the test leads the day, before the new lesson (ADR-070; it was the last part, and
+  // was reached on fewer than half of the owner's days). Today says so, and names it.
   await page.clock.setSystemTime(new Date(2026, 10, 11, 9, 0, 0));
   await page.goto('./#/today');
   await page.reload();
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByTestId('today-length')).toHaveText('15 min');
+  await expect(page.getByTestId('today-line')).toHaveText('First the test on “Hanging pieces”. Then a lesson and positions to solve.');
+  await expect(page.locator('.hero-parts span')).toHaveText(['Test', 'Lesson', 'Practice']);
+  const lesson = (await page.getByTestId('today-card').locator('h2').textContent())!;
+  expect(lesson).not.toBe('Hanging pieces');
   await page.getByTestId('start-session').click();
-  for (const blockName of ['learn', 'apply']) {
-    await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', blockName);
-    // The tap guard (ADR-036) disables the bar's buttons for a moment whenever the exercise under
-    // them changes; a tap that lands in that moment does nothing, and a person taps again.
-    await expect(async () => {
-      await page.getByTestId('end-block').click({ timeout: 2_000 });
-      await expect(page.getByTestId('session-run')).not.toHaveAttribute('data-block', blockName, { timeout: 5_000 });
-    }).toPass({ timeout: 20_000 });
-  }
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'test');
   // The test says what it is on and waits to be begun (ADR-067); its positions still do not name the topic.
   const intro = page.getByTestId('test-intro');
@@ -304,6 +301,56 @@ test('the test for a studied concept comes in a later day’s session, named and
   await expect(page.getByTestId('check-result')).toHaveAttribute('data-passed', 'true');
   await expect(page.getByTestId('check-result')).toContainText('Hanging pieces');
   await page.getByTestId('check-done').click();
+
+  // The part's minutes are not used up yet: mixed positions follow until they are. Then the run
+  // stops on a card: what was done, what is next, and a way to end the day there.
+  await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
+  await page.clock.runFor(3 * 60_000);
+  await solvePuzzle(page);
+  await page.getByTestId('next').click();
+  const between = page.getByTestId('between');
+  await expect(between).toHaveAttribute('data-from', 'test');
+  await expect(between).toHaveAttribute('data-next', 'learn');
+  await expect(between).toContainText('Test passed');
+  await expect(page.getByTestId('between-what')).toHaveText('Hanging pieces');
+  await expect(between).toContainText('1of 29 topics learned');
+  await expect(between.locator('.hero h2')).toHaveText(`Lesson: ${lesson}`);
+  await expect(page.getByTestId('enough-line')).toHaveText('The day counts already. The lesson is first next time.');
+  await expect(page.getByTestId('puzzle')).toHaveCount(0); // nothing is asked behind the card
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // Left there and opened again: Today says what is done and what is left, with "Continue".
+  await page.goto('./#/today');
+  await expect(page.getByTestId('today')).toHaveAttribute('data-state', 'active');
+  await expect(page.getByTestId('today-line')).toHaveText('The test is done. The lesson and the practice are left.');
+  await expect(page.getByTestId('today-left')).toHaveText('13 min left');
+  await expect(page.locator('.hero-parts span.is-done')).toHaveText(['Test']);
+  await expect(page.getByTestId('today-counts')).toHaveAttribute('data-counts', 'true');
+  await expect(page.getByTestId('today-counts')).toContainText('Today counts 6 positions so far');
+  await expect(page.getByTestId('streak')).toHaveAttribute('data-current', '1');
+  await expect(page.getByTestId('resume-session')).toHaveText('Continue');
+  await page.getByTestId('resume-session').click();
+  // Coming back does not show the card again: the lesson is on the screen.
+  await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'learn');
+  await expect(page.getByTestId('between')).toHaveCount(0);
+
+  // "Enough for today": the day is closed as it stands, and says what comes first next time.
+  await page.goto('./#/today');
+  await page.getByTestId('enough-today').click();
+  const done = page.getByTestId('summary');
+  await expect(done).toContainText('Done for today');
+  await expect(page.getByTestId('summary-time')).toContainText('6 positions');
+  await expect(page.getByTestId('done-streak')).toHaveText('1day in a row');
+  await expect(page.getByTestId('done-course')).toHaveText('+1topic, now 1');
+  await expect(page.getByTestId('done-rows')).toContainText('Hanging pieces learned: test passed');
+  await expect(page.getByTestId('done-left').locator('p')).toHaveText(`${lesson} the lesson is first next time`);
+  await expect(page.getByTestId('scoresheet')).toHaveCount(0);
+  // The next day plans the lesson that was left.
+  await page.clock.setSystemTime(new Date(2026, 10, 12, 9, 0, 0));
+  await page.reload();
+  await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByTestId('today-card').locator('h2')).toHaveText(lesson);
+  await expect(page.getByTestId('today-line')).toHaveText('A lesson, then positions to solve.');
   await page.goto('./#/learn');
   await expect(page.getByTestId('concept-safety.hanging-pieces')).toHaveAttribute('data-stage', 'demonstrated');
 });

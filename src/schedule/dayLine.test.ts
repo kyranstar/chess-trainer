@@ -33,6 +33,15 @@ describe("today's training in a title and a sentence (ADR-069)", () => {
     expect(d.line).toBe('You missed its test, so the lesson is back. Then positions to solve, some from your own games.');
   });
 
+  it('a test that is due leads the day, before the new lesson, and the parts say which are done (ADR-070)', () => {
+    const first = CONCEPTS.find((c) => !c.audience)!;
+    const d = dayLine(plan([ev(first.id, 'local-completed', T0 - 2 * 86_400_000)], { dueCount: 3, budgetMin: 15 }), true);
+    expect(d.line).toBe(`First the test on “${first.title}”. Then a lesson and positions to solve, some from your own games.`);
+    expect(d.title).not.toBe(first.title); // the title is the day's new lesson
+    expect(d.parts.map((p) => `${p.label} ${p.minutes}`)).toEqual(['Review 2', 'Test 2', 'Lesson 3', 'Practice 8']);
+    expect(d.parts.every((p) => !p.done)).toBe(true);
+  });
+
   it('a day of the rules has one part and says that positions come later', () => {
     const d = dayLine(plan([], { newToChess: true }), false);
     expect(d.title).toBe('The board and the men');
@@ -42,9 +51,15 @@ describe("today's training in a title and a sentence (ADR-069)", () => {
 
   it('with no lesson to teach the day is practice, named by its topic; a play day is a game', () => {
     const all = CONCEPTS.filter((c) => c.localLessons.length || c.links.length).map((c) => ev(c.id, 'local-completed', T0 - 86_400_000));
+    // Read yesterday, so a test is due: it leads the day and is named (ADR-070).
     const d = dayLine(plan(all), false);
-    expect(d.line).toBe('Positions to solve.');
-    expect(d.parts.map((p) => p.label)).toEqual(['Practice', 'Test']);
+    expect(d.line).toBe('First the test on “Hanging pieces”. Then positions to solve.');
+    expect(d.parts.map((p) => p.label)).toEqual(['Test', 'Practice']);
+    // Everything passed and fresh: no test is due, and the day is practice with mixed positions last.
+    const passed = CONCEPTS.map((c) => ev(c.id, 'check-passed', T0 - 86_400_000));
+    const e = dayLine(plan(passed), false);
+    expect(e.line).toBe('Positions to solve.');
+    expect(e.parts.map((p) => p.label)).toEqual(['Practice', 'Test']);
     const play = dayLine(planPlaySession({ id: 'p', now: T0, dueCount: 0 }), true);
     expect(play.title).toBe('A rapid game');
     expect(play.parts.map((p) => p.label)).toEqual(['Game', 'Notes']);

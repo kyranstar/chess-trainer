@@ -18,7 +18,7 @@ async function still(page: Page, what: string) {
   expect(states, `${what}: ${JSON.stringify(states, null, 1)}`).toHaveLength(1);
 }
 
-test('a whole study session under churn: apply (own-game question, puzzle), test (check, mixed); clocks run out; nothing moves, everything is recorded once', async ({ page, context }) => {
+test('a whole study session under churn: the test that leads the day, the card after it, the lesson, practice (own-game question, puzzle), the last harder position; clocks run out; nothing moves, everything is recorded once', async ({ page, context }) => {
   test.setTimeout(420_000);
   // The evening before: a linked lesson is marked as finished, so its check is due in today's test.
   await page.clock.install({ time: new Date(2026, 10, 9, 20, 0, 0) });
@@ -38,47 +38,17 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
   await page.goto('./#/today');
   await page.getByTestId('start-session').click();
   const run = page.getByTestId('session-run');
-  await expect(run).toHaveAttribute('data-block', 'learn');
-  // The block opens on the lesson itself when one is stored on the device, else on the concept page.
-  await expect(page.locator('[data-testid=lesson], .concept').first()).toBeVisible();
-  await page.getByTestId('end-block').click();
-
-  // Practice: a question from the learner's own games.
-  await expect(run).toHaveAttribute('data-block', 'apply');
-  const sense = page.getByTestId('sense-drill');
-  await expect(sense).toHaveAttribute('data-phase', 'ask');
-  await watch(page);
-  let c = await everything(page);
-  expect(c.after).toBeGreaterThan(c.before + 3);
-  await still(page, 'apply sense question');
-  await page.getByTestId('sense-no').click();
-  await expect(page.getByTestId('sense-verdict')).toBeVisible();
-  await watch(page);
-  await everything(page, 2000);
-  await still(page, 'apply sense verdict');
-  await page.getByTestId('sense-next').click();
-
-  // Practice: a puzzle on the concept; the block's minutes run out while it is on screen.
-  const puzzle = page.getByTestId('puzzle');
-  await expect(puzzle).toHaveAttribute('data-phase', 'solving');
-  await watch(page);
-  c = await everything(page);
-  expect(c.after).toBeGreaterThan(c.before + 3);
-  await page.clock.runFor(20 * 60_000);
-  await expect(page.getByTestId('time-up')).toBeVisible();
-  await still(page, 'apply puzzle, time up');
-  await solvePuzzle(page);
-  await page.getByTestId('next').click();
-
-  // Test: the check for yesterday's lesson comes first.
+  let c: Awaited<ReturnType<typeof everything>>;
+  // The test for yesterday's lesson leads the day (ADR-070). It is named and waits to be begun
+  // (ADR-067); it holds under churn like any other screen.
   await expect(run).toHaveAttribute('data-block', 'test');
-  // The test is named and waits to be begun (ADR-067); it holds under churn like any other screen.
   await expect(page.getByTestId('test-intro')).toBeVisible();
   await watch(page);
   await everything(page, 1500);
   await expect(page.getByTestId('test-intro')).toBeVisible();
   await page.getByTestId('test-start').click();
   await expect(page.getByTestId('run-note')).toHaveText('Test 1 of 5');
+  const puzzle = page.getByTestId('puzzle');
   for (let i = 0; i < 2; i++) {
     await solvePuzzle(page);
     await page.getByTestId('next').click();
@@ -101,17 +71,54 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
   await still(page, 'check result');
   await page.getByTestId('check-done').click();
 
-  // Then the mixed test: whatever comes up stays.
-  const holder = page.locator('[data-testid=puzzle][data-phase=solving],[data-testid=sense-drill][data-phase=ask]');
-  await expect(holder).toBeVisible();
+  // The part's minutes are used up: the run stops on the card between two parts, and stays on it.
+  const between = page.getByTestId('between');
+  await expect(between).toHaveAttribute('data-next', 'learn');
+  await everything(page, 2000);
+  await expect(between).toContainText('Test passed');
+  await expect(page.locator('[data-testid=puzzle],[data-testid=sense-drill],[data-testid=lesson]')).toHaveCount(0);
+  await page.getByTestId('between-continue').click();
+
+  await expect(run).toHaveAttribute('data-block', 'learn');
+  // The block opens on the lesson itself when one is stored on the device, else on the concept page.
+  await expect(page.locator('[data-testid=lesson], .concept').first()).toBeVisible();
+  await page.getByTestId('end-block').click();
+
+  // Practice: a question from the learner's own games. No card follows "Next part".
+  await expect(run).toHaveAttribute('data-block', 'apply');
+  const sense = page.getByTestId('sense-drill');
+  await expect(sense).toHaveAttribute('data-phase', 'ask');
   await watch(page);
   c = await everything(page);
-  console.log('mixed churn', c, await holder.getAttribute('data-testid'));
   expect(c.after).toBeGreaterThan(c.before + 3);
-  expect(c.after).toBeLessThan(c.total);
-  await still(page, 'mixed test item');
-  if ((await holder.getAttribute('data-testid')) === 'puzzle') { await solvePuzzle(page); await page.getByTestId('next').click(); }
-  else { await page.getByTestId('sense-no').click(); await expect(page.getByTestId('sense-verdict')).toBeVisible(); await page.getByTestId('sense-next').click(); }
+  await still(page, 'apply sense question');
+  await page.getByTestId('sense-no').click();
+  await expect(page.getByTestId('sense-verdict')).toBeVisible();
+  await watch(page);
+  await everything(page, 2000);
+  await still(page, 'apply sense verdict');
+  await page.getByTestId('sense-next').click();
+
+  // Practice: a puzzle on the concept; the block's minutes run out while it is on screen.
+  await expect(puzzle).toHaveAttribute('data-phase', 'solving');
+  await watch(page);
+  c = await everything(page);
+  expect(c.after).toBeGreaterThan(c.before + 3);
+  await page.clock.runFor(20 * 60_000);
+  await expect(page.getByTestId('time-up')).toBeVisible();
+  await still(page, 'apply puzzle, time up');
+  await solvePuzzle(page);
+  await page.getByTestId('next').click();
+
+  // The practice was the last part: one harder position closes the day, and holds like the rest.
+  await expect(page.getByTestId('run-note')).toHaveText('Last one, harder');
+  await expect(puzzle).toHaveAttribute('data-phase', 'solving');
+  await watch(page);
+  c = await everything(page);
+  expect(c.after).toBeGreaterThan(c.before + 3);
+  await still(page, 'the last, harder position');
+  await solvePuzzle(page);
+  await page.getByTestId('next').click();
   await expect(page.getByTestId('summary')).toBeVisible();
 
   const attempts = await store(page, 'attempts');

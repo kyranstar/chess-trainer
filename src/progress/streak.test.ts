@@ -12,6 +12,12 @@ describe('days trained (ADR-069)', () => {
     expect([...days].sort()).toEqual(['2026-11-29', '2026-12-01']);
   });
 
+  it('a day closed with "Enough for today" counts by its answers only (ADR-070)', () => {
+    const early = { date: '2026-12-02', status: 'done' as const, endedEarly: true };
+    expect([...trainedDays(answers(DAY_POSITIONS - 1, at(2026, 12, 2)), [early])]).toEqual([]);
+    expect([...trainedDays(answers(DAY_POSITIONS, at(2026, 12, 2)), [early])]).toEqual(['2026-12-02']);
+  });
+
   it('the run ends today, or yesterday while today is still open; a whole day missed ends it', () => {
     const days = new Set(['2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01']);
     expect(streakOf(days, at(2026, 12, 1, 20))).toEqual({ current: 4, best: 4, today: true });
