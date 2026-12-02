@@ -161,6 +161,21 @@ function ratingsFrom(stats: unknown, now: number): RatingSnapshot {
  * games finished in it afterwards would otherwise be lost for good once a newer month exists.
  * Games fetched for a different username are removed first. Never throws.
  */
+/**
+ * How much history a first read takes (ADR-070): the last twelve months, and no month never
+ * read before once the device holds this many games. Everything is analysed on the device and
+ * kept in the copy saved to an account; someone with several thousand games had days of
+ * analysis and a copy too large to save. Months read before the rule existed stay as they are.
+ */
+export const HISTORY_MONTHS = 12;
+export const HISTORY_GAMES = 500;
+/** "…/games/2026/03" for the month twelve months before `now`, as the archive addresses end. */
+export function historyFloor(now: number): string {
+  const d = new Date(now);
+  const f = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - (HISTORY_MONTHS - 1), 1));
+  return `${f.getUTCFullYear()}/${String(f.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 export async function syncChessCom(db: TrainerDB, fetcher: SyncFetch, username: string, now: number = Date.now()): Promise<SyncReport> {
   const report: SyncReport = { status: 'ok', added: 0, skipped: {}, monthsRead: 0, ratings: null, at: now };
   const base = `${CHESSCOM_API}/${encodeURIComponent(username.trim().toLowerCase())}`;
@@ -189,14 +204,23 @@ export async function syncChessCom(db: TrainerDB, fetcher: SyncFetch, username: 
     const list = await fetcher(`${base}/games/archives`, null);
     const badList = fail(list.status);
     if (badList) return finish(db, { ...report, status: badList, detail: `archives: HTTP ${list.status}` });
-    const months = [...((list.json as { archives?: string[] })?.archives ?? [])].sort();
-    const latest = months[months.length - 1];
+    const every = [...((list.json as { archives?: string[] })?.archives ?? [])].sort();
+    const latest = every[every.length - 1];
+    // A month never read is taken only if it is within the last twelve; newest first, so that
+    // the bound on games keeps the most recent ones.
+    const floor = historyFloor(now);
+    const newestRead = months0[months0.length - 1];
+    const months = every.filter((url) => etags[url] || url.slice(-7) >= floor).reverse();
     let failed: { status: SyncReport['status']; detail: string } | null = null;
     for (const url of months) {
+      // The bound on games is for history only: a month newer than any read before holds new
+      // games and is always read.
+      const history = !etags[url] && (newestRead === undefined || url < newestRead);
+      if (history && (await db.games.count()) >= HISTORY_GAMES) continue;
       // A month already read is final only if it had ended by the time of the last complete
       // pass, and it is not one of the two newest: Chess.com's answer for the month just ended
       // can lag behind, so that month is read again as long as it is the previous one.
-      const newestTwo = url === latest || url === months[months.length - 2];
+      const newestTwo = url === latest || url === every[every.length - 2];
       if (etags[url] && !newestTwo && !(previousLatest !== null && url >= previousLatest)) continue;
       const res = await fetcher(url, etags[url] ?? null);
       if (res.status === 304) continue;

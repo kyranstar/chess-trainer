@@ -3,10 +3,11 @@
  * under "All the numbers". Their measures and wording are the older cards', moved, not
  * changed; each now has a screen of its own.
  */
+import { isAdminLike } from '../account/role';
 import { useMemo } from 'react';
 import { href } from '../app/router';
 import { type Learner, useJournal } from '../app/store';
-import { COURSE_SIZE } from '../content';
+import { courseSize } from '../content';
 import type { Attempt } from '../db/types';
 import { timeUse } from '../games/metrics';
 import { endgameAccuracy, formatPct, PROVISIONAL_N, type RateMetric, retention, unseenAccuracy, wilson } from '../metrics/metrics';
@@ -241,7 +242,7 @@ export function CoverageLine({ learner }: { learner: Learner }) {
   for (const s of learner.statuses) if (!s.concept.audience) stages[s.stage]++;
   return (
     <p className="definition-small" data-testid="coverage-line">
-      {stages.demonstrated} of {COURSE_SIZE} concepts passed a test on unseen positions; {stages.taught} studied and waiting for a test, {stages.started} started, {stages.new} not started. {learner.statuses.filter((s) => !s.assessable && !s.concept.audience).length} have no test of their own yet.
+      {stages.demonstrated} of {courseSize(isAdminLike())} concepts passed a test on unseen positions; {stages.taught} studied and waiting for a test, {stages.started} started, {stages.new} not started. {learner.statuses.filter((s) => !s.assessable && !s.concept.audience).length} have no test of their own yet.
     </p>
   );
 }

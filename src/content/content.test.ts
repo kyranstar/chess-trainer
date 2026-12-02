@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyUci, fenOf, positionFromFen } from '../chess/rules';
-import { CONCEPT_BY_ID, CONCEPTS, COURSE, lessonAlternatives, LESSONS, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from './index';
+import { CONCEPT_BY_ID, CONCEPTS, COURSE, courseSize, lessonAlternatives, LESSONS, LINK_PROVIDERS, SOURCE_BY_ID, THEMES, topicsFor } from './index';
 
 describe('curated content', () => {
   it('has a concept catalogue with unique ids and resolvable prerequisites', () => {
@@ -86,6 +86,16 @@ describe('curated content', () => {
     const idx = dev.steps.findIndex((s) => s.type === 'try' && s.moves[0] === 'b8c6');
     const step = dev.steps[idx]!;
     expect(step.type === 'try' && lessonAlternatives(dev.id, idx + 1, step.fen).map((a) => a.uci)).toContain('g8f6');
+  });
+
+  it('the owner\'s two repertoire topics are in his course and in nobody else\'s (ADR-070)', () => {
+    expect(topicsFor(true)).toHaveLength(CONCEPTS.length);
+    const hidden = CONCEPTS.filter((c) => !topicsFor(false).includes(c)).map((c) => c.id);
+    expect(hidden).toEqual(['opening.italian', 'opening.caro-kann-white']);
+    expect(courseSize(true)).toBe(29);
+    expect(courseSize(false)).toBe(27);
+    // Nothing a member is taught waits on a topic they are not shown.
+    for (const c of topicsFor(false)) expect(c.prereqs.filter((p) => hidden.includes(p))).toEqual([]);
   });
 
   it('the first concepts of the curriculum can be studied with no connection', () => {

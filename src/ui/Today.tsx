@@ -4,7 +4,7 @@ import { go, href } from '../app/router';
 import { useAccount } from '../account/context';
 import { greeting } from '../account/greeting';
 import { KeepProgress, NextStep } from '../account/KeepProgress';
-import { currentRole } from '../account/role';
+import { currentRole, isAdminLike } from '../account/role';
 import { bumpTally, sessionFinished } from '../account/usage';
 import { defaultLength, LENGTH_KEY } from '../app/firstDay';
 import { ShareButton } from './Share';
@@ -13,7 +13,7 @@ import { dayLine } from '../schedule/dayLine';
 import { streakOf } from '../progress/streak';
 import { levelBefore } from '../metrics/metrics';
 import { learnedCount } from '../learn/labels';
-import { COURSE_SIZE } from '../content';
+import { courseSize } from '../content';
 import { type Learner, useDb, useDueReviews, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
@@ -137,7 +137,7 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
           {run > 0 && <div className="done-stat is-streak" data-testid="done-streak"><strong>{run}</strong><span>{daysInARow(run).replace(/^\d+ /, '')}</span></div>}
           {/* A level that went up is said as what was gained; one that did not is said as where it stands. */}
           {levelMoved && <div className="done-stat is-level" data-testid="done-level"><strong>{gained > 0 ? signed(gained) : learner.level.level}</strong><span>{gained > 0 ? `level, now ${learner.level.level}` : 'puzzle level'}</span></div>}
-          <div className="done-stat is-course" data-testid="done-course"><strong>{passedNow > 0 ? signed(passedNow) : learned}</strong><span>{passedNow > 0 ? `topic${passedNow === 1 ? '' : 's'}, now ${learned}` : `of ${COURSE_SIZE} topics`}</span></div>
+          <div className="done-stat is-course" data-testid="done-course"><strong>{passedNow > 0 ? signed(passedNow) : learned}</strong><span>{passedNow > 0 ? `topic${passedNow === 1 ? '' : 's'}, now ${learned}` : `of ${courseSize(isAdminLike())} topics`}</span></div>
         </div>
         {trained && <WeekRow days={trained} now={now} big />}
       </section>

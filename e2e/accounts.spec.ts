@@ -162,7 +162,7 @@ test('someone new to chess: the tour asks once, the rules are the first lessons,
   await expect(page.locator('.concept-group h2').first()).toHaveText('The rules');
   await expect(page.getByTestId('learn-next')).toBeVisible();
   await expect(page.locator('.up-next')).toContainText('The board and the men');
-  await expect(page.getByTestId('learn-counts')).toContainText('of 29 learned');
+  await expect(page.getByTestId('learn-counts')).toContainText('of 27 learned'); // the owner's two repertoire topics are his alone (ADR-070)
 
   // The day: the lesson, in the book's words, page by page.
   await page.goto('./#/today');
@@ -728,6 +728,13 @@ test('a member sees none of the owner things', async ({ page }) => {
   await openApp(page, '#/practice/openings');
   await page.getByTestId('openings-more').locator('summary').click();
   await expect(page.getByTestId('course-row')).toHaveCount(0);
+  // The owner's two openings, taught by courses he pays for, are not topics of anyone else's course (ADR-070).
+  await openApp(page, '#/learn');
+  await expect(page.getByTestId('learn-counts')).toContainText('of 27 learned');
+  for (const g of await page.getByTestId('course-group').all()) if ((await g.getAttribute('open')) === null) await g.locator('summary').click();
+  await expect(page.getByTestId('learn-home')).toContainText('Opening principles');
+  await expect(page.getByTestId('learn-home')).not.toContainText('The Italian Game as White');
+  await expect(page.getByTestId('learn-home')).not.toContainText('Caro-Kann');
   await page.goto('./#/admin');
   await expect(page.getByTestId('greeting')).toBeVisible();
 });
@@ -745,6 +752,10 @@ test('the admin keeps the owner things', async ({ page }) => {
   await openApp(page, '#/practice/openings');
   await page.getByTestId('openings-more').locator('summary').click();
   await expect(page.getByTestId('course-row').first()).toBeVisible();
+  await openApp(page, '#/learn');
+  await expect(page.getByTestId('learn-counts')).toContainText('of 29 learned');
+  for (const g of await page.getByTestId('course-group').all()) if ((await g.getAttribute('open')) === null) await g.locator('summary').click();
+  await expect(page.getByTestId('learn-home')).toContainText('The Italian Game as White');
 });
 
 test('unlinking Chess.com from the account page', async ({ page }) => {
@@ -939,6 +950,8 @@ test('what is saved: from the welcome screen before anything else, and from Acco
   await expect(about).toContainText('Never positions, moves or games');
   await expect(about).toContainText('Edward Lasker');
   await expect(about).toContainText('public domain in the United States');
+  await expect(about).toContainText('the last twelve months, up to about 500 games');
+  await expect(page.getByTestId('about-contact').getByRole('link')).toHaveAttribute('href', 'https://github.com/kyranstar/chess-trainer/issues');
   // Nobody is signed in: there is no account to delete.
   await expect(page.getByTestId('delete-account')).toHaveCount(0);
   expect(await overflowX(page)).toBeLessThanOrEqual(0);

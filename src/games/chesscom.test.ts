@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { deleteDb, getMeta, openDb, type TrainerDB } from '../db/db';
-import { convertChessComGame, gameIdFromUrl, syncChessCom, type SyncFetch } from './chesscom';
+import { deleteDb, getMeta, openDb, setMeta, type TrainerDB } from '../db/db';
+import { convertChessComGame, gameIdFromUrl, HISTORY_GAMES, historyFloor, syncChessCom, type SyncFetch } from './chesscom';
 import archive from './fixtures/chesscom-archive.fixture.json';
 import pipelineFile from './fixtures/my-games.fixture.json';
 import { importGames } from './fixtures/load';
@@ -87,7 +87,7 @@ describe('sync from the phone', () => {
     expect(await db.games.count()).toBe(6);
     const stats = await getMeta<{ rapid: { rating: number } }>(db, 'chesscom.ratings');
     expect(stats!.rapid.rating).toBe(455);
-    expect(api.calls.map((c) => c.url)).toEqual([`${API}/stats`, `${API}/games/archives`, `${API}/games/2026/10`, `${API}/games/2026/11`]);
+    expect(api.calls.map((c) => c.url)).toEqual([`${API}/stats`, `${API}/games/archives`, `${API}/games/2026/11`, `${API}/games/2026/10`]); // the newest month first
   });
 
   it('a second sync sends ETags, re-reads only the two newest months and adds nothing', async () => {
@@ -96,7 +96,7 @@ describe('sync from the phone', () => {
     const api = fakeApi(months());
     const r = await syncChessCom(db, api.fetcher, ME, 2000);
     expect(r).toMatchObject({ status: 'ok', added: 0 });
-    expect(api.calls.map((c) => [c.url.split('/pub/player/fixture_learner/')[1], c.etag])).toEqual([['stats', null], ['games/archives', null], ['games/2026/10', 'a'], ['games/2026/11', 'b']]);
+    expect(api.calls.map((c) => [c.url.split('/pub/player/fixture_learner/')[1], c.etag])).toEqual([['stats', null], ['games/archives', null], ['games/2026/11', 'b'], ['games/2026/10', 'a']]);
   });
 
   it('never overwrites a game that already has an analysis; it only fills in whether the game was rated', async () => {
@@ -116,10 +116,54 @@ describe('sync from the phone', () => {
     const db = fresh();
     const limited = await syncChessCom(db, fakeApi(months(), { failAfter: 3 }).fetcher, ME, 1000);
     expect(limited.status).toBe('rate-limited');
-    expect(await db.games.count()).toBe(1);
+    expect(await db.games.count()).toBe(5); // the newest month was read before the limit
     const offline = await syncChessCom(db, async () => { throw new TypeError('Failed to fetch'); }, ME, 2000);
     expect(offline.status).toBe('offline');
-    expect(await db.games.count()).toBe(1);
+    expect(await db.games.count()).toBe(5);
+  });
+
+  describe('how much history a first read takes (ADR-070)', () => {
+    const NOW = Date.UTC(2026, 11, 2);
+    const paths = (api: ReturnType<typeof fakeApi>) => api.calls.map((c) => c.url.split('/games/')[1]).filter((x) => x && x !== 'archives');
+
+    it('the floor is the month eleven before this one', () => {
+      expect(historyFloor(NOW)).toBe('2026/01');
+      expect(historyFloor(Date.UTC(2026, 1, 15))).toBe('2025/03');
+    });
+
+    it('reads the last twelve months and no month before them', async () => {
+      const db = fresh();
+      const api = fakeApi({ '2024/06': { games: [], etag: 'x' }, '2025/12': { games: [], etag: 'y' }, '2026/01': { games: [], etag: 'z' }, ...months() });
+      await syncChessCom(db, api.fetcher, ME, NOW);
+      expect(paths(api)).toEqual(['2026/11', '2026/10', '2026/01']);
+    });
+
+    it('a month read before the rule existed is still read again when it is due', async () => {
+      const db = fresh();
+      await setMeta(db, 'chesscom.etags', { [`${API}/games/2024/06`]: 'x' });
+      await setMeta(db, 'chesscom.latestMonth', `${API}/games/2024/06`);
+      const api = fakeApi({ '2024/06': { games: [], etag: 'x2' }, ...months() });
+      await syncChessCom(db, api.fetcher, ME, NOW);
+      expect(paths(api)).toEqual(['2026/11', '2026/10', '2024/06']);
+    });
+
+    it('once the device holds 500 games no older month is begun, and a new month is still read', async () => {
+      const db = fresh();
+      const many = Array.from({ length: HISTORY_GAMES }, (_, i) => ({ ...(pipelineFile as { games: Record<string, unknown>[] }).games[0]!, id: `filler-${i}` }));
+      // The newest month is read first; then the device is full.
+      const first = fakeApi({ '2026/09': { games: [], etag: 'o' }, ...months() }, {});
+      const fetcher: SyncFetch = async (url, etag) => {
+        const r = await first.fetcher(url, etag);
+        if (url.endsWith('/games/2026/11')) await db.games.bulkPut(many as never);
+        return r;
+      };
+      await syncChessCom(db, fetcher, ME, NOW);
+      expect(paths(first)).toEqual(['2026/11']); // 2026/10 and 2026/09 were history and are left
+      // A month later: the new month holds new games and is read; the old ones are still left.
+      const later = fakeApi({ '2026/09': { games: [], etag: 'o' }, ...months(), '2026/12': { games: [], etag: 'n' } });
+      await syncChessCom(db, later.fetcher, ME, NOW + 86400e3);
+      expect(paths(later)).toEqual(['2026/12', '2026/11']);
+    });
   });
 
   it('reports an unknown username instead of failing silently', async () => {

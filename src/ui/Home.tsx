@@ -4,11 +4,12 @@
  * four signals has one colour wherever it appears (see ACCENTS in ./looks.ts); a tile's number
  * is the only bold thing in it, and its label is small, so headings and numbers do not compete.
  */
+import { isAdminLike } from '../account/role';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { href } from '../app/router';
 import { type Learner, useDb } from '../app/store';
-import { COURSE_SIZE } from '../content';
+import { courseSize } from '../content';
 import type { GameRecord } from '../games/types';
 import { learnedCount } from '../learn/labels';
 import { levelBefore } from '../metrics/metrics';
@@ -102,7 +103,7 @@ export function HomeTiles({ learner, games, now }: { learner: Learner; games: Ga
       </a>
       <a className="tile" data-testid="tile-course" href={href('learn')}>
         <span className="tile-label">Course</span>
-        <span className="tile-ring"><Ring done={learned} of={COURSE_SIZE} /><span className="tile-value is-course">{learned}<span className="tile-of"> / {COURSE_SIZE}</span></span></span>
+        <span className="tile-ring"><Ring done={learned} of={courseSize(isAdminLike())} /><span className="tile-value is-course">{learned}<span className="tile-of"> / {courseSize(isAdminLike())}</span></span></span>
         <span className="tile-sub">topics learned</span>
       </a>
       {rating && (

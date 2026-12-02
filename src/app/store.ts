@@ -1,7 +1,8 @@
 /** React bindings for the local database: live queries plus the derived learner state. */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { CONCEPTS } from '../content';
+import { isAdminLike } from '../account/role';
+import { topicsFor } from '../content';
 import type { TrainerDB } from '../db/db';
 import { packStatus, type PackStatus } from '../db/pack';
 import type { Attempt, GameJournalEntry, LessonEvent, ReviewState, SessionRecord } from '../db/types';
@@ -49,7 +50,8 @@ export function useLearner(): Learner {
       attempts: a,
       events: e,
       reviews: reviews ?? [],
-      statuses: conceptStatuses(CONCEPTS, e, a),
+      // The role is set before the database is opened and does not change while it is open.
+      statuses: conceptStatuses(topicsFor(isAdminLike()), e, a),
       level: estimateLevel(a, startLevel(a, chosenStart)),
       levelStart: startLevel(a, chosenStart),
       newToChess: chosenStart === LEVEL_STARTS.new,

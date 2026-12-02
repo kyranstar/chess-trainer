@@ -4,7 +4,7 @@ import { isAdminLike } from '../account/role';
 import { href, type Route } from '../app/router';
 import { type Learner, useDb, useDueReviews, useNow, usePool } from '../app/store';
 import { applyUci, positionFromFen, sanOf } from '../chess/rules';
-import { CONCEPT_BY_ID, COURSE_SIZE, LESSON_BY_ID, THEMES } from '../content';
+import { CONCEPT_BY_ID, courseSize, LESSON_BY_ID, THEMES } from '../content';
 import { getMeta } from '../db/db';
 import type { Attempt } from '../db/types';
 import { withdrawnControls } from '../games/sense';
@@ -172,7 +172,7 @@ export function ProgressHome({ learner }: { learner: Learner }) {
         <div className="ptiles" data-testid="overview-tiles">
           <div className="ptile is-streak" data-testid="overview-streak"><strong>{days}</strong><span>{days === 1 ? 'day' : 'days'} in a row{run && run.best > run.current ? `, best ${run.best}` : ''}</span></div>
           <a className="ptile is-level" data-testid="overview-level" href={href('progress/more/level')}><strong>{learner.level.level}</strong><span>puzzle level{week > 0 ? `, +${week} in a week` : ''}</span></a>
-          <a className="ptile is-course" data-testid="overview-course" href={href('learn')}><strong>{learned}<i> / {COURSE_SIZE}</i></strong><span>topics learned</span></a>
+          <a className="ptile is-course" data-testid="overview-course" href={href('learn')}><strong>{learned}<i> / {courseSize(isAdminLike())}</i></strong><span>topics learned</span></a>
         </div>
       )}
       {practised && four.length > 0 && (

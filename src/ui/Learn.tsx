@@ -2,7 +2,7 @@ import { isAdminLike } from '../account/role';
 import { type ReactNode, useMemo, useState } from 'react';
 import { go, href } from '../app/router';
 import { type Learner, useDb, useDueReviews, useNow, useOnline } from '../app/store';
-import { CONCEPT_BY_ID, COURSE_SIZE, LESSON_BY_ID, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from '../content';
+import { CONCEPT_BY_ID, courseSize, LESSON_BY_ID, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from '../content';
 import type { Concept, Lesson, LessonLink } from '../content/types';
 import { recordLessonEvent } from '../db/db';
 import { CHECK, type ConceptStatus, KPK_CHECK, needsRefresh, nextToLearn } from '../learn/curriculum';
@@ -102,7 +102,7 @@ export function LearnHome({ learner }: { learner: Learner }) {
     <div className="page course" data-testid="learn-home">
       <div className="course-head">
         <h1>Course</h1>
-        <p data-testid="learn-counts"><Ring done={learned} of={COURSE_SIZE} size={30} /><span><strong>{learned}</strong> of {COURSE_SIZE} learned</span></p>
+        <p data-testid="learn-counts"><Ring done={learned} of={courseSize(isAdminLike())} size={30} /><span><strong>{learned}</strong> of {courseSize(isAdminLike())} learned</span></p>
       </div>
       {!online && <p className="muted small">Offline: lessons that need a connection wait for one.</p>}
       {next && (

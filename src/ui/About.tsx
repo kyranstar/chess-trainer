@@ -101,13 +101,14 @@ export function WhatIsSaved() {
       </section>
       <section>
         <h2>Your Chess.com games</h2>
-        <p>If you give a Chess.com name, this device asks Chess.com for that player’s public games and ratings. They are analysed here, on the device. If you are signed in they are part of the copy saved to your account.</p>
+        <p>If you give a Chess.com name, this device asks Chess.com for that player’s public games and ratings. At first it reads the last twelve months, up to about 500 games, and after that each new game. They are analysed here, on the device. If you are signed in they are part of the copy saved to your account.</p>
       </section>
       <section>
         <h2>Where the chess comes from</h2>
         <p>The lessons are the words of two books: Edward Lasker, <cite>Chess and Checkers: The Way to Mastership</cite> (1918), and J. R. Capablanca, <cite>Chess Fundamentals</cite> (1921). Both are in the public domain in the United States, where this app is published.</p>
         <p>The positions are from the Lichess puzzle database, and the opening names and move counts from Lichess, all released into the public domain (CC0). Moves are checked by Stockfish (GPL-3.0), which runs on your device. The board is Lichess’s chessground and the pieces are by Colin M. L. Burnett (GPL). The typefaces are Atkinson Hyperlegible Next, Literata, Inter and Space Grotesk (SIL Open Font License).</p>
         <p>The app is free and its source is open: <a href={SOURCE_URL} target="_blank" rel="noreferrer">{SOURCE_URL.replace('https://', '')}</a>. It is not affiliated with Chess.com or Lichess.</p>
+        <p data-testid="about-contact">Questions, mistakes and requests: <a href={`${SOURCE_URL}/issues`} target="_blank" rel="noreferrer">write an issue on GitHub</a>. Issues are public, so leave out anything private.</p>
       </section>
       <DeleteAccount />
     </div>
