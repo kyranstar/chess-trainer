@@ -48,6 +48,7 @@
 - One clock for several positions, and the steps on "Your move" (ADR-073): `src/schedule/pace.test.ts` (where a run begins, the shared clock, a stale run, stepped answers out of the counts), `e2e/games.spec.ts` (a run of three on one clock; the two looking steps on an untimed position and "Now your move").
 - Missed moves in the day's practice (ADR-074): `e2e/games.spec.ts` (the practice part's own-game turns reach a missed move, which is answered and recorded with the day), `src/schedule/mix.test.ts` (the mix's shares follow its weights).
 - Practice and All statistics in the new layout (ADR-075): `e2e/home.spec.ts` (one filled block, the due line, four folding groups, under 1.5 screens; a measure as one line with its number and no chart, opening its own page).
+- Seven more lessons and a third source (ADR-076): the lesson gate (26 lessons `ok`, earlier evidence unchanged), `pipeline/tests` (the 1915 diagram reader; a wrong board and a joined sentence refused), `src/learn/notation.test.ts` (the 1915 notation, and the snapshot of every converted passage), `src/learn/pages.test.ts` (a sentence printed round a diagram shown as one, in exactly four places).
 
 ## Cost/security
 - Network capture verifies no personal data uploaded in local-only mode. No third-party credential collection, logs sanitized, HTTPS for static hosting.

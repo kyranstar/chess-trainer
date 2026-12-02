@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../content';
-import { LEAD_IN_MAX, lessonPages, pageOfStep } from './pages';
+import { joinBroken, LEAD_IN_MAX, lessonPages, pageOfStep } from './pages';
 
 describe('lesson pages (ADR-064): a page to read, or a question', () => {
   it.each(LESSONS.map((l) => [l.id, l] as const))('%s: every step is on exactly one page, and every board has a text', (_id, lesson) => {
@@ -35,6 +35,22 @@ describe('lesson pages (ADR-064): a page to read, or a question', () => {
     expect(pages[0]!.kind === 'read' && pages[0]!.figures.map((f) => f.caption)).toEqual(['Diagram 5']);
     expect(pages[1]).toMatchObject({ kind: 'read', steps: [1], leadInFor: 2 });
     expect(pages[2]).toMatchObject({ kind: 'ask', step: 2, leadIn: [] });
+  });
+
+  it('a sentence the e-text prints round a diagram is shown as one; a row of moves is never joined to its note (ADR-076)', () => {
+    expect(joinBroken(['White derives no advantage from being', 'the exchange to the good, for the Rook has no file.'])).toEqual(['White derives no advantage from being the exchange to the good, for the Rook has no file.']);
+    expect(joinBroken(['5. O - O', 'an indirect way of preventing 5...B x Kt'])).toEqual(['5. O - O', 'an indirect way of preventing 5...B x Kt']);
+    expect(joinBroken(['It is said.', 'and so on'])).toEqual(['It is said.', 'and so on']);
+    expect(joinBroken(['Giuoco Piano', '1. e4 e5'])).toEqual(['Giuoco Piano', '1. e4 e5']);
+    // In the lessons: exactly the four sentences the 1915 e-text splits, and nothing else.
+    const read = (id: string) => lessonPages(LESSONS.find((l) => l.id === id)!).flatMap((p) => (p.kind === 'read' ? p.paragraphs : []));
+    expect(read('lasker-mobility').some((p) => p.includes('derives no advantage from being the exchange to the good'))).toBe(true);
+    expect(read('lasker-caro-kann').some((p) => /prevent the opening of the . or . file/.test(p))).toBe(true);
+    expect(read('lasker-defender-removed').some((p) => p.includes('very frequently is, upset by'))).toBe(true);
+    expect(read('lasker-defender-forced-away').some((p) => p.includes('which occurs not infrequently in practical play'))).toBe(true);
+    let joins = 0;
+    for (const l of LESSONS) for (const s of l.steps) if (s.type === 'text') joins += s.paragraphs.length - joinBroken(s.paragraphs).length;
+    expect(joins).toBe(4);
   });
 
   it('captions say what the position is', () => {

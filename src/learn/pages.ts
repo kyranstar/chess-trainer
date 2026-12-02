@@ -40,6 +40,24 @@ function figure(step: PositionStep, index: number): Figure {
 const names = (paragraphs: string[], diagram: number | undefined) =>
   diagram !== undefined && paragraphs.some((p) => new RegExp(`Diagram ${diagram}\\b`).test(p));
 
+/**
+ * A sentence the e-text prints in two pieces, with a diagram between them, is shown as the
+ * one sentence it is in the book (ADR-076). The pieces are stored apart because each must be
+ * found word for word in the source; nothing is added but the space between them. Told apart
+ * from a new paragraph by how it reads: the first piece ends on a word in lower case with no
+ * stop after it, and the second begins in lower case. A row of moves ("5. O - O") is not such
+ * a piece.
+ */
+export function joinBroken(paragraphs: string[]): string[] {
+  const out: string[] = [];
+  for (const p of paragraphs) {
+    const prev = out[out.length - 1];
+    if (prev !== undefined && /[a-z]{2}$/.test(prev.trimEnd()) && /^[a-z]/.test(p.trimStart())) out[out.length - 1] = `${prev.trimEnd()} ${p.trimStart()}`;
+    else out.push(p);
+  }
+  return out;
+}
+
 export function lessonPages(lesson: Lesson): LessonPage[] {
   const steps = lesson.steps;
   const pages: LessonPage[] = [];
@@ -103,7 +121,7 @@ export function lessonPages(lesson: Lesson): LessonPage[] {
     }
   }
   for (const p of pages) if (p.kind === 'read') p.steps.sort((a, b) => a - b);
-  return pages;
+  return pages.map((p) => (p.kind === 'read' ? { ...p, paragraphs: joinBroken(p.paragraphs) } : p));
 }
 
 /** The page that holds a step: where saved progress (a step index) opens. */
