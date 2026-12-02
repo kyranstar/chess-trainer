@@ -41,6 +41,26 @@
       "accessRequirement": "none",
       "onlineRequired": false,
       "lastReviewedAt": "2026-11-10"
+    },
+    {
+      "id": "lasker-chess-strategy-1915",
+      "title": "Chess Strategy",
+      "author": "Edward Lasker, translated by J. du Mont",
+      "provider": "Project Gutenberg",
+      "url": "https://www.gutenberg.org/ebooks/5614",
+      "sourceType": "book",
+      "permission": "public-domain-reviewed",
+      "licenseUrl": "https://www.gutenberg.org/policy/permission.html",
+      "licenseNotes": "English translation by J. du Mont of the second edition, published 1915: public domain in the United States (published before 1931). Edward Lasker died in 1981, so the text is NOT yet public domain in life+70 jurisdictions; the translator's own term in those countries is separate and was not checked. Excerpts are stored without Project Gutenberg branding.",
+      "jurisdiction": "US",
+      "contentVersion": "Project Gutenberg eBook #5614, text file sha256 2746ab9364067ce9332aeff8242dc9f7c8592eee53836ed73179990478c6cbdb",
+      "localFile": "pg5614.txt",
+      "fetchUrl": "https://www.gutenberg.org/cache/epub/5614/pg5614.txt",
+      "sha256": "2746ab9364067ce9332aeff8242dc9f7c8592eee53836ed73179990478c6cbdb",
+      "teachingLevel": "improving beginner to club player",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-02"
     }
   ]
 }
