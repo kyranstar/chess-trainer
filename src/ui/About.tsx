@@ -7,6 +7,7 @@
  * It is the one place these facts are stated; when what is stored or counted changes, this
  * page changes with it (the counted fields are listed in src/account/types.ts, `UsageDay`).
  */
+import { APPCHECK_SITE_KEY } from '../account/service';
 import { useState } from 'react';
 import { useAccount } from '../account/context';
 import { href } from '../app/router';
@@ -97,6 +98,10 @@ export function WhatIsSaved() {
         <p>For everyone, signed in or not, the app keeps one small record a day: that it was opened, how many positions were answered and lesson steps done, sessions started and finished, minutes, how far the tour got, whether it runs from the Home Screen or in a browser, the kind of device, whether a Chess.com name is linked, the app’s version, the first day this device was counted, and a short random code for this copy of the app.</p>
         <p>Never positions, moves or games, and never your Chess.com name. Without an account the record is kept under a random id that Google’s sign-in service makes for this browser. If you sign in later, the earlier counts are joined to your account. Counts are deleted after a year.</p>
         <p>GitHub, which serves the app, and Google see your internet address, as any website does. Kyran does not.</p>
+        {APPCHECK_SITE_KEY && (
+          // Said only in a build where it is switched on (ADR-077).
+          <p data-testid="about-appcheck">So that a script cannot fill the app’s storage or its counts, Google’s reCAPTCHA checks in the background that requests come from this app in a real browser. It asks you nothing. When you are online it loads a script from Google, which may set a cookie of its own.</p>
+        )}
         <DeleteCounts />
       </section>
       <section>

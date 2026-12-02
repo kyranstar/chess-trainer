@@ -13,12 +13,16 @@ export const CONCEPT_BY_ID = new Map(CONCEPTS.map((c) => [c.id, c]));
 export const COURSE: Concept[] = CONCEPTS.filter((c) => !c.audience);
 export const COURSE_SIZE = COURSE.length;
 /**
- * The two topics of the area "Repertoire" are the owner's own openings, taught by courses he
- * pays for on Chessreps. For anyone else they were two rows whose main button opened a paid
- * course for openings they may not play, so they are shown to the owner only (ADR-070).
+ * The topics a person is shown. The two of the area "Repertoire" (the Italian Game, meeting the
+ * Caro-Kann) were the owner's alone from ADR-070, when all they offered anyone else was a
+ * button to a course he pays for. Since ADR-076 each has a lesson from a public-domain book,
+ * and the owner opened them to everyone (ADR-077). The links to his paid courses stay his
+ * (see `linksFor`).
  */
-export const OWN_REPERTOIRE_AREA = 'Repertoire';
-export const topicsFor = (adminLike: boolean): Concept[] => (adminLike ? CONCEPTS : CONCEPTS.filter((c) => c.area !== OWN_REPERTOIRE_AREA));
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const topicsFor = (_adminLike: boolean): Concept[] => CONCEPTS;
+/** The lessons on other sites a person is shown for a topic: the owner's paid courses are his alone. */
+export const linksFor = (c: Concept, adminLike: boolean): Concept['links'] => (adminLike ? c.links : c.links.filter((l) => l.sourceId !== 'chessreps'));
 /** How many topics the course has for this person. */
 export const courseSize = (adminLike: boolean): number => topicsFor(adminLike).filter((c) => !c.audience).length;
 export const LESSONS: Lesson[] = Object.values(lessonModules);

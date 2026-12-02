@@ -14,6 +14,7 @@
  * sent; an anonymous user is "signed out" to the rest of the app.
  */
 import { type FirebaseOptions, initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   type Auth, browserPopupRedirectResolver, connectAuthEmulator, deleteUser, getRedirectResult, GoogleAuthProvider,
   indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, type Persistence, signInAnonymously, signInWithPopup, signInWithRedirect, signOut, type User,
@@ -33,6 +34,13 @@ export interface FirebaseSetup {
   emulators?: { auth: string; firestoreHost: string; firestorePort: number };
   /** Tests: where the session is kept (with the emulators it is otherwise kept in memory only). */
   persistence?: Persistence;
+  /** The App Check site key (reCAPTCHA v3); absent, App Check is off (ADR-077). */
+  appCheckKey?: string;
+}
+
+/** App Check runs in the published app when a key was built in, never against the emulators. */
+export function appCheckWanted(setup: Pick<FirebaseSetup, 'appCheckKey' | 'emulators'>): boolean {
+  return !!setup.appCheckKey && !setup.emulators;
 }
 
 const ACCESS_KEY = 'ct.access';
@@ -98,6 +106,17 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 export function firebaseAccountService(setup: FirebaseSetup): AccountService & { auth: Auth; fs: Firestore } {
   const app = initializeApp(setup.config, setup.name);
+  // App Check (ADR-077): Google's servers are told that a request comes from this app in a real
+  // browser, so that a script cannot fill the storage or the daily counts. It must be set up
+  // before the first request. A failure here (a blocker, no connection) never stops the app:
+  // until the owner switches enforcement on, requests without it are still served.
+  if (appCheckWanted(setup)) {
+    try {
+      initializeAppCheck(app, { provider: new ReCaptchaV3Provider(setup.appCheckKey!), isTokenAutoRefreshEnabled: true });
+    } catch {
+      // Left off for this visit.
+    }
+  }
   const auth = initializeAuth(app, setup.emulators
     ? { persistence: setup.persistence ?? inMemoryPersistence }
     // No popup/redirect resolver here: given one, Firebase loads its helper frame from the network

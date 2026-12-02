@@ -162,7 +162,7 @@ test('someone new to chess: the tour asks once, the rules are the first lessons,
   await expect(page.locator('.concept-group h2').first()).toHaveText('The rules');
   await expect(page.getByTestId('learn-next')).toBeVisible();
   await expect(page.locator('.up-next')).toContainText('The board and the men');
-  await expect(page.getByTestId('learn-counts')).toContainText('of 27 learned'); // the owner's two repertoire topics are his alone (ADR-070)
+  await expect(page.getByTestId('learn-counts')).toContainText('of 29 learned');
 
   // The day: the lesson, in the book's words, page by page.
   await page.goto('./#/today');
@@ -728,13 +728,16 @@ test('a member sees none of the owner things', async ({ page }) => {
   await openApp(page, '#/practice/openings');
   await page.getByTestId('openings-more').locator('summary').click();
   await expect(page.getByTestId('course-row')).toHaveCount(0);
-  // The owner's two openings, taught by courses he pays for, are not topics of anyone else's course (ADR-070).
+  // The two opening topics are everyone's since each has a lesson from a public-domain book
+  // (ADR-077; they were the owner's alone, ADR-070). The links to the courses he pays for are still his.
   await openApp(page, '#/learn');
-  await expect(page.getByTestId('learn-counts')).toContainText('of 27 learned');
+  await expect(page.getByTestId('learn-counts')).toContainText('of 29 learned');
   for (const g of await page.getByTestId('course-group').all()) if ((await g.getAttribute('open')) === null) await g.locator('summary').click();
-  await expect(page.getByTestId('learn-home')).toContainText('Opening principles');
-  await expect(page.getByTestId('learn-home')).not.toContainText('The Italian Game as White');
-  await expect(page.getByTestId('learn-home')).not.toContainText('Caro-Kann');
+  await expect(page.getByTestId('learn-home')).toContainText('The Italian Game as White');
+  await expect(page.getByTestId('learn-home')).toContainText('Meeting the Caro-Kann as White');
+  await openApp(page, '#/learn/opening.italian');
+  await expect(page.getByTestId('start-lesson').first()).toHaveText('Start the lesson');
+  await expect(page.locator('.page')).not.toContainText('Chessreps');
   await page.goto('./#/admin');
   await expect(page.getByTestId('greeting')).toBeVisible();
 });
@@ -756,6 +759,9 @@ test('the admin keeps the owner things', async ({ page }) => {
   await expect(page.getByTestId('learn-counts')).toContainText('of 29 learned');
   for (const g of await page.getByTestId('course-group').all()) if ((await g.getAttribute('open')) === null) await g.locator('summary').click();
   await expect(page.getByTestId('learn-home')).toContainText('The Italian Game as White');
+  // His paid courses are still linked for him.
+  await openApp(page, '#/learn/opening.italian');
+  await expect(page.locator('.page')).toContainText('Chessreps');
 });
 
 test('unlinking Chess.com from the account page', async ({ page }) => {

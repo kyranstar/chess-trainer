@@ -5,7 +5,7 @@
  * minute or more. The last answer kept on the device must come first.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { firebaseAccountService } from './firebase';
+import { appCheckWanted, firebaseAccountService } from './firebase';
 import type { Access } from './types';
 
 const store = new Map<string, string>();
@@ -50,5 +50,14 @@ describe('opening on the answer kept on this device', () => {
       });
     });
     expect(first.kind).toBe('signed-out');
+  });
+});
+
+describe('App Check (ADR-077)', () => {
+  it('is off unless a site key was built in, and never runs against the emulators', () => {
+    expect(appCheckWanted({})).toBe(false);
+    expect(appCheckWanted({ appCheckKey: '' })).toBe(false);
+    expect(appCheckWanted({ appCheckKey: 'site-key' })).toBe(true);
+    expect(appCheckWanted({ appCheckKey: 'site-key', emulators: { auth: 'http://127.0.0.1:9099', firestoreHost: '127.0.0.1', firestorePort: 8080 } })).toBe(false);
   });
 });

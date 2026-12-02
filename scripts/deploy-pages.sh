@@ -22,13 +22,15 @@ cd "$ROOT"
 #                     published app has Google sign-in and invites; without it, it runs with no accounts)
 #                     REVIEW_REPO=<owner/name of your private repository for backup copies> (optional;
 #                     only fills in the field under "Private copy for review"; no token is ever built in)
+#                     APPCHECK_SITE_KEY=<the reCAPTCHA v3 site key registered under App Check> (optional,
+#                     ADR-077: a public value; with it the app proves to Firebase that requests come from it)
 # No Chess.com name is built in any more (ADR-063): each account links its own.
 [ -f "$ROOT/data/deploy.env" ] && . "$ROOT/data/deploy.env"
 rm -rf "$OUT" && mkdir -p "$OUT"
 # Built straight into data/deploy so dist/ (which the tests serve) never holds a personalised build.
 npx tsc --noEmit
 # VITE_PUBLIC_URL: where this build is published, for the share button and for what a shared link shows (ADR-066).
-VITE_BUILD="$(git rev-parse --short HEAD)" VITE_PUBLIC_URL="https://$OWNER.github.io/$REPO/" VITE_FIREBASE_CONFIG="${FIREBASE_CONFIG:-}" VITE_REVIEW_REPO="${REVIEW_REPO:-}" npx vite build --outDir "$OUT" --emptyOutDir
+VITE_BUILD="$(git rev-parse --short HEAD)" VITE_PUBLIC_URL="https://$OWNER.github.io/$REPO/" VITE_FIREBASE_CONFIG="${FIREBASE_CONFIG:-}" VITE_APPCHECK_SITE_KEY="${APPCHECK_SITE_KEY:-}" VITE_REVIEW_REPO="${REVIEW_REPO:-}" npx vite build --outDir "$OUT" --emptyOutDir
 git archive --format=tar.gz --prefix=chess-trainer/ -o "$OUT/source.tar.gz" HEAD
 touch "$OUT/.nojekyll"
 cat > "$OUT/README.md" <<TXT

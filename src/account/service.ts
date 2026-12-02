@@ -8,6 +8,12 @@
 import type { AccountService } from './types';
 
 export const FIREBASE_CONFIG: string = (import.meta.env?.VITE_FIREBASE_CONFIG as string | undefined) ?? '';
+/**
+ * The site key of the App Check provider (reCAPTCHA v3), when the owner has made one (ADR-077).
+ * A public value: it is in the page of every site that uses reCAPTCHA. Empty: App Check is off
+ * and nothing of Google's but sign-in and storage is loaded.
+ */
+export const APPCHECK_SITE_KEY: string = (import.meta.env?.VITE_APPCHECK_SITE_KEY as string | undefined) ?? '';
 
 let service: Promise<AccountService | null> | null = null;
 
@@ -15,7 +21,7 @@ export function getAccountService(): Promise<AccountService | null> {
   service ??= (async () => {
     if (FIREBASE_CONFIG) {
       const { firebaseAccountService } = await import('./firebase');
-      return firebaseAccountService({ config: JSON.parse(FIREBASE_CONFIG) });
+      return firebaseAccountService({ config: JSON.parse(FIREBASE_CONFIG), appCheckKey: APPCHECK_SITE_KEY || undefined });
     }
     let fake = false;
     try {

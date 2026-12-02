@@ -2,7 +2,7 @@ import { isAdminLike } from '../account/role';
 import { type ReactNode, useMemo, useState } from 'react';
 import { go, href } from '../app/router';
 import { type Learner, useDb, useDueReviews, useNow, useOnline } from '../app/store';
-import { CONCEPT_BY_ID, courseSize, LESSON_BY_ID, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from '../content';
+import { CONCEPT_BY_ID, courseSize, LESSON_BY_ID, LINK_PROVIDERS, linksFor, SOURCE_BY_ID, THEMES } from '../content';
 import type { Concept, Lesson, LessonLink } from '../content/types';
 import { recordLessonEvent } from '../db/db';
 import { CHECK, type ConceptStatus, KPK_CHECK, needsRefresh, nextToLearn } from '../learn/curriculum';
@@ -212,7 +212,9 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
         : local.length === 1 ? (finished.has(l.id) ? 'Read the lesson again' : 'Start the lesson') : `${finished.has(l.id) ? 'Read again: ' : ''}${l.title}`}
     </button>
   );
-  const firstLink = concept.links[0];
+  // Lessons on other sites: the owner's paid courses are shown to him only (ADR-077).
+  const links = linksFor(concept, isAdminLike());
+  const firstLink = links[0];
   const linkButton = firstLink && (
     <a key="link" className="button primary big" data-testid="open-link-main" href={firstLink.url} target="_blank" rel="noreferrer" onClick={() => void open(firstLink)}>Open the lesson on {providerName(firstLink)}</a>
   );
@@ -250,12 +252,12 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
       <div className="actions stack">{actions}</div>
       {status.lastCheck && <p className="muted small" data-testid="last-check">Last test: {status.lastCheck.passed ? 'passed' : 'not passed'}{status.lastCheck.total ? ` (${status.lastCheck.correct} of ${status.lastCheck.total})` : ''}.</p>}
 
-      {concept.links.length > 0 && (
+      {links.length > 0 && (
         <details className="more" open={local.length === 0 || !!opened || openedBefore} data-testid="more-lessons">
           <summary>More lessons{online ? '' : ' (need a connection)'}</summary>
           <p className="muted small">These open on another site. Mark one finished yourself when you come back.</p>
           {!online && <p className="note" data-testid="offline-links">You are offline. These lessons need a connection.</p>}
-          {concept.links.map((l) => (
+          {links.map((l) => (
             <div className="resource" key={l.url}>
               <p className="resource-title">{l.title}</p>
               <p className="muted">{providerName(l)}{l.author ? `, ${l.author}` : ''}{l.level ? `, level ${l.level}` : ''}. {l.access[0]!.toUpperCase()}{l.access.slice(1)}.{l.note && isAdminLike() ? ` ${l.note}` : ''}</p>

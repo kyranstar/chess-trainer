@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyUci, fenOf, positionFromFen } from '../chess/rules';
-import { CONCEPT_BY_ID, CONCEPTS, COURSE, courseSize, lessonAlternatives, LESSONS, LINK_PROVIDERS, SOURCE_BY_ID, THEMES, topicsFor } from './index';
+import { CONCEPT_BY_ID, CONCEPTS, COURSE, courseSize, lessonAlternatives, LESSONS, LINK_PROVIDERS, linksFor, SOURCE_BY_ID, THEMES, topicsFor } from './index';
 
 describe('curated content', () => {
   it('has a concept catalogue with unique ids and resolvable prerequisites', () => {
@@ -88,14 +88,16 @@ describe('curated content', () => {
     expect(step.type === 'try' && lessonAlternatives(dev.id, idx + 1, step.fen).map((a) => a.uci)).toContain('g8f6');
   });
 
-  it('the owner\'s two repertoire topics are in his course and in nobody else\'s (ADR-070)', () => {
-    expect(topicsFor(true)).toHaveLength(CONCEPTS.length);
-    const hidden = CONCEPTS.filter((c) => !topicsFor(false).includes(c)).map((c) => c.id);
-    expect(hidden).toEqual(['opening.italian', 'opening.caro-kann-white']);
+  it('the two opening topics are in everyone\'s course since each has a public-domain lesson; the links to the owner\'s paid courses stay his (ADR-077)', () => {
+    expect(topicsFor(false)).toHaveLength(CONCEPTS.length);
     expect(courseSize(true)).toBe(29);
-    expect(courseSize(false)).toBe(27);
-    // Nothing a member is taught waits on a topic they are not shown.
-    for (const c of topicsFor(false)) expect(c.prereqs.filter((p) => hidden.includes(p))).toEqual([]);
+    expect(courseSize(false)).toBe(29);
+    for (const id of ['opening.italian', 'opening.caro-kann-white']) {
+      const c = CONCEPT_BY_ID.get(id)!;
+      expect(c.localLessons.length, id).toBeGreaterThan(0);
+      expect(linksFor(c, true).some((l) => l.sourceId === 'chessreps'), id).toBe(true);
+      expect(linksFor(c, false).some((l) => l.sourceId === 'chessreps'), id).toBe(false);
+    }
   });
 
   it('the first concepts of the curriculum can be studied with no connection', () => {
