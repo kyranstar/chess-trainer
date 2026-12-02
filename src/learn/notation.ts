@@ -4,7 +4,8 @@
  * books); what is shown is converted here.
  *
  * Two old styles: Lasker (1918) names squares as today but writes the piece and a dash ("Kt-f3",
- * "P-e4", "Pxe5"); Capablanca (1921) uses descriptive notation ("Kt - K B 3", "P x P").
+ * "P-e4", "Pxe5"); Capablanca (1921) uses descriptive notation ("Kt - K B 3", "P x P"), and so does
+ * the English translation of Lasker's Chess Strategy (1915: "Kt-KB3", "PxP", "R X B").
  *
  * The rule that keeps it honest (ADR-064: a first version placed moves wherever they happened to
  * fit and wrote wrong chess): a move is placed only in the position the text is narrating — the
@@ -27,8 +28,8 @@ const ROLE: Record<string, Role> = { K: 'king', Q: 'queen', R: 'rook', B: 'bisho
 const DESC_FILES: Record<string, number[]> = { QR: [0], QKt: [1], QB: [2], Q: [3], K: [4], KB: [5], KKt: [6], KR: [7], R: [0, 7], Kt: [1, 6], B: [2, 5] };
 
 type Spec =
-  | { kind: 'castle'; long: boolean }
-  | { kind: 'move'; role: Role; capture: boolean; to?: number; files?: number[]; rank?: number; captured?: Role; capturedFiles?: number[] };
+  | { kind: 'castle'; long?: boolean }
+  | { kind: 'move'; role: Role; capture: boolean; from?: number; to?: number; files?: number[]; rank?: number; captured?: Role; capturedFiles?: number[] };
 
 interface Found {
   start: number;
@@ -39,16 +40,20 @@ interface Found {
   marks: string;
   /** Lasker only: the move written today from its text alone, when no position places it. */
   plain?: string;
+  /** Words of the book's check mark that are kept after the move ("double ch" is shown as "+ double check"). */
+  tail?: string;
 }
 
 const LASKER = /\b(Kt|[KQRBP])([a-h][1-8])?\s?([-x])\s?([a-hA-H])([1-8])(?: ?(\+\/-|\+\+|\+|#))?([?!]*)/g;
-const DESCRIPTIVE = /\b(Kt|[KQRBP]) ?([-x]) ?(?:((?:[KQ] ?)?(?:Kt|[BR])?) ?([1-8])|((?:[KQ] ?)?(?:Kt|[BR])? ?)(Kt|[KQRBP])(?![a-z]))((?: ?ch)?)([?!]*)/g;
+const DESCRIPTIVE = /\b(Kt|[KQRBP]) ?([-xX]) ?(?:((?:[KQ] ?)?(?:Kt|[BR])?) ?([1-8])|((?:[KQ] ?)?(?:Kt|[BR])? ?)(Kt|[KQRBP])(?=ch\b|(?![a-z])))((?: ?(?:double )?ch)?)([?!]*)/g;
 /** What may stand between two moves of one list: punctuation, asides in brackets, and the words for check and mate. */
 function listGap(gap: string): boolean {
   return /^[\s,;.:]*$/.test(gap.replace(/\([^()]*\)/g, '').replace(/\b(?:double check|discovered check|check|mate|checkmate|ch)\b/gi, ''));
 }
 
 const CASTLE = /\b([oO0]) ?- ?\1( ?- ?\1)?(\+)?([?!]*)/g;
+/** The 1915 translation writes the word in its move lists: "7. Castles", "Castles QR". Without a side, either. */
+const CASTLES_WORD = /\bCastles(?: ([KQ])R)?\b([?!]*)/g;
 
 function find(text: string, dialect: 'lasker' | 'descriptive'): Found[] {
   const out: Found[] = [];
@@ -62,22 +67,24 @@ function find(text: string, dialect: 'lasker' | 'descriptive'): Found[] {
       // "+/-" and "#" are this text's marks for mate; "++" its double check or mate.
       const check = m[6] === '#' || m[6] === '+/-' ? '++' : (m[6] ?? '');
       const plain = m[1] === 'P' ? (capture ? (origin ? `${origin[0]}x${sq}` : undefined) : sq) : `${m[1] === 'Kt' ? 'N' : m[1]}${origin ?? ''}${capture ? 'x' : ''}${sq}`;
-      out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role: ROLE[m[1]!]!, capture, to: parseSquare(sq)! }, check, marks: m[7] ?? '', plain });
+      out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role: ROLE[m[1]!]!, capture, to: parseSquare(sq)!, ...(origin ? { from: parseSquare(origin)! } : {}) }, check, marks: m[7] ?? '', plain });
     }
   } else {
+    for (const m of text.matchAll(CASTLES_WORD)) out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'castle', ...(m[1] ? { long: m[1] === 'Q' } : {}) }, check: '', marks: m[2] ?? '' });
     for (const m of text.matchAll(DESCRIPTIVE)) {
       const role = ROLE[m[1]!]!;
-      const capture = m[2] === 'x';
-      const check = m[7]?.trim() === 'ch' ? '+' : '';
+      const capture = m[2] !== '-';
+      const check = m[7]?.trim().endsWith('ch') ? '+' : '';
+      const tail = m[7]?.includes('double') ? ' double check' : undefined;
       if (m[4]) {
         const files = DESC_FILES[(m[3] ?? '').replace(/\s+/g, '')];
         if (!files) continue;
         // General advice ("avoid P - K R 3") is written from White's side, as books write it.
         const plain = role === 'pawn' && !capture && files.length === 1 ? `${'abcdefgh'[files[0]!]}${m[4]}` : undefined;
-        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, files, rank: Number(m[4]) }, check, marks: m[8] ?? '', plain });
+        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, files, rank: Number(m[4]) }, check, marks: m[8] ?? '', plain, tail });
       } else if (capture && m[6]) {
         const q = (m[5] ?? '').replace(/\s+/g, '');
-        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, captured: ROLE[m[6]]!, capturedFiles: q ? DESC_FILES[q] : undefined }, check, marks: m[8] ?? '' });
+        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, captured: ROLE[m[6]]!, capturedFiles: q ? DESC_FILES[q] : undefined }, check, marks: m[8] ?? '', tail });
       }
     }
   }
@@ -100,11 +107,13 @@ function fits(pos: Chess, m: NormalMove, spec: Spec): boolean {
   const piece = pos.board.get(m.from)!;
   const target = pos.board.get(m.to);
   const castle = piece.role === 'king' && (Math.abs(squareFile(m.to) - squareFile(m.from)) > 1 || (target?.color === piece.color && target.role === 'rook'));
-  if (spec.kind === 'castle') return castle && (squareFile(m.to) < squareFile(m.from)) === spec.long;
+  if (spec.kind === 'castle') return castle && (spec.long === undefined || (squareFile(m.to) < squareFile(m.from)) === spec.long);
   if (castle || piece.role !== spec.role) return false;
   const enPassant = piece.role === 'pawn' && squareFile(m.to) !== squareFile(m.from) && !target;
   const captured: Role | undefined = enPassant ? 'pawn' : target && target.color !== piece.color ? target.role : undefined;
   if (spec.capture !== !!captured) return false;
+  // "Ra1-d1": the book names the square the piece comes from.
+  if (spec.from !== undefined && m.from !== spec.from) return false;
   if (spec.to !== undefined) return m.to === spec.to;
   if (spec.captured) return captured === spec.captured && (!spec.capturedFiles || spec.capturedFiles.includes(squareFile(m.to)));
   const rank = piece.color === 'white' ? spec.rank! - 1 : 8 - spec.rank!;
@@ -133,7 +142,7 @@ const PROSE_SIDE: { lesson: string; phrase: string; side: 'white' | 'black' }[] 
 ];
 
 /**
- * Two places where the book's words cannot be rewritten mechanically, read once (ADR-064), each
+ * Places where the book's words cannot be rewritten mechanically, read once (ADR-064), each
  * checked by a test against its position:
  *  - "R-e8" where both Black rooks can go to e8: today's notation must say which; the f-rook, the
  *    one that goes to e8 in such positions (the a-rook keeps its file);
@@ -198,7 +207,7 @@ const cache = new WeakMap<Lesson, { lesson: Lesson; unresolved: Unresolved[]; pl
 export function modernLesson(lesson: Lesson): { lesson: Lesson; unresolved: Unresolved[]; placed: Placed[] } {
   const hit = cache.get(lesson);
   if (hit) return hit;
-  const dialect = lesson.sourceId.startsWith('capablanca') ? 'descriptive' : 'lasker';
+  const dialect = lesson.sourceId.startsWith('capablanca') || lesson.sourceId === 'lasker-chess-strategy-1915' ? 'descriptive' : 'lasker';
   const anchors = lesson.steps.flatMap((s) => (s.type === 'text' ? [] : [s.fen, ...('diagramFen' in s && typeof s.diagramFen === 'string' ? [s.diagramFen] : [])]));
   let line = new Map<number, Chess>([[0, fromFen(START)!]]);
   let cur = 0;
@@ -214,7 +223,7 @@ export function modernLesson(lesson: Lesson): { lesson: Lesson; unresolved: Unre
     let last = 0;
     let lastPlacedEnd: number | null = null;
     // "Qxe4 mate": where the book writes the word, the sign is not added as well.
-    const written = (san: string, f: Found) => (/^\s*(?:mate|checkmate)\b/i.test(text.slice(f.end)) ? san.replace(/[+#]$/, '') : san) + f.marks;
+    const written = (san: string, f: Found) => (/^\s*(?:mate|checkmate)\b/i.test(text.slice(f.end)) ? san.replace(/[+#]$/, '') : san) + f.marks + (f.tail ?? '');
     let lastTokenEnd: number | null = null;
     found.forEach((f) => {
       // In a move list ("(2) Rxe8+, Qg8;") a move is a game move, never a move named in a sentence.
