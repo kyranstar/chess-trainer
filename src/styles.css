@@ -774,6 +774,11 @@ button.tour-choice .muted { font-weight: 400; }
 .keep-card { display: flex; flex-direction: column; gap: 0.6rem; }
 .keep-card p { margin: 0; }
 .summary .keep-card { margin-top: 1rem; }
+.account-link.is-guest { width: auto; border-radius: 999px; padding: 0 1rem; font-size: 0.95rem; white-space: nowrap; }
+.next-step { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 0.9rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; }
+.next-step p { margin: 0; }
+.next-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.9rem; }
+.next-step-actions button.link { min-height: 2.75rem; }
 .keep-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; margin: 0; color: var(--muted); font-size: 0.95rem; }
 .keep-line button.link.quiet { color: var(--muted); }
 .account-link svg { display: block; }

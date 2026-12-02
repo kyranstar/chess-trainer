@@ -51,5 +51,8 @@ The invite list is gone. A new device opens on a welcome screen and a tour of th
 ## An easier start — BUILT 2026-12-01 (ADR-067, owner request)
 A new person starts at a puzzle level of 800 (or what they say on the way in) and the ladder climbs in large steps until the level is known; a topic's test follows the level down to the bottom of the pack, says what it is, waits to be begun and brings its lesson back when it was not passed; a missed pawn ending is shown on the board and can be tried again in a test; a session ends with one harder position. Levels already worked out are not moved. Open, as separate projects in this order: Lichess games for people who do not play on Chess.com; text at 200% and contrast on the dark looks; the board for a screen reader; lessons for children and for readers of other languages.
 
+## Signing in asked for on the way in — BUILT 2026-12-01 (ADR-068, owner request)
+The tour asks for a Google sign-in as its fourth screen (skippable), Chess.com follows it and never blocks, and a guest's Today says "Sign in" in the corner and shows one next step from the first day. Not verified by the builder: a real sign-in by redirect on a phone from the tour.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

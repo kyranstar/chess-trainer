@@ -29,6 +29,11 @@ export const GUEST_KEY = 'ct.guest';
 export const GUEST_DB_KEY = 'ct.guestDb';
 /** '1' once the tour was finished or left on this device. */
 export const TOUR_KEY = 'ct.tour';
+/**
+ * Set when someone signs in from the tour's own step (ADR-068): the tour's last question, Chess.com, is
+ * asked once the account is open. Signing in leaves the page on a phone (a redirect), so it cannot be kept in memory.
+ */
+export const AFTER_SIGN_IN_KEY = 'ct.afterSignIn';
 /** The database an account uses on this device when it is not the one named after it (an adopted guest's). */
 export const dbKey = (uid: string): string => `ct.db.${uid}`;
 export const guestDbName = (id: string): string => `${LEGACY_DB}:guest-${id}`;

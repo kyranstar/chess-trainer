@@ -20,8 +20,8 @@ import { WhatIsSaved } from '../ui/About';
 import { applyLook, isLookId, LOOK_SETTING } from '../ui/looks';
 import { AccountContext, type AccountInfo } from './context';
 import { hasNoPractice, pullCopy } from './copy';
-import { accountToGuest, currentGuestDb, dbNameFor, deviceStorage, GUEST_KEY, guestDbName, inferUsername, startGuest, takeGuest, TOUR_KEY } from './device';
-import { AccessError, Blocked, Restoring, Splash } from './Onboarding';
+import { accountToGuest, AFTER_SIGN_IN_KEY, currentGuestDb, dbNameFor, deviceStorage, GUEST_KEY, guestDbName, inferUsername, startGuest, takeGuest, TOUR_KEY } from './device';
+import { AccessError, Blocked, LinkChessCom, Restoring, Splash } from './Onboarding';
 import { setRole } from './role';
 import { getAccountService } from './service';
 import { Tour, Welcome } from './Tour';
@@ -95,6 +95,28 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   const [touring, setTouring] = useState<TrainerDB | null>(null);
   /** "What is saved", read from the welcome screen before anything else. */
   const [about, setAbout] = useState(() => window.location.hash.startsWith('#/about'));
+  /**
+   * Someone signed in from the tour (ADR-068): Chess.com, the tour's last question, is asked
+   * once the account is open, unless the account already has a name linked. The mark is read
+   * when the account opens, not when the page loads: with a popup the page never reloads.
+   */
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const [, askedAt] = useState(0);
+  const marked = () => {
+    try {
+      return store.getItem(AFTER_SIGN_IN_KEY) === 'chesscom';
+    } catch {
+      return false;
+    }
+  };
+  const asked = () => {
+    try {
+      store.removeItem(AFTER_SIGN_IN_KEY);
+    } catch {
+      // Storage refused: nothing was kept either.
+    }
+    askedAt((n) => n + 1);
+  };
   /** Opening the account's or the guest's database failed. */
   const [openError, setOpenError] = useState<string | null>(null);
   /** Bumped when the device's storage changed under this component (a deleted account made a guest). */
@@ -133,6 +155,21 @@ function Accounts({ service, children }: { service: AccountService; children: Re
     })();
   }, [access, opened, store]);
 
+  const openedAccount = opened && opened.who !== GUEST && opened.phase === 'ready' ? opened : null;
+  const askChesscom = !!openedAccount && marked();
+  useEffect(() => {
+    if (!openedAccount || !askChesscom) return;
+    let live = true;
+    void getMeta<string>(openedAccount.db, 'chesscom.username').catch(() => undefined).then((name) => {
+      if (!live) return;
+      if (name) asked();
+      else setLinked(false);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedAccount, askChesscom]);
   const done = (key: string) => {
     try {
       store.setItem(key, '1');
@@ -225,14 +262,21 @@ function Accounts({ service, children }: { service: AccountService; children: Re
         <DbContext.Provider value={opened.db}>
           {!account.guest && <CopySync db={opened.db} account={account} />}
           <Usage db={opened.db} account={account} />
-          {children}
+          {!account.guest && askChesscom && linked === null ? <Splash />
+            : !account.guest && askChesscom ? (
+              <div className="page onboard tour" data-testid="after-sign-in">
+                <div className="tour-body">
+                  <LinkChessCom db={opened.db} service={service} uid={account.uid} onDone={asked} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Positions from your games are added to practice." />
+                </div>
+              </div>
+            ) : children}
         </DbContext.Provider>
       </AccountContext.Provider>
     );
   }
   if (access.kind === 'error') return <AccessError service={service} message={access.message} />;
   // The tour is counted too: how far someone got who left in the middle of it is the point of counting it.
-  if (touring) return <><Usage db={touring} account={{ uid: GUEST, email: '', name: '', admin: false, guest: true, service }} /><Tour db={touring} onDone={endTour} /></>;
+  if (touring) return <><Usage db={touring} account={{ uid: GUEST, email: '', name: '', admin: false, guest: true, service }} /><Tour db={touring} service={service} onDone={endTour} /></>;
   // Opening (an account or a guest), or a sign-in on its way back from Google.
   if (access.kind === 'allowed' || guestDb || service.pending()) return <Splash />;
   if (about) {

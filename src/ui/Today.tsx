@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, href } from '../app/router';
 import { useAccount } from '../account/context';
 import { greeting } from '../account/greeting';
-import { InstallCard, KeepProgress } from '../account/KeepProgress';
+import { InstallCard, KeepProgress, NextStep } from '../account/KeepProgress';
 import { currentRole } from '../account/role';
 import { bumpTally, sessionFinished } from '../account/usage';
 import { defaultLength, LENGTH_KEY } from '../app/firstDay';
@@ -135,19 +135,16 @@ function Summary({ session, learner }: { session: SessionRecord; learner: Learne
   );
 }
 
-/** The way to the Account page, in the corner of Today (ADR-063): the account's initial, or for a guest a plain figure (ADR-066). */
+/** The way to the Account page, in the corner of Today (ADR-063): the account's initial, or for a guest the words "Sign in" (ADR-068). */
 function AccountLink({ name, guest }: { name: string; guest: boolean }) {
   return (
-    <a className="account-link" data-testid="account-link" href={href('account')} aria-label="Account">
-      {guest
-        ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
-        : (name.trim()[0] ?? '?').toUpperCase()}
+    // A guest's corner says what there is to do there (ADR-068): a figure with no word was not read as "sign in".
+    <a className={`account-link${guest ? ' is-guest' : ''}`} data-testid="account-link" href={href('account')} aria-label={guest ? undefined : 'Account'}>
+      {guest ? 'Sign in' : (name.trim()[0] ?? '?').toUpperCase()}
     </a>
   );
 }
 
-/** A guest is asked to sign in on Today once this many positions have been answered. */
-const KEEP_AFTER = 10;
 
 export function Today({ learner }: { learner: Learner }) {
   const db = useDb();
@@ -226,8 +223,8 @@ export function Today({ learner }: { learner: Learner }) {
           {plays && <button className={suggestion.kind === 'play' ? 'primary big' : 'big'} data-testid="start-play" onClick={() => void start('play')}>Play a game</button>}
         </div>
         <p className="muted small" data-testid="suggestion" data-kind={suggestion.kind} hidden={suggestion.kind === 'study'}>{suggestion.reason}</p>
-        {/* Asked only once there is something to keep (ADR-066). */}
-        {learner.attempts.length >= KEEP_AFTER && <KeepProgress where="today" />}
+        {/* The one next step for someone who has not set the app up: sign in, then Chess.com (ADR-068). */}
+        {username !== undefined && <NextStep chesscom={username !== ''} newToChess={learner.newToChess} />}
         <InstallCard where="today" />
         {!packReady && (online
           ? <p className="muted small" data-testid="pack-missing">Getting the practice positions ready…</p>

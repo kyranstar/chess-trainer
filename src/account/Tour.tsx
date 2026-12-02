@@ -5,6 +5,10 @@
  * (how much chess the person has played, ADR-067), how a day goes, and Chess.com for those
  * who play there. Any of them can be left with "Skip", and the tour never comes back.
  *
+ * Before Chess.com it asks for the one thing the owner wants of a new person and that they
+ * were missing (ADR-068): to sign in with Google, so that the progress is kept. It is the
+ * main button of its screen and can be passed with "Not now"; nobody needs an account.
+ *
  * The question decides two things and nothing else: the level the first puzzles are drawn
  * around, and whether the rules of the game are the first lessons. It is kept with the
  * person's progress and is not part of the daily count.
@@ -18,7 +22,7 @@ import { applyUci, fenOf, isCheckmate, isLegalUci, positionFromFen, type Uci } f
 import { setMeta, type TrainerDB } from '../db/db';
 import { LEVEL_START_KEY, LEVEL_STARTS } from '../metrics/metrics';
 import { Board } from '../ui/Board';
-import { probeStorage } from './device';
+import { AFTER_SIGN_IN_KEY, probeStorage } from './device';
 import { AppMark, LinkChessCom, Screen } from './Onboarding';
 import { TOUR_POSITION } from './tourPosition';
 import type { AccountService } from './types';
@@ -171,7 +175,7 @@ const DAY = [
 ];
 
 /** Screens two to four. `onDone` is called when the tour is finished or left. */
-export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
+export function Tour({ db, service, onDone }: { db: TrainerDB; service: AccountService; onDone: () => void }) {
   const [step, setStep] = useState<2 | 3 | 4>(2);
   // The question follows the position on the same counted step (the daily count knows four steps; ADR-066).
   const [asking, setAsking] = useState(false);
@@ -189,6 +193,35 @@ export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
     if (step === 3) dayHeading.current?.focus();
     if (step === 2 && asking) askHeading.current?.focus();
   }, [step, asking]);
+  // The last counted step has two screens: signing in, then Chess.com.
+  const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const keepHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (step === 4 && !asked) keepHeading.current?.focus();
+  }, [step, asked]);
+  const signIn = () => {
+    setBusy(true);
+    setFailed(null);
+    // Once the account is open the app asks about Chess.com in the tour's place (the page may be left for Google's on the way).
+    try {
+      if (newToChess) localStorage.removeItem(AFTER_SIGN_IN_KEY);
+      else localStorage.setItem(AFTER_SIGN_IN_KEY, 'chesscom');
+    } catch {
+      // Storage refused: Chess.com is then asked for on the Account page only.
+    }
+    service.signIn().catch((e: Error) => setFailed(e.message || 'Sign-in did not finish.')).finally(() => setBusy(false));
+  };
+  const notNow = () => {
+    try {
+      localStorage.removeItem(AFTER_SIGN_IN_KEY);
+    } catch {
+      // Nothing to take back.
+    }
+    if (newToChess) finish();
+    else setAsked(true);
+  };
   const choose = (p: (typeof PLAYED)[number]) => {
     void setMeta(db, LEVEL_START_KEY, p.start);
     setNewToChess(p.id === 'new');
@@ -201,10 +234,10 @@ export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
   return (
     <div className="page onboard tour" data-testid="tour-step" data-step={step} data-asking={step === 2 && asking}>
       <div className="tour-top">
-        <Dots at={step === 2 ? (asking ? 2 : 1) : step} of={newToChess ? 3 : 4} />
+        <Dots at={step === 2 ? (asking ? 2 : 1) : step === 3 ? 3 : asked ? 5 : 4} of={newToChess ? 4 : 5} />
         <button className="link quiet-link" data-testid="tour-skip" onClick={onDone}>Skip</button>
       </div>
-      <div className="tour-body" key={`${step}${asking ? 'q' : ''}`}>
+      <div className="tour-body" key={`${step}${asking ? 'q' : ''}${asked ? 'c' : ''}`}>
         {step === 2 && !asking && <Position onNext={() => setAsking(true)} />}
         {step === 2 && asking && (
           <>
@@ -227,10 +260,22 @@ export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
               ))}
             </ol>
             <p className="lede">What you miss comes back until it sticks.</p>
-            <div className="tour-actions"><button className="primary big" data-testid="tour-continue" onClick={() => (newToChess ? finish() : setStep(4))}>Continue</button></div>
+            <div className="tour-actions"><button className="primary big" data-testid="tour-continue" onClick={() => setStep(4)}>Continue</button></div>
           </>
         )}
-        {step === 4 && <LinkChessCom db={db} onDone={finish} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Positions from your games are added to practice." />}
+        {step === 4 && !asked && (
+          <>
+            <h1 ref={keepHeading} tabIndex={-1}>Keep your progress</h1>
+            <p className="lede">Sign in with Google and it is saved to your account, on any phone or computer.</p>
+            <p className="muted">Without an account it stays on this device only, and a browser can clear it.</p>
+            {failed && <p className="note is-error" role="alert" data-testid="sign-in-error">{failed}</p>}
+            <div className="tour-actions">
+              <button className="primary big" data-testid="tour-sign-in" disabled={busy} onClick={signIn}>Continue with Google</button>
+              <button className="link quiet-link" data-testid="tour-sign-in-later" disabled={busy} onClick={notNow}>Not now</button>
+            </div>
+          </>
+        )}
+        {step === 4 && asked && <LinkChessCom db={db} onDone={finish} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Positions from your games are added to practice." />}
       </div>
     </div>
   );

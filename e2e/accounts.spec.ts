@@ -47,6 +47,7 @@ async function tourToToday(page: Page) {
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('tour-played-rules').click();
   await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in-later').click();
   await page.getByTestId('chesscom-skip').click();
   await openApp(page, '#/today');
 }
@@ -111,6 +112,12 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   await expect(step).toContainText('Practise');
   await expect(step).toContainText('Test');
   await page.getByTestId('tour-continue').click();
+  // The one thing asked for on the way in: to sign in, as the screen's main button, with a way past it (ADR-068).
+  await expect(step).toHaveAttribute('data-step', '4');
+  await expect(step).toContainText('Keep your progress');
+  await expect(page.getByTestId('tour-sign-in')).toHaveText('Continue with Google');
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  await page.getByTestId('tour-sign-in-later').click();
   await expect(step).toHaveAttribute('data-step', '4');
   await expect(step).toContainText('Play on Chess.com?');
   await page.getByTestId('chesscom-skip').click();
@@ -134,12 +141,14 @@ test('someone new to chess: the tour asks once, the rules are the first lessons,
   await expect(page.getByTestId('tour-solved')).toBeVisible();
   await page.getByTestId('tour-continue').click();
   const step = page.getByTestId('tour-step');
-  await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 2 of 4');
+  await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 2 of 5');
   await page.getByTestId('tour-played-new').click();
   await expect(step).toHaveAttribute('data-step', '3');
-  await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 3 of 3');
-  // Chess.com is not asked of someone who has not played: the tour ends here.
+  await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 3 of 4');
+  // Signing in is asked of everyone; Chess.com is not asked of someone who has not played: the tour ends after it.
   await page.getByTestId('tour-continue').click();
+  await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 4 of 4');
+  await page.getByTestId('tour-sign-in-later').click();
   await openApp(page, '#/today');
   await expect(page.getByTestId('block-learn')).toContainText('The board and the men');
   await expect(page.getByTestId('block-apply')).toContainText('after the rules');
@@ -192,6 +201,7 @@ test('someone who plays often is not shown the rules and starts on harder positi
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('tour-played-often').click();
   await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in-later').click();
   await page.getByTestId('chesscom-skip').click();
   await openApp(page, '#/today');
   await expect(page.getByTestId('block-learn')).toContainText('Hanging pieces');
@@ -220,6 +230,7 @@ test('the tour links Chess.com for a guest', async ({ page }) => {
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('tour-played-rules').click();
   await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in-later').click();
   await page.getByTestId('chesscom-input').fill('samplays');
   await page.getByTestId('chesscom-check').click();
   await expect(page.getByTestId('chesscom-found')).toContainText('900');
@@ -362,6 +373,7 @@ test('first open with no connection once the app is stored: the tour and its pos
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('tour-played-rules').click();
   await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in-later').click();
   await page.getByTestId('chesscom-skip').click();
   await expect(page.getByTestId('today')).toBeVisible();
 });
@@ -408,28 +420,134 @@ test('a blocked account sees only the blocked screen', async ({ page }) => {
   await expect(page.getByTestId('switch-account')).toBeVisible();
 });
 
-test('the sign-in line on Today appears after ten answers and stays away after Not now', async ({ page }) => {
-  test.setTimeout(180_000);
+test('Today shows a guest one next step from the first day: sign in, then Chess.com; each can be put off (ADR-068)', async ({ page }) => {
   await fakeAccounts(page, SAM);
   await tourToToday(page);
-  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
-  for (let i = 0; i < 10; i++) {
-    await openApp(page, '#/practice/run?concept=mate.in-one');
-    await failPuzzle(page);
-    // Leave the run, so that the next visit asks a new position.
-    await openApp(page, '#/today');
-  }
-  expect(await attemptsOnDevice(page)).toBe(10);
-  await openApp(page, '#/today');
-  await expect(page.getByTestId('keep-progress')).toContainText('on this device only');
+  // The corner says "Sign in", and the step under the day's buttons asks for it, before a single answer.
+  expect(await attemptsOnDevice(page)).toBe(0);
+  await expect(page.getByTestId('account-link')).toHaveText('Sign in');
+  await expect(page.getByTestId('keep-progress')).toContainText('Not signed in. Your progress is on this device only.');
+  await expect(page.getByTestId('keep-sign-in')).toHaveText('Sign in with Google');
+  await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  // Put off: gone for the day, and Chess.com takes its place.
   await page.getByTestId('keep-later').click();
   await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  await expect(page.getByTestId('link-chesscom-step')).toContainText('Play on Chess.com?');
   await page.reload();
   await expect(page.getByTestId('greeting')).toBeVisible();
   await expect(page.getByTestId('keep-progress')).toHaveCount(0);
-  // A week on, it is said again.
-  await page.evaluate(() => localStorage.setItem('ct.keepLater', String(Date.now() - 8 * 86_400_000)));
+  await page.getByTestId('link-chesscom-later').click();
+  await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
+  // The next day signing in is asked for again; Chess.com stays away for a week.
+  await page.evaluate(() => localStorage.setItem('ct.keepLater', String(Date.now() - 86_400_000)));
   await page.reload();
+  await expect(page.getByTestId('keep-progress')).toBeVisible();
+  await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
+  // Signing in from the step: the account opens with nothing more asked, and Chess.com is the next step a week on.
+  await page.getByTestId('keep-sign-in').click();
+  await expect(page.getByTestId('greeting')).toContainText(/sam/i, { timeout: 30_000 });
+  await expect(page.getByTestId('after-sign-in')).toHaveCount(0);
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  await expect(page.getByTestId('account-link')).toHaveText('S');
+  await page.evaluate(() => localStorage.setItem('ct.chesscomLater', String(Date.now() - 8 * 86_400_000)));
+  await page.reload();
+  await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
+  await page.getByTestId('link-chesscom-go').click();
+  await expect(page.getByTestId('account-chesscom')).toBeVisible();
+});
+
+test('signing in from the tour: the account opens, Chess.com is asked once in the tour\'s place, and the guest\'s answer about their chess is kept (ADR-068)', async ({ page }) => {
+  await mockChessCom(page);
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-often').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in').click();
+  // The tour's last question, now with the account open behind it.
+  const after = page.getByTestId('after-sign-in');
+  await expect(after).toContainText('Play on Chess.com?', { timeout: 30_000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).signedIn)).toBe(SAM);
+  await page.getByTestId('chesscom-input').fill('samplays');
+  await page.getByTestId('chesscom-check').click();
+  await expect(page.getByTestId('chesscom-found')).toContainText('900');
+  await page.getByTestId('chesscom-confirm').click();
+  await expect(page.getByTestId('greeting')).toContainText(/sam/i);
+  await expect(after).toHaveCount(0);
+  await expect(page.getByTestId('keep-progress')).toHaveCount(0);
+  await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
+  // Asked once: not after a reload, and the tour does not come back.
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toContainText(/sam/i);
+  await expect(after).toHaveCount(0);
+  await openApp(page, '#/account');
+  await expect(page.getByTestId('account-chesscom')).toContainText('samplays');
+  // "I play often" was said as a guest and is the account's now: the first puzzle is a harder one.
+  await page.goto('./#/practice/run?concept=mate.in-two');
+  await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
+  const id = (await page.getByTestId('puzzle').getAttribute('data-puzzle-id'))!;
+  const rating = await page.evaluate(async (pid) => ((await (await fetch('./packs/lichess-core.json')).json()) as { id: string; rating: number }[]).find((p) => p.id === pid)!.rating, id);
+  expect(rating).toBeGreaterThanOrEqual(940);
+});
+
+test('the Chess.com question after a sign-in from the tour survives a reload, can be passed, and is not asked again (ADR-068)', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-rules').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in').click();
+  const after = page.getByTestId('after-sign-in');
+  await expect(after).toContainText('Play on Chess.com?', { timeout: 30_000 });
+  // On a phone the page is left for Google's and loaded again: the question is kept on the device, not in memory.
+  await page.reload();
+  await expect(after).toContainText('Play on Chess.com?', { timeout: 30_000 });
+  await page.getByTestId('chesscom-skip').click();
+  await expect(page.getByTestId('greeting')).toContainText(/sam/i);
+  await page.reload();
+  await expect(page.getByTestId('greeting')).toContainText(/sam/i);
+  await expect(after).toHaveCount(0);
+  // Not linked: it is the next step on Today, and does not block anything.
+  await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
+  await expect(page.getByTestId('start-session')).toBeEnabled({ timeout: 60_000 });
+});
+
+test('signing in from the tour as someone new to chess: no Chess.com question, and the rules are the day (ADR-068)', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await page.getByTestId('tour-show').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-new').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in').click();
+  await expect(page.getByTestId('greeting')).toContainText(/sam/i, { timeout: 30_000 });
+  await expect(page.getByTestId('after-sign-in')).toHaveCount(0);
+  await expect(page.getByTestId('block-learn')).toContainText('The board and the men');
+  await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
+});
+
+test('a sign-in from the tour that does not finish says so and leaves both ways open', async ({ page }) => {
+  await fakeAccounts(page, '');
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-rules').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in').click();
+  await expect(page.getByTestId('sign-in-error')).toBeVisible();
+  await expect(page.getByTestId('tour-sign-in')).toBeEnabled();
+  await page.getByTestId('tour-sign-in-later').click();
+  await expect(page.getByTestId('tour-step')).toContainText('Play on Chess.com?');
+  await page.getByTestId('chesscom-skip').click();
+  await openApp(page, '#/today');
+  // Put off in the tour, it is still the next step on Today.
   await expect(page.getByTestId('keep-progress')).toBeVisible();
 });
 
@@ -1190,6 +1308,9 @@ test('the tour can be gone through with the keyboard alone, and says what happen
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Ten minutes a day' })).toBeFocused();
   await page.getByTestId('tour-continue').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Keep your progress' })).toBeFocused();
+  await page.getByTestId('tour-sign-in-later').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Play on Chess.com?' })).toBeFocused();
   // Typing in the name field keeps the focus in it.
