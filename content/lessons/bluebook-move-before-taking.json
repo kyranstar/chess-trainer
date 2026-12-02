@@ -1,0 +1,68 @@
+{
+  "id": "bluebook-move-before-taking",
+  "conceptId": "tactics.intermezzo",
+  "sourceId": "blue-book-of-chess-1910",
+  "title": "A move to make before you take",
+  "locator": "Chapter I, “Maxims and Advice for an Inexperienced Player” and “Preliminary Game”, the note to move 5",
+  "revision": 1,
+  "estMinutes": 3,
+  "notationNote": "This book of 1910 writes its moves in words and names each square from the side of the player who moves: “Queen to K. R's 5th” is Qh5 for White. Kt. is the knight, (ch.) check.",
+  "steps": [
+    {
+      "type": "text",
+      "paragraphs": [
+        "When an exchange of two or more Pieces appears inevitable, look closely to see whether it is better for you to take first or to compel your opponent to do so. When one of the enemy is _completely_ in your power, do not be too eager to make the capture--there may perhaps be a move of importance which you can make before you take him. Beware also of snatching hastily a proffered man, it may be only given as a bait to catch a more important advantage from you."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1bqk1nr/pppp1ppp/2n5/2b5/2BpP3/2P5/PP3PPP/RNBQK1NR w KQkq - 0 5",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "try",
+      "fen": "r1bqk1nr/pppp1ppp/2n5/2b5/2BpP3/2P5/PP3PPP/RNBQK1NR w KQkq - 0 5",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4"
+      ],
+      "orientation": "white",
+      "moves": [
+        "c4f7",
+        "e8f7",
+        "d1h5",
+        "f7f8",
+        "h5c5"
+      ],
+      "before": [
+        "4. Q's Pawn to Q's 4th.            4. Pawn takes Q's Pawn."
+      ],
+      "after": [
+        "Observe, now, your reply to his third move was good enough, (4. Queen's Pawn to Queen's 4th square), but when he took your Pawn with his, instead of taking again, you ought to have taken his _King's Bishop's Pawn_ with your Bishop, giving check: the game would then most probably have gone on thus:--",
+        "5. K's B. takes K. B. Pawn (ch.)   5. K. takes Bishop. 6. Queen to K. R's 5th (check).    6. K. to his B's square. 7. Queen takes K's Bishop (check).",
+        "In this variation, you see Black has lost his King's Bishop's Pawn, and what is worse, _has lost his privilege of castling_, by being forced to move his King; and although for a moment he had gained a Bishop for a Pawn, it was quite clear that he must lose a Bishop in return by the check of the adverse Queen at King's Rook's 5th square. It is true that he need not have taken the Bishop, but still his King must have moved, and White could then have taken the King's Knight with his Bishop, having always the better position."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

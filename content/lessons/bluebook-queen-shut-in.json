@@ -1,0 +1,317 @@
+{
+  "id": "bluebook-queen-shut-in",
+  "conceptId": "tactics.trapped-piece",
+  "sourceId": "blue-book-of-chess-1910",
+  "title": "A Queen that takes a Rook in the corner and cannot get out",
+  "locator": "Chapter I, “Preliminary Game”, moves 10 to 18 and the notes to them",
+  "revision": 1,
+  "estMinutes": 6,
+  "notationNote": "This book of 1910 writes its moves in words and names each square from the side of the player who moves: “Queen to her 2d” is Qd2 for White, and “Q. B's Pawn to B's 4th” is c5 for Black. Kt. is the knight.",
+  "steps": [
+    {
+      "type": "board",
+      "fen": "r1b1k2r/pppp1ppp/5n2/4n3/2B1P3/1P3P2/P2N2PP/q1BQK2R w Kkq - 0 11",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bxd4",
+        "Nf3",
+        "Qf6",
+        "Nxd4",
+        "Qxd4",
+        "Nd2",
+        "Nf6",
+        "f3",
+        "Ne5",
+        "b3",
+        "Qxa1"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "10. Pawn to Q. Kt's 3d.            10. Q. takes Queen's Rook.",
+        "This is a serious blunder indeed. In your anxiety to save the threatened Bishop, which you feared to withdraw to Q. Kt's 3d sq., on account of the adverse Knight's giving check at your Queen's 3d square, you have actually left your Q's Rook _en prise_! Black takes it, of course, and having gained such an important advantage, ought to win easily."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/P2Q2PP/q1B2RK1 w - - 0 14",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bxd4",
+        "Nf3",
+        "Qf6",
+        "Nxd4",
+        "Qxd4",
+        "Nd2",
+        "Nf6",
+        "f3",
+        "Ne5",
+        "b3",
+        "Qxa1",
+        "O-O",
+        "Nxc4",
+        "Nxc4",
+        "O-O",
+        "Qd2",
+        "c5"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "12. Kt. takes Kt.                  12. Castles. 13. Queen to her 2d.               13. Q. B's Pawn to B's 4th.",
+        "finding the mistake that Black had committed in not retreating his Queen directly after winning the Rook, you determine, if possible, to prevent her escape by gaining command of all the squares she can move to. Seeing the danger, Black throws forward this Pawn to enable him, if possible, to bring the Queen off, by playing her to her 5th sq., giving check."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/P2Q2PP/q1B2RK1 w - - 0 14",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bxd4",
+        "Nf3",
+        "Qf6",
+        "Nxd4",
+        "Qxd4",
+        "Nd2",
+        "Nf6",
+        "f3",
+        "Ne5",
+        "b3",
+        "Qxa1",
+        "O-O",
+        "Nxc4",
+        "Nxc4",
+        "O-O",
+        "Qd2",
+        "c5"
+      ],
+      "orientation": "white",
+      "moves": [
+        "c1b2"
+      ],
+      "after": [
+        "14. Bishop to Q. Kt's 2d.          14. Q. takes Q. R's Pawn.",
+        "This move of the Bishop is well timed; it does not, to be sure, prevent the Queen from escaping for a move or two, but it gives you an attack, and very great command of the field."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1b1nrk1/pp1p1ppp/8/2p3Q1/2N1P3/1P3P2/qB4PP/5RK1 w - - 2 16",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bxd4",
+        "Nf3",
+        "Qf6",
+        "Nxd4",
+        "Qxd4",
+        "Nd2",
+        "Nf6",
+        "f3",
+        "Ne5",
+        "b3",
+        "Qxa1",
+        "O-O",
+        "Nxc4",
+        "Nxc4",
+        "O-O",
+        "Qd2",
+        "c5",
+        "Bb2",
+        "Qxa2",
+        "Qg5",
+        "Ne8"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "15. Q. to K. Kt's 5th.             15. Knight to K's sq.",
+        "By playing the Queen to K. Kt's 5th, you threatened to win his Knight by at once taking it with your Bishop, which he could not retake without opening check on his King. Instead of so moving, you might have played the Knight to Q. Rook's 5th sq., in which case, by afterwards moving the Rook to Q. Rook's square, it would have been impossible for his Queen to get away."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1b1nrk1/pp1p1pp1/7p/2p5/2N1P3/1P2QP2/qB4PP/5RK1 w - - 0 17",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bxd4",
+        "Nf3",
+        "Qf6",
+        "Nxd4",
+        "Qxd4",
+        "Nd2",
+        "Nf6",
+        "f3",
+        "Ne5",
+        "b3",
+        "Qxa1",
+        "O-O",
+        "Nxc4",
+        "Nxc4",
+        "O-O",
+        "Qd2",
+        "c5",
+        "Bb2",
+        "Qxa2",
+        "Qg5",
+        "Ne8",
+        "Qe3",
+        "h6"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "16. Q. to King's 3d.               16. K. R's Pawn to R's 3d.",
+        "You prudently retreated your Queen to guard her Knight's Pawn, which it was important to save, on account of its protection to the Knight. Black played the King's R's Pawn to prevent your Queen returning to the same post of attack."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "r1b1nrk1/pp1p1pp1/7p/2p5/2N1P3/1P2QP2/qB4PP/5RK1 w - - 0 17",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bxd4",
+        "Nf3",
+        "Qf6",
+        "Nxd4",
+        "Qxd4",
+        "Nd2",
+        "Nf6",
+        "f3",
+        "Ne5",
+        "b3",
+        "Qxa1",
+        "O-O",
+        "Nxc4",
+        "Nxc4",
+        "O-O",
+        "Qd2",
+        "c5",
+        "Bb2",
+        "Qxa2",
+        "Qg5",
+        "Ne8",
+        "Qe3",
+        "h6"
+      ],
+      "orientation": "white",
+      "moves": [
+        "f1a1"
+      ],
+      "after": [
+        "17. K. R's P. to R's 3d.           17. K. to his R's sq.",
+        "Here are two instances of what is called \"lost time\" at chess, neither move serving in the slightest degree to advance the game of the player. That you should have overlooked the opportunity of gaining the adverse Queen was to be expected. Similar advantages present themselves in every game between young players, and are unobserved."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1b1nr1k/p2p1pp1/1p5p/2p5/2N1PP2/1P2Q2P/qB4P1/5RK1 w - - 0 19",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nc6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bxd4",
+        "Nf3",
+        "Qf6",
+        "Nxd4",
+        "Qxd4",
+        "Nd2",
+        "Nf6",
+        "f3",
+        "Ne5",
+        "b3",
+        "Qxa1",
+        "O-O",
+        "Nxc4",
+        "Nxc4",
+        "O-O",
+        "Qd2",
+        "c5",
+        "Bb2",
+        "Qxa2",
+        "Qg5",
+        "Ne8",
+        "Qe3",
+        "h6",
+        "h3",
+        "Kh8",
+        "f4",
+        "b6"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "18. K. B's Pawn to B's 4th.        18. Q. Kt's Pawn to Kt's 3d.",
+        "All this time, too, your opponent omits to see the jeopardy his Queen is in, and that as far as practical assistance to his other Pieces is concerned, she might as well be off the board."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

@@ -115,10 +115,14 @@ describe('next concept to learn', () => {
   });
 
   it('offline, skips link-only concepts, says so, and offers a local lesson instead', () => {
-    const events = COURSE.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
+    // The case is built from the catalogue (it used to name "Defending against threats", which has a
+    // lesson on the device now): the first topic in order that only has links, everything before it passed.
+    const linkOnly = COURSE.find((c) => c.localLessons.length === 0 && c.links.length > 0)!;
+    const events = COURSE.filter((c) => c.order < linkOnly.order).map((c) => ev(c.id, 'check-passed'));
     const r = nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: false });
-    expect(r.deferred?.concept.id).toBe('defense.basics'); // link-only, first in order
-    expect(r.pick?.concept.id).toBe('conversion.trade-when-ahead'); // has a local lesson
+    expect(r.deferred?.concept.id).toBe(linkOnly.id); // link-only, first in order
+    expect(r.pick?.concept.localLessons.length).toBeGreaterThan(0); // has a local lesson
+    expect(r.pick!.concept.order).toBeGreaterThan(linkOnly.order);
     expect(r.pick?.offlineLesson).toBe(true);
     // At the very start nothing has to be deferred: the first concepts are on the device.
     const fresh = nextToLearn(conceptStatuses(CONCEPTS, [], []), { online: false });
@@ -326,11 +330,12 @@ describe('when a check is given inside a session', () => {
 
 describe('lessons stored on the phone come first', () => {
   it('online too: a concept with only linked lessons does not hold up the on-device lessons behind it', () => {
-    const events = COURSE.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
+    const linkOnly = COURSE.find((c) => c.localLessons.length === 0 && c.links.length > 0)!;
+    const events = COURSE.filter((c) => c.order < linkOnly.order).map((c) => ev(c.id, 'check-passed'));
     const r = nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: true });
     expect(r.pick?.offlineLesson).toBe(true);
-    expect(r.pick?.concept.id).toBe('conversion.trade-when-ahead');
-    expect(r.deferred?.concept.id).toBe('defense.basics'); // said to be waiting, not silently skipped
+    expect(r.pick!.concept.order).toBeGreaterThan(linkOnly.order);
+    expect(r.deferred?.concept.id).toBe(linkOnly.id); // said to be waiting, not silently skipped
   });
   it('a linked lesson is offered when online and nothing on the device is ready', () => {
     const done = CONCEPTS.filter((c) => c.localLessons.length > 0).map((c) => ev(c.id, 'check-passed'));

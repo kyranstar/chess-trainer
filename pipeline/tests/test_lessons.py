@@ -301,3 +301,68 @@ def test_each_book_is_read_in_its_own_way_and_the_three_earlier_books_as_before(
         blue_book_diagram(hoyle, 8)
     with pytest.raises(LessonError):
         hoyle_diagram(blue, 8)
+
+
+@needs_texts
+def test_a_blue_book_board_that_differs_from_the_diagram_is_rejected_and_the_right_one_accepted():
+    lesson = by_id["bluebook-discovered-check"]
+    validate_lesson(lesson, sources, engine=None)
+    bad = copy.deepcopy(lesson)
+    step = next(s for s in bad["steps"] if s["type"] == "try" and s.get("diagram") == 10)
+    # the white Rook one square to the left: no longer the book's No. 10
+    step["fen"] = step["fen"].replace("4qpR1", "4qRp1", 1)
+    with pytest.raises(LessonError, match="source diagram 10"):
+        validate_lesson(bad, sources, engine=None)
+    # a board claimed for a number that Chapter I does not have
+    bad = copy.deepcopy(lesson)
+    next(s for s in bad["steps"] if s["type"] == "board")["diagram"] = 14
+    with pytest.raises(LessonError, match="DIAGRAM 14 not found"):
+        validate_lesson(bad, sources, engine=None)
+
+
+@needs_texts
+def test_a_hoyle_board_that_differs_from_the_figure_is_rejected_and_the_misprinted_game_is_not_replayed():
+    lesson = by_id["hoyle-defence"]
+    validate_lesson(lesson, sources, engine=None)
+    bad = copy.deepcopy(lesson)
+    step = next(s for s in bad["steps"] if s["type"] == "board" and s.get("diagram") == 8)
+    # the Knight on g5 instead of f5: no longer the book's Fig. 8
+    step["fen"] = step["fen"].replace("4pN2", "4p1N1", 1)
+    with pytest.raises(LessonError, match="source diagram 8"):
+        validate_lesson(bad, sources, engine=None)
+    # The e-text prints White's fifth move as "B to Q 3", where his own Pawn stands: the game cannot be
+    # replayed from the first move as printed, and no position of the lesson claims to be.
+    text = source_text(sources[HOYLE])
+    assert re.search(r"^ +4\. P to Q 3 +4\. P to Q 3\n +5\. B to Q 3 +5\. B to Kt 3$", text, re.M)
+    board = chess.Board()
+    for san in ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "d3", "d6"]:
+        board.push_san(san)
+    with pytest.raises(ValueError):
+        board.push_san("Bd3")
+    assert all("fromMoves" not in s for s in lesson["steps"])
+    # A position played on from Fig. 7 must start from the printed Fig. 7: with that Bishop put on
+    # Q 3 the board is not the book's, and the gate refuses it.
+    bad = copy.deepcopy(lesson)
+    step = next(s for s in bad["steps"] if s["type"] == "try" and s.get("diagram") == 7)
+    step["diagramFen"] = step["diagramFen"].replace("2P1BNN1", "2PB1NN1", 1)
+    with pytest.raises(ValueError):
+        validate_lesson(bad, sources, engine=None)
+
+
+@needs_texts
+def test_a_passage_the_engine_does_not_bear_out_is_not_in_a_lesson():
+    """Sentences left out of the new lessons on the engine's evidence (each named in its spec) stay out."""
+    def words(lesson_id):
+        return squash(" ".join(p for s in by_id[lesson_id]["steps"] for k in ("paragraphs", "before", "after") for p in s.get(k, [])))
+
+    left_out = {
+        "bluebook-discovered-check": ["checkmated in two more moves", "obliged to interpose his Q."],
+        "bluebook-queen-shut-in": ["Your last move is very subtle", "Very well played on both sides", "you might have taken the K. Rook's Pawn with your Queen"],
+        "bluebook-move-before-taking": ["gaining a striking advantage"],
+        "hoyle-defence": ["That is the utmost he can hope", "31. K to R 2"],
+    }
+    for lesson_id, phrases in left_out.items():
+        text = squash(source_text(sources[by_id[lesson_id]["sourceId"]]))
+        for phrase in phrases:
+            assert squash(phrase) in text, phrase  # the book does say it
+            assert squash(phrase) not in words(lesson_id), f"{lesson_id}: {phrase}"

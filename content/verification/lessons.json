@@ -6,6 +6,182 @@
   "maxLossWinPct": 5.0,
   "lessons": [
     {
+      "lesson": "bluebook-discovered-check",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 3,
+          "fen": "4rk1r/1pb1q1pp/p1n5/8/4b3/1BQ5/PPP3PP/R1B1K2R w K - 0 1",
+          "move": "e1g1",
+          "san": "O-O+",
+          "engineBest": "e1g1",
+          "bestWinPct": 99.4,
+          "moveWinPct": 99.7,
+          "alternatives": []
+        },
+        {
+          "step": 5,
+          "fen": "7Q/4qpR1/3pn3/4k3/4rp1K/8/8/8 w - - 0 1",
+          "move": "g7g5",
+          "san": "Rg5#",
+          "engineBest": "g7g5",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": []
+        },
+        {
+          "step": 7,
+          "fen": "r1r3k1/p5pp/8/6N1/8/7P/1q5P/3Q3K w - - 0 1",
+          "move": "d1d5",
+          "san": "Qd5+",
+          "engineBest": "d1d5",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": []
+        },
+        {
+          "step": 7,
+          "fen": "r1r4k/p5pp/8/3Q2N1/8/7P/1q5P/7K w - - 2 2",
+          "move": "g5f7",
+          "san": "Nf7+",
+          "engineBest": "g5f7",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": []
+        },
+        {
+          "step": 7,
+          "fen": "r1r3k1/p4Npp/8/3Q4/8/7P/1q5P/7K w - - 4 3",
+          "move": "f7h6",
+          "san": "Nh6+",
+          "engineBest": "f7h6",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": [
+            {
+              "uci": "f7d6",
+              "san": "Nd6+",
+              "winPct": 100.0
+            },
+            {
+              "uci": "f7d8",
+              "san": "Nd8+",
+              "winPct": 100.0
+            },
+            {
+              "uci": "f7e5",
+              "san": "Ne5+",
+              "winPct": 100.0
+            },
+            {
+              "uci": "f7g5",
+              "san": "Ng5+",
+              "winPct": 100.0
+            }
+          ]
+        },
+        {
+          "step": 8,
+          "fen": "r1r4k/p5pp/7N/3Q4/8/7P/1q5P/7K w - - 6 4",
+          "move": "d5g8",
+          "san": "Qg8+",
+          "engineBest": "d5g8",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": [
+            {
+              "uci": "h6f7",
+              "san": "Nf7+",
+              "winPct": 100.0
+            }
+          ]
+        },
+        {
+          "step": 8,
+          "fen": "r5rk/p5pp/7N/8/8/7P/1q5P/7K w - - 0 5",
+          "move": "h6f7",
+          "san": "Nf7#",
+          "engineBest": "h6f7",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "lesson": "bluebook-move-before-taking",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 3,
+          "fen": "r1bqk1nr/pppp1ppp/2n5/2b5/2BpP3/2P5/PP3PPP/RNBQK1NR w KQkq - 0 5",
+          "move": "c4f7",
+          "san": "Bxf7+",
+          "engineBest": "c4f7",
+          "bestWinPct": 52.9,
+          "moveWinPct": 52.7,
+          "alternatives": [
+            {
+              "uci": "g1e2",
+              "san": "Ne2",
+              "winPct": 50.0
+            },
+            {
+              "uci": "g1f3",
+              "san": "Nf3",
+              "winPct": 50.4
+            }
+          ]
+        },
+        {
+          "step": 3,
+          "fen": "r1bq2nr/pppp1kpp/2n5/2b5/3pP3/2P5/PP3PPP/RNBQK1NR w KQ - 0 6",
+          "move": "d1h5",
+          "san": "Qh5+",
+          "engineBest": "d1h5",
+          "bestWinPct": 52.5,
+          "moveWinPct": 53.1,
+          "alternatives": []
+        },
+        {
+          "step": 3,
+          "fen": "r1bq1knr/pppp2pp/2n5/2b4Q/3pP3/2P5/PP3PPP/RNB1K1NR w KQ - 2 7",
+          "move": "h5c5",
+          "san": "Qxc5+",
+          "engineBest": "h5c5",
+          "bestWinPct": 53.9,
+          "moveWinPct": 52.9,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "lesson": "bluebook-queen-shut-in",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 5,
+          "fen": "r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/P2Q2PP/q1B2RK1 w - - 0 14",
+          "move": "c1b2",
+          "san": "Bb2",
+          "engineBest": "c1b2",
+          "bestWinPct": 22.8,
+          "moveWinPct": 20.7,
+          "alternatives": []
+        },
+        {
+          "step": 10,
+          "fen": "r1b1nrk1/pp1p1pp1/7p/2p5/2N1P3/1P2QP2/qB4PP/5RK1 w - - 0 17",
+          "move": "f1a1",
+          "san": "Ra1",
+          "engineBest": "f1a1",
+          "bestWinPct": 39.4,
+          "moveWinPct": 40.2,
+          "alternatives": []
+        }
+      ]
+    },
+    {
       "lesson": "capablanca-control-of-centre",
       "revision": 2,
       "tries": [
@@ -45,6 +221,48 @@
       "lesson": "capablanca-opening-strategy",
       "revision": 1,
       "tries": []
+    },
+    {
+      "lesson": "hoyle-defence",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 2,
+          "fen": "3r3r/1ppbqpk1/1pn2npp/4p3/4P2N/2P3NP/PPBQ1PP1/3R1RK1 w - - 0 6",
+          "move": "d2e2",
+          "san": "Qe2",
+          "engineBest": "d2c1",
+          "bestWinPct": 48.8,
+          "moveWinPct": 48.4,
+          "alternatives": [
+            {
+              "uci": "c2d3",
+              "san": "Bd3",
+              "winPct": 46.1
+            },
+            {
+              "uci": "d2c1",
+              "san": "Qc1",
+              "winPct": 48.6
+            },
+            {
+              "uci": "d2e1",
+              "san": "Qe1",
+              "winPct": 47.9
+            }
+          ]
+        },
+        {
+          "step": 5,
+          "fen": "3r4/1pp2p1k/1pn2n1p/4pN2/2q1P3/P1P1Q2P/1P3PP1/5RK1 b - - 0 2",
+          "move": "f6e8",
+          "san": "Ne8",
+          "engineBest": "f6e8",
+          "bestWinPct": 50.0,
+          "moveWinPct": 50.0,
+          "alternatives": []
+        }
+      ]
     },
     {
       "lesson": "lasker-attack-and-defense",

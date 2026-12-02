@@ -7,6 +7,8 @@ import { makeSan } from 'chessops/san';
 import { parseUci } from 'chessops/util';
 import { modernLesson, READINGS } from './notation';
 
+/** The two books that write their moves in words (the converter's `WORDS`): read by hand, never placed by rule. */
+const WORDS_SOURCES = ['blue-book-of-chess-1910', 'hoyles-games-modernized-1909'];
 const texts = (l: (typeof LESSONS)[number]) => l.steps.flatMap((s) => [...('paragraphs' in s ? s.paragraphs : []), ...('before' in s ? (s.before ?? []) : []), ...('after' in s ? s.after : [])]);
 
 describe('lessons in modern notation (owner, 2026-11-20)', () => {
@@ -62,6 +64,54 @@ describe('lessons in modern notation (owner, 2026-11-20)', () => {
     expect(giuoco).toMatch(/9\. exd5\s+Nxd5/);
   });
 
+  it('The Blue Book (1910) and Hoyle (1909): moves written in words, every one read by hand', () => {
+    const shown = (id: string) => texts(modernLesson(LESSONS.find((x) => x.id === id)!).lesson).join(' ');
+    // A square in a sentence becomes the square; the book's words round it stay.
+    const check = shown('bluebook-discovered-check');
+    expect(check).toContain('By the simple move of the White Rook to g5, checking the Black King');
+    expect(check).toContain('White first move is, Queen to d5 checking. Black is obliged to retreat his King to h8, because, were he to play him to f8, the Q would checkmate at once.');
+    expect(check).toContain('White gives check with his Knight at f7; this brings the King back again to g8,');
+    expect(check).toContain('by moving the Knight to h6, checking with both Q. and Knight;');
+    expect(check).toContain('as before, the King must go to h8; and now follows a beautiful move--');
+    expect(check).toContain('White plays his Queen down to g8 (next square to the Black King)');
+    expect(check).toContain('the Knight then gives the _smothered mate_ at f7.');
+    // A row of the game: the book numbers Black's move with White's number. Black's squares are counted from Black's side.
+    const queen = shown('bluebook-queen-shut-in');
+    expect(queen).toMatch(/10\. b3\s+10\. Qxa1/);
+    expect(queen).toContain("which you feared to withdraw to b3, on account of the adverse Knight's giving check at d3,");
+    expect(queen).toMatch(/12\. Nxc4\s+12\. O-O 13\. Qd2\s+13\. c5/);
+    expect(queen).toContain('to bring the Queen off, by playing her to d4, giving check.');
+    expect(queen).toMatch(/15\. Qg5\s+15\. Ne8/);
+    expect(queen).toContain('you might have played the Knight to a5, in which case, by afterwards moving the Rook to a1, it would have been impossible for his Queen to get away.');
+    expect(queen).toMatch(/16\. Qe3\s+16\. h6/);
+    expect(queen).toMatch(/17\. h3\s+17\. Kh8/);
+    const before = shown('bluebook-move-before-taking');
+    expect(before).toMatch(/4\. d4\s+4\. exd4/);
+    expect(before).toContain('was good enough, (4. d4), but when he took your Pawn with his, instead of taking again,');
+    expect(before).toMatch(/5\. Bxf7\+\s+5\. Kxf7 6\. Qh5\+\s+6\. Kf8 7\. Qxc5\+/);
+    expect(before).toContain('by the check of the adverse Queen at h5.');
+    // Hoyle: "takes", "to", "sq." and ": ch."; a row that begins with White's dots.
+    const defence = shown('hoyle-defence');
+    expect(defence).toMatch(/21\. Qe2\s+\.\.\./);
+    expect(defence).toContain('because Black threatens 21. ... Bxh3, discovering an attack upon the Queen with his Rook.');
+    expect(defence).toMatch(/\.\.\.\s+28\. gxf5 29\. Nxf5\s+29\. Ng8/);
+    expect(defence).toContain('And wins, as the mate with Qg7 cannot be prevented.)');
+    expect(defence).toContain('but to play 28. ... Ng8.');
+    expect(defence).toMatch(/29\. Nxf5\s+29\. Ne8 \(!\)/);
+    expect(defence).toContain('to defend the R P with 29.... Ng8, White would win with 30. Qg3 and mate to follow at g7 with the Queen.)');
+    // The row is quoted to White's check: Black's 31st move and the sentence after it are left out (see the spec).
+    expect(defence).toMatch(/30\. Qxh6\+\s+30\. Kg8 31\. Qg5\+ And the game is drawn by White giving "Perpetual check\."$/);
+    // Nothing of these two books is placed by rule: every changed word is one of the readings.
+    for (const l of LESSONS.filter((x) => WORDS_SOURCES.includes(x.sourceId))) {
+      expect(modernLesson(l).placed, l.id).toEqual([]);
+      const mine = READINGS.filter((r) => r.lesson === l.id);
+      expect(mine.length, l.id).toBeGreaterThan(0);
+      // Each reading's printed words stand in the lesson, and no reading's words lie inside another's
+      // (the readings are applied one after another, so one must not eat part of the next).
+      for (const r of mine) for (const o of mine) if (r !== o) expect(o.printed.includes(r.printed), `${r.printed} | ${o.printed}`).toBe(false);
+    }
+  });
+
   it('Lasker (1918): a move written with the square it starts from', () => {
     const t = texts(modernLesson(LESSONS.find((x) => x.id === 'lasker-pawn-weaknesses')!).lesson).join(' ');
     expect(t).toContain('(1) Nxd6, cxd6; (2) Rad1, Qf6; (3) c4, Rfe8;');
@@ -98,6 +148,15 @@ describe('lessons in modern notation (owner, 2026-11-20)', () => {
     // Descriptive notation written without spaces (the 1915 translation): "P-K4", "KtxP", "QKtxB", "R X B", "Castles" in a move list.
     expect(t).not.toMatch(/\b[KQ]?(?:Kt|[KQRBP]) ?[-xX] ?[KQ]?(?:Kt|[KQRBP])(?![a-z])/);
     expect(t).not.toMatch(/\d\. (?:\.\.\. *)?Castles\b|\bor [KQ]?(?:Kt|[KQRB])[1-8]\b/);
+    if (WORDS_SOURCES.includes(lesson.sourceId)) {
+      // Moves and squares written in words (the Blue Book, Hoyle). A square named from a piece: "K. Kt's 5th", "Rook's sq.", "Queen's 3d square".
+      expect(t).not.toMatch(/\b(?:Kt|[KQRB]|King|Queen|Rook|Bishop|Knight)\.?'s (?:\d(?:st|d|nd|rd|th)\b|sq\b|square\b)/);
+      // "her 5th sq.", "Queen to her 2d", "K. to his R's sq.".
+      expect(t).not.toMatch(/\b(?:her|his|your) (?:\d(?:st|d|nd|rd|th)\b|sq\b)|\bsq\./);
+      // "Kt to K sq.", "Q to Kt 3", "at Kt 7"; "B takes P", "Kt. takes Kt."; "(ch.)", "(check)", ": ch.".
+      expect(t).not.toMatch(/\b(?:to|at) (?:[KQ] )?(?:Kt|[KQRB]) (?:[1-8]|sq)\b/);
+      expect(t).not.toMatch(/\b(?:Kt|[KQRBP]|King|Queen|Rook|Bishop|Knight|Pawn)\.? takes\b|\((?:ch\.|check)\)|: ch\b/);
+    }
   });
 
   it.each(READINGS.map((r) => [r.shown, r] as const))('a reading made by hand is legal in its position: %s', (_shown, r) => {
