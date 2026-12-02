@@ -88,7 +88,7 @@ export function planSession(input: PlanInput): SessionRecord {
   }
 
   // Learn
-  const { pick, deferred, again } = nextToLearn(statuses, { online, newToChess: input.newToChess });
+  const { pick, deferred, again } = nextToLearn(statuses, { online, newToChess: input.newToChess, now });
   const deferredNote = deferred ? `“${deferred.concept.title}” comes earlier in the order, but it only has linked lessons, which need a connection. Open it from Learn when you have one; lessons stored on the phone come first here.` : null;
   let learn: SessionBlock;
   if (pick) {

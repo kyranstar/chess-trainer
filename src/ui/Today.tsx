@@ -111,7 +111,7 @@ function Summary({ session, learner }: { session: SessionRecord; learner: Learne
       <h2>Session finished: {Math.round(total / 60)} of {session.budgetMin} minutes</h2>
       <dl className="facts">
         <dt>New concept</dt>
-        <dd>{concept ? `${concept.concept.title}: ${concept.stage === 'demonstrated' ? 'demonstrated' : concept.stage === 'taught' ? (concept.assessable ? 'studied; its test comes on a later day' : 'studied') : 'started'}` : (learn?.notice ?? 'None today')}</dd>
+        <dd>{concept ? `${concept.concept.title}: ${concept.stage === 'demonstrated' ? 'demonstrated' : concept.stage === 'taught' ? (concept.again ? 'its test was not passed; the lesson is still to read again' : concept.assessable ? 'studied; its test comes on a later day' : 'studied') : 'started'}` : (learn?.notice ?? 'None today')}</dd>
         {checks.length > 0 && (
           <>
             <dt>Tests</dt>
@@ -389,7 +389,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const reading = block.kind === 'learn' || !!activeCheck || stretch;
   const learnStatus = block.kind === 'learn' && concept ? learner.statuses.find((s) => s.concept.id === concept.id) : null;
   // On a day of the rules: the rules lesson that follows the one on screen, if any is left.
-  const nextRules = block.kind === 'learn' && concept?.audience ? (() => { const n = nextToLearn(learner.statuses, { online: true, newToChess: true }).pick; return n?.concept.audience ? n : null; })() : null;
+  const nextRules = block.kind === 'learn' && concept?.audience ? nextToLearn(learner.statuses.filter((s) => s.concept.audience), { online: true, newToChess: true }).pick : null;
   // Practice and test blocks: questions from the learner's own games alternate with puzzles.
   // In practice the answer is followed by the engine's line; in the test nothing is announced.
   const nextTestItem = () => {
@@ -446,7 +446,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return item;
   })();
 
-  const last = idx === session.blocks.length - 1;
+  // The last part to be done: nothing after it is still to come (on a day of the rules the lesson is the last, ADR-067).
+  const last = session.blocks.slice(idx + 1).every((b) => b.status === 'done' || b.status === 'skipped');
   const leave = () => void finish(block.spentSec > 0 || spent > 0 ? 'done' : 'skipped');
   return (
     <RunFrame testid="session-run" attrs={{ 'data-block': block.kind }} back={{ href: href('today'), label: 'Today' }}

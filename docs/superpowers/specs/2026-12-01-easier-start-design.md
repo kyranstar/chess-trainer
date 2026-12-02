@@ -39,7 +39,7 @@ Chosen: 2 as the default for everyone new, and 1 on top of it, as one screen of 
 
 *What a failed test leads to.*
 1. **Ask it again on a later day** (what there was). The owner's flag.
-2. **Bring the lesson back first, then the test.** Chosen. The risk is that a person who fails everything is only ever shown old lessons; so a second reading is never planned two days running while a new lesson is ready.
+2. **Bring the lesson back first, then the test.** Chosen. The risk is that a person who fails everything, or who will not read a lesson twice, is only ever shown old lessons; so a returned lesson that was opened and left gives way to a new one the next day, and the day of the second test always has a new lesson.
 3. **Stop gating later topics on a passed test.** A curriculum decision of its own (ADR-029, the prerequisite graph); not taken. With the test's difficulty following the person down, a test is passable at every level, which was the actual wall.
 
 *The hard one.*
@@ -66,7 +66,7 @@ Chosen: 2 as the default for everyone new, and 1 on top of it, as one screen of 
 - **Where the band holds too few** unseen positions on the topic, it reaches upward 100 at a time, by 600 at most; the band it ended with is the one recorded (`check-v3`).
 - **It says what it is and waits**: inside a session a test opens on a card with the topic's name, "5 positions you have not seen, no hints. 4 right passes.", when the lesson was read, "Start the test" and "Not today" (the test is offered again in the next session). This reverses one clause of ADR-029, that a test does not name its topic: the positions still say nothing about it.
 - **Its clock counts up** and never says the time is up, like a lesson's (ADR-066).
-- **Not passed**: the test is not asked again until the lesson has been gone through again (`again`), and then not on the day of the reading. The lesson is the next thing the day's plan teaches ("Its test was not passed. The lesson once more; the test comes on a later day."), before a new topic, but never two days running while something new is ready. On Learn the topic is labelled "Lesson again".
+- **Not passed**: the test is not asked again until the lesson has been gone through again (`again`), and then not on the day of the reading. The lesson is the next thing the day's plan teaches ("Its test was not passed. The lesson once more; the test comes on a later day."), before a new topic. Each failed test brings the lesson back once: opened on an earlier day and left unfinished, it gives way to a new lesson and waits in Learn. On Learn the topic is labelled "Lesson again".
 - **A missed pawn ending** (`src/ui/Kpk.tsx`) goes back to the position the move was played in and shows the move and every move that kept the result as arrows, in the colours of "You" and "Best" (ADR-052), under the sentence it always gave. "Try again" is offered in a test too; a second go is not recorded, as elsewhere.
 - **The word**: "check" for a topic's five positions is "test" everywhere a person reads it ("Test due", "Take the test", "Test 2 of 5"). The record types keep their names (`check-passed`).
 

@@ -106,6 +106,8 @@ export interface ConceptStatus {
    * and failed eight days before: "i don't remember learning this".
    */
   again: boolean;
+  /** While `again`: when the lesson was first opened after the test was not passed (null when it has not been). */
+  againBegunAt: number | null;
 }
 
 export function evidenceFor(concept: Concept, attempts: Attempt[]): UnseenAccuracy {
@@ -133,6 +135,8 @@ export function conceptStatuses(concepts: Concept[], events: LessonEvent[], atte
     const last = checks[checks.length - 1];
     const taughtBefore = passed ? evs.some((e) => (e.type === 'local-completed' || e.type === 'link-marked-done') && e.ts <= passed.ts) : false;
     const evidence = evidenceFor(concept, attempts);
+    const lastTaught = evs.filter((e) => e.type === 'local-completed' || e.type === 'link-marked-done').pop();
+    const again = !passed && !!lastTaught && hasAssessment(concept) && !!last && last.type === 'check-failed' && last.ts > lastTaught.ts;
     const taughtEvents = evs.filter((e) => e.type === 'local-completed' || e.type === 'link-marked-done');
     const taughtEvent = taughtEvents[0];
     const lastTaughtAt = taughtEvents.length ? taughtEvents[taughtEvents.length - 1]!.ts : null;
@@ -152,7 +156,8 @@ export function conceptStatuses(concepts: Concept[], events: LessonEvent[], atte
       evidenceState: evidence.n === 0 ? 'untested' : evidence.n < PROVISIONAL_N ? 'provisional' : 'measured',
       lastTaughtAt,
       taughtCount: taughtEvents.length,
-      again: !passed && lastTaughtAt !== null && hasAssessment(concept) && !!last && last.type === 'check-failed' && last.ts > lastTaughtAt,
+      again,
+      againBegunAt: again ? evs.find((e) => (e.type === 'local-started' || e.type === 'link-opened') && e.ts > last!.ts)?.ts ?? null : null,
     });
   }
   for (const s of partial.values()) {
@@ -174,6 +179,8 @@ export function gradeCheck(attempts: Attempt[]): { complete: boolean; passed: bo
   return { complete, passed: complete && correct >= CHECK.pass, correct, total: decided.length };
 }
 
+const sameLocalDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
 /**
  * The next concept for the protected new-learning block: the first in curriculum order that
  * is not yet taught, has its prerequisites met and has a lesson stored on the device.
@@ -185,13 +192,17 @@ export function gradeCheck(attempts: Attempt[]): { complete: boolean; passed: bo
  * lesson is ready.
  *
  * A concept whose check was not passed comes first, as `again`: its lesson once more, then
- * its check on a later day (ADR-067). Never two days running while something new is ready:
- * when the lesson last finished was itself a second reading, the new concept goes first, so
- * that failed checks cannot crowd out new learning.
+ * its check on a later day (ADR-067). Each failed check brings the lesson back once: a
+ * returned lesson that was opened on an earlier day and left unfinished is not put in the way
+ * of something new again (it stays "Lesson again" in Learn, and its check waits for it), or
+ * someone who does not want to read it twice would never be taught anything new. Read again,
+ * its check comes on a later day, and that day's lesson is a new one. A lesson on the device
+ * goes before one that is only linked.
  *
  * A topic with an `audience` (the rules of the game) is picked only for that audience.
  */
-export function nextToLearn(statuses: ConceptStatus[], opts: { online: boolean; newToChess?: boolean }): { pick: ConceptStatus | null; deferred: ConceptStatus | null; again: boolean } {
+export function nextToLearn(statuses: ConceptStatus[], opts: { online: boolean; newToChess?: boolean; now?: number }): { pick: ConceptStatus | null; deferred: ConceptStatus | null; again: boolean } {
+  const now = opts.now ?? Date.now();
   // A topic written for people new to chess (the rules) is planned only for someone who said they are.
   const ready = statuses.filter((s) => s.stage !== 'taught' && s.stage !== 'demonstrated' && s.prereqsMet && s.hasAnyLesson && (!s.concept.audience || !!opts.newToChess));
   const onDevice = ready.find((s) => s.offlineLesson) ?? null;
@@ -199,16 +210,13 @@ export function nextToLearn(statuses: ConceptStatus[], opts: { online: boolean; 
   const fresh = onDevice
     ? { pick: onDevice, deferred: linked && linked.concept.order < onDevice.concept.order ? linked : null }
     : linked && opts.online ? { pick: linked, deferred: null } : { pick: null, deferred: linked };
+  const passedOver = (s: ConceptStatus) => s.againBegunAt !== null && !sameLocalDay(s.againBegunAt, now);
   const again = statuses
-    .filter((s) => s.again && (s.offlineLesson || (s.hasAnyLesson && opts.online)))
-    .sort((a, b) => a.lastCheck!.ts - b.lastCheck!.ts || a.concept.order - b.concept.order)[0] ?? null;
-  const latest = statuses.filter((s) => s.lastTaughtAt !== null).sort((a, b) => b.lastTaughtAt! - a.lastTaughtAt!)[0];
-  const lastWasAgain = !!latest && latest.taughtCount > 1;
-  if (again && !(lastWasAgain && fresh.pick)) return { pick: again, deferred: null, again: true };
+    .filter((s) => s.again && (s.offlineLesson || (s.hasAnyLesson && opts.online)) && !(fresh.pick && passedOver(s)))
+    .sort((a, b) => Number(b.offlineLesson) - Number(a.offlineLesson) || a.lastCheck!.ts - b.lastCheck!.ts || a.concept.order - b.concept.order)[0] ?? null;
+  if (again) return { pick: again, deferred: null, again: true };
   return { ...fresh, again: false };
 }
-
-const sameLocalDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 
 /**
  * A demonstrated concept whose evidence has gone stale: the last check was passed more than

@@ -98,6 +98,8 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
     embedded && concept.localLessons.length > 0 && (status.again || (status.stage !== 'taught' && status.stage !== 'demonstrated')) ? { kind: 'lesson', id: concept.localLessons[0]! } : { kind: 'overview' });
   const [opened, setOpened] = useState<string | null>(null);
   const openedBefore = learner.events.some((e) => e.conceptId === concept.id && e.type === 'link-opened');
+  // A lesson that is back after a test that was not passed: opened since then (a reload in between must not take the button away).
+  const openedSince = status.again && status.againBegunAt !== null;
   const def = concept.descriptionTheme ? THEMES[concept.descriptionTheme] : undefined;
 
   // On the concept's own page a lesson or a check gets the same frame as any other run: the
@@ -191,7 +193,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
               )}
             </div>
           ))}
-          {((opened || openedBefore) && status.stage !== 'taught' && status.stage !== 'demonstrated' || (!!opened && status.again)) && (
+          {((opened || openedBefore) && status.stage !== 'taught' && status.stage !== 'demonstrated' || (status.again && (!!opened || openedSince))) && (
             <div className="return-card" data-testid="return-card">
               <p><strong>Back from the lesson?</strong> Opening a link is not counted as studying.</p>
               <div className="actions"><button className="primary" data-testid="mark-done" onClick={() => void markDone()}>I finished the lesson</button></div>

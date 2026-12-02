@@ -163,20 +163,43 @@ describe('a check that was not passed brings its lesson back (ADR-067)', () => {
     expect(nextToLearn(conceptStatuses(CONCEPTS, [read], []), { online: false }).again).toBe(false);
   });
 
-  it('never two days running while something new is ready: failed checks do not crowd out new learning', () => {
-    const other = 'safety.hanging-pieces';
-    const events = [
-      read, failed,
-      ev(other, 'local-completed', day(3)), ev(other, 'check-failed', day(4), { correct: 2, total: 5, attemptUuids: [], rubric: 'r' }),
-      ev(id, 'local-completed', day(5)), // the opposition again
-    ];
-    const r = nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: false });
-    expect(r.again).toBe(false);
-    expect(r.pick?.stage).toBe('new');
-    // The new lesson read, the other failed check has its turn.
-    const next = nextToLearn(conceptStatuses(CONCEPTS, [...events, ev(r.pick!.concept.id, 'local-completed', day(6))], []), { online: false });
-    expect(next.again).toBe(true);
-    expect(next.pick?.concept.id).toBe(other);
+  it('read again, its check comes on a later day and that day has a new lesson; failed again, the lesson is back (no topic is left stranded)', () => {
+    const reread = ev(id, 'local-completed', day(5));
+    // The day after the second reading: the check is due and the lesson of the day is a new one.
+    let ss = conceptStatuses(CONCEPTS, [read, failed, reread], []);
+    expect(checkForSession(ss, day(6))?.concept.id).toBe(id);
+    expect(nextToLearn(ss, { online: true, now: day(6) })).toMatchObject({ again: false });
+    expect(nextToLearn(ss, { online: true, now: day(6) }).pick?.stage).toBe('new');
+    // Failed a second time: the lesson is back, also when the new lesson of the day before was never read.
+    ss = conceptStatuses(CONCEPTS, [read, failed, reread, ev(id, 'check-failed', day(6))], []);
+    expect(nextToLearn(ss, { online: true, now: day(7) })).toMatchObject({ again: true });
+    expect(nextToLearn(ss, { online: true, now: day(7) }).pick?.concept.id).toBe(id);
+  });
+
+  it('of two lessons that are back, the one on the device goes first', () => {
+    const linked = CONCEPTS.find((c) => c.localLessons.length === 0 && c.links.length > 0 && c.assessment.kind !== 'none-yet')!;
+    const events = [ev(linked.id, 'link-marked-done', day(0)), ev(linked.id, 'check-failed', day(1)), read, failed];
+    expect(nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: true, now: day(3) }).pick?.concept.id).toBe(id);
+  });
+
+  it('a returned lesson that was opened on an earlier day and left is not put in the way of a new one again', () => {
+    const at = (now: number, extra: LessonEvent[] = []) => nextToLearn(conceptStatuses(CONCEPTS, [read, failed, ...extra], []), { online: false, now });
+    // Offered the day after the failure, and still on the day it is opened.
+    expect(at(day(3)).pick?.concept.id).toBe(id);
+    const opened = ev(id, 'local-started', day(3, 9));
+    expect(at(day(3, 18), [opened]).pick?.concept.id).toBe(id);
+    // Left unfinished: the next day a new lesson is taught; the topic still waits for its lesson.
+    const next = at(day(4), [opened]);
+    expect(next.again).toBe(false);
+    expect(next.pick?.stage).toBe('new');
+    const ss = conceptStatuses(CONCEPTS, [read, failed, opened], []);
+    expect(get(ss, id).again).toBe(true);
+    expect(checkForSession(ss, day(4))).toBeNull();
+    // With nothing new to teach it is offered after all.
+    const all = CONCEPTS.filter((c) => c.id !== id && (c.localLessons.length || c.links.length)).map((c) => ev(c.id, 'local-completed', day(1)));
+    expect(nextToLearn(conceptStatuses(CONCEPTS, [read, failed, opened, ...all], []), { online: true, now: day(4) }).pick?.concept.id).toBe(id);
+    // A lesson opened before the failure does not count as passed over.
+    expect(at(day(4), [ev(id, 'local-started', day(1))]).pick?.concept.id).toBe(id);
   });
 
   it('a lesson that is only linked comes back when there is a connection, and a passed check is never brought back', () => {
