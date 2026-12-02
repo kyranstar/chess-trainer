@@ -24,7 +24,7 @@ Before 'Ready for learning' status: human-written verified text or a linked exte
 - Lichess puzzle database: https://database.lichess.org/ (CC0 exercises).
 
 ## AI analysis policy
-No generative AI required. Never generate teaching text with an LLM as production content by default. Stockfish and tablebases support concrete validation and verifiable PVs; they do not provide psychological explanations. Optional future local LLM may produce non-authoritative drafts behind an explicit opt-in and human review gate, with zero impact on correctness or assessment.
+No generative AI required. Never generate teaching text with an LLM as production content by default. **One bounded exception (ADR-079, owner's request of 2026-12-02):** the three lessons in which the rules of the game are learned by making the move are the app's own words, written with an AI model. They state rules only (how a piece moves, check, mate, castling, en passant), one or two sentences a step, each held against the rules library by a test, and the lesson says they are not from a book. Nothing about how to play well may be written this way. Stockfish and tablebases support concrete validation and verifiable PVs; they do not provide psychological explanations. Optional future local LLM may produce non-authoritative drafts behind an explicit opt-in and human review gate, with zero impact on correctness or assessment.
 
 ## Known teaching-content gap
 The project cannot guarantee a fully offline, comprehensive **human-written course library** without identifying appropriately licensed texts or producing human-reviewed original material. This is a Phase 0 blocking discovery and a labeled product limitation; do not quietly replace missing text with generated material.

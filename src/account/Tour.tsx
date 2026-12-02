@@ -83,7 +83,7 @@ function Dots({ at, of }: { at: number; of: number }) {
 
 /** The three answers to "How much chess have you played?", each with what follows from it. */
 const PLAYED = [
-  { id: 'new', start: LEVEL_STARTS.new, name: 'None, or almost none', what: 'The rules come first: the board and how the pieces move.' },
+  { id: 'new', start: LEVEL_STARTS.new, name: 'None, or almost none', what: 'The rules come first: you learn them by moving the pieces.' },
   { id: 'rules', start: LEVEL_STARTS.rules, name: 'I know how the pieces move', what: 'The first positions are easy ones.' },
   { id: 'often', start: LEVEL_STARTS.often, name: 'I play often', what: 'The first positions are harder.' },
 ] as const;

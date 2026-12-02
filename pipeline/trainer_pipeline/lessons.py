@@ -288,10 +288,35 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
         raise LessonError(f"{lid}: unknown source {lesson['sourceId']}")
     if source["permission"] not in {"public-domain-reviewed", "cc0", "licensed", "user-authored", "cc-by-sa"}:
         raise LessonError(f"{lid}: source {source['id']} is not cleared for local content")
+    evidence: dict = {"lesson": lid, "revision": lesson["revision"], "tries": []}
+    if "byHand" in lesson:
+        # A lesson done on the board (ADR-079): the app's own words, rules of the game only.
+        # There is no book to hold them against and no engine question to ask: the positions
+        # and the moves asked for must be legal, and what each step says is held against the
+        # rules library by src/learn/byHand.test.ts.
+        if source["permission"] != "user-authored":
+            raise LessonError(f"{lid}: a lesson done on the board is the app's own text; its source must say so")
+        if lesson["steps"]:
+            raise LessonError(f"{lid}: a lesson done on the board has no steps to read")
+        for n, step in enumerate(lesson["byHand"]):
+            where = f"{lid} step {n + 1} (by hand)"
+            board = chess.Board(step["fen"])
+            if not board.is_valid():
+                raise LessonError(f"{where}: not a legal position: {step['fen']}")
+            asked = step["accept"]
+            if asked == "any":
+                if not any(board.legal_moves):
+                    raise LessonError(f"{where}: no move can be made")
+                continue
+            if not asked:
+                raise LessonError(f"{where}: no move is asked for")
+            for uci in asked:
+                if chess.Move.from_uci(uci) not in board.legal_moves:
+                    raise LessonError(f"{where}: illegal move {uci} in {board.fen()}")
+        return evidence
     text = source_text(source)
     haystack = squash(text)
     read_diagram = DIAGRAM_READERS.get(source["id"], lasker_diagram)
-    evidence: dict = {"lesson": lid, "revision": lesson["revision"], "tries": []}
     if engine is not None:
         # A cleared engine for every lesson, so its evidence does not depend on which lessons came before.
         engine.protocol.send_line("ucinewgame")  # type: ignore[attr-defined]

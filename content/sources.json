@@ -101,6 +101,23 @@
       "accessRequirement": "none",
       "onlineRequired": false,
       "lastReviewedAt": "2026-12-02"
+    },
+    {
+      "id": "chess-trainer-rules",
+      "title": "The rules of chess, one move at a time",
+      "author": "Chess Trainer",
+      "provider": "Chess Trainer",
+      "url": "https://handbook.fide.com/chapter/E012023",
+      "sourceType": "app-text",
+      "permission": "user-authored",
+      "licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "licenseNotes": "Written for this app on 2026-12-02 at the owner's request, with an AI model, and published under the app's own licence (ADR-079). It states rules of the game only, which are facts and belong to nobody; no book or site was copied. Each sentence is held against the rules library by a test (src/learn/byHand.test.ts). The link is to the FIDE Laws of Chess, the rules themselves, for a reader who wants them in full. Owner review pending.",
+      "jurisdiction": "any",
+      "contentVersion": "revision 1, 2026-12-02",
+      "teachingLevel": "new to chess",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-02"
     }
   ]
 }

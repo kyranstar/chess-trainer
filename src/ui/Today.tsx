@@ -21,7 +21,7 @@ import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db'
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn, REFRESH_AFTER_DAYS } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, completeBlock, endEarly, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, completeBlock, endEarly, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -96,7 +96,7 @@ function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { se
             {b.notice && <p className="sheet-notice" data-testid={`notice-${b.kind}`}>{b.notice}</p>}
           </div>
           <span className="sheet-time">
-            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : b.reason === RULES_FIRST ? 'after the rules' : b.reason === LEFT_FOR_LATER ? 'another day' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
+            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : isRulesFirst(b.reason) ? 'after the rules' : b.reason === LEFT_FOR_LATER ? 'another day' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
           </span>
         </li>
       ))}
@@ -691,9 +691,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
         <>
           {block.notice && <p className="note">{block.notice}</p>}
           {learnStatus && learnStatus.stage === 'taught' && concept.audience && (
-            // A rules lesson is read (ADR-067): the next one can follow at once, or the day ends here. No practice follows on a day of the rules.
+            // A rules lesson is done (ADR-067, on the board since ADR-079): the next one can follow at once, or the day ends here. No practice follows on a day of the rules.
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
-              <p><strong>Lesson read.</strong>{nextRules ? '' : ' That is all of the rules. Positions to solve begin with the next training.'}</p>
+              <p><strong>Lesson done.</strong>{nextRules ? '' : ' That is all of the rules. Positions to solve begin with the next training.'}</p>
               <div className="actions">
                 {nextRules && <button data-testid="learn-enough" disabled={!armed} onClick={() => void finish()}>Enough for today</button>}
                 {nextRules

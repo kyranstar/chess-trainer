@@ -135,7 +135,7 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   await expect(page.getByTestId('welcome')).toHaveCount(0);
 });
 
-test('someone new to chess: the tour asks once, the rules are the first lessons, and no position is asked until they are read (ADR-067)', async ({ page }) => {
+test('someone new to chess: the tour asks once, the rules are the first lessons and are learned by moving the pieces, and no position is asked until then (ADR-067, ADR-079)', async ({ page }) => {
   await fakeAccounts(page, SAM);
   await page.goto('./');
   await page.getByTestId('tour-try').click();
@@ -153,7 +153,7 @@ test('someone new to chess: the tour asks once, the rules are the first lessons,
   await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 4 of 4');
   await page.getByTestId('tour-sign-in-later').click();
   await openApp(page, '#/today');
-  await expect(page.getByTestId('block-learn')).toContainText('The board and the men');
+  await expect(page.getByTestId('block-learn')).toContainText('The king, rook, bishop and queen');
   await expect(page.getByTestId('block-apply')).toContainText('after the rules');
   await expect(page.getByTestId('block-test')).toContainText('after the rules');
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
@@ -161,40 +161,83 @@ test('someone new to chess: the tour asks once, the rules are the first lessons,
   await page.goto('./#/learn');
   await expect(page.locator('.concept-group h2').first()).toHaveText('The rules');
   await expect(page.getByTestId('learn-next')).toBeVisible();
-  await expect(page.locator('.up-next')).toContainText('The board and the men');
+  await expect(page.locator('.up-next')).toContainText('The king, rook, bishop and queen');
   await expect(page.getByTestId('learn-counts')).toContainText('of 29 learned');
 
-  // The day: the lesson, in the book's words, page by page.
+  // The day: the rules, each learned by making the move on the board (ADR-079).
   await page.goto('./#/today');
+  await expect(page.getByTestId('today-card')).toContainText('you learn them by moving the pieces');
   await page.getByTestId('start-session').click();
   const run = page.getByTestId('session-run');
   await expect(run).toHaveAttribute('data-block', 'learn');
-  const lesson = page.getByTestId('lesson');
-  await expect(lesson).toContainText('The game of Chess is played by two armies');
-  const readToEnd = async () => {
-    for (let i = 0; i < 40 && !(await page.getByTestId('learn-complete').isVisible()); i++) {
-      await page.getByTestId('lesson-next').click({ timeout: 5_000 }).catch(() => {});
-      await page.waitForTimeout(450);
-    }
+  const lesson = page.getByTestId('hand-lesson');
+  await expect(lesson).toContainText('King, rook, bishop, queen');
+  await expect(lesson).toContainText('The king moves one square in any direction.');
+  await expect(page.getByTestId('lesson-source')).toHaveText('The rules of chess, one move at a time');
+  // No words of a book before a piece has been moved, and nothing to read first.
+  await expect(page.getByTestId('lesson')).toHaveCount(0);
+  await expect(page.getByTestId('lesson-next')).toHaveCount(0);
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  /** Makes the move a step asks for, on the board, and goes on. */
+  const doStep = async () => {
+    const at = await lesson.getAttribute('data-step');
+    await playMove(lesson, (await lesson.getAttribute('data-answer'))!);
+    await expect(lesson).toHaveAttribute('data-done', 'true');
+    await page.getByTestId('lesson-next').click();
+    // The lesson is gone once its last step is done: do not wait for an attribute of what is no longer there.
+    await expect(async () => expect((await page.getByTestId('learn-complete').isVisible()) || (await lesson.getAttribute('data-step', { timeout: 500 }).catch(() => at)) !== at).toBeTruthy()).toPass({ timeout: 10_000 });
+  };
+  const doToEnd = async () => {
+    const steps = Number(await lesson.getAttribute('data-steps'));
+    for (let i = Number(await lesson.getAttribute('data-step')); i <= steps; i++) await doStep();
     await expect(page.getByTestId('learn-complete')).toBeVisible();
   };
-  await readToEnd();
+  await doStep();
+  // The rook: a move the rules allow but the task did not ask for is put back and called legal, not wrong.
+  await expect(page.getByTestId('hand-task')).toHaveText('Move the rook to the marked square.');
+  await playMove(lesson, 'a1a2');
+  await expect(page.getByTestId('hand-other')).toHaveText('A legal move, but not the one asked for.');
+  await expect(lesson.locator('.board')).toHaveAttribute('data-fen', '6k1/8/8/8/8/8/8/R6K w - - 0 1');
+  // "Show me" makes the move for someone who is stuck.
+  await page.getByTestId('hand-show').click();
+  await expect(lesson).toHaveAttribute('data-done', 'true');
+  await page.getByTestId('lesson-next').click();
+  await expect(lesson).toHaveAttribute('data-step', '3');
+  // Left and come back to: the lesson opens where it was.
+  await page.reload();
+  await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
+  await expect(lesson).toHaveAttribute('data-step', '3');
+  await doToEnd();
+  await expect(page.getByTestId('learn-complete')).toContainText('Lesson done.');
   // The next rules lesson can follow at once.
-  await expect(page.getByTestId('learn-next-lesson')).toHaveText('Next: How the pieces move');
+  await expect(page.getByTestId('learn-next-lesson')).toHaveText('Next: The knight and the pawn');
   await page.getByTestId('learn-next-lesson').click();
   await expect(page.getByTestId('learn-complete')).toHaveCount(0);
-  await expect(lesson).toContainText('Each of the six kinds of men moves in a different way');
-  await readToEnd();
-  await expect(page.getByTestId('learn-next-lesson')).toHaveText('Next: The pawn, and castling');
-  // Enough for today: the day ends without a single position asked.
+  await expect(lesson).toContainText('The knight moves in an L');
+  await doToEnd();
+  await expect(page.getByTestId('learn-next-lesson')).toHaveText('Next: Check, checkmate and castling');
+  // Enough for today: the day ends without a single position asked or scored.
   await page.getByTestId('learn-enough').click();
   await expect(page.getByTestId('summary')).toBeVisible();
   expect(await attemptsOnDevice(page)).toBe(0);
   // A day that is done does not list its parts again.
   await expect(page.getByTestId('scoresheet')).toHaveCount(0);
-  // The first puzzle, when one is asked for, is from the bottom of the pack.
   await page.goto('./#/learn');
-  await expect(page.locator('.up-next')).toContainText('The pawn, and castling');
+  await expect(page.locator('.up-next')).toContainText('Check, checkmate and castling');
+  // The third lesson, from its topic's page: check, mate, castling, en passant, a first move. The book's chapter is the topic's second lesson.
+  await page.goto('./#/learn/rules.pawn-castling');
+  await expect(page.getByTestId('start-lesson')).toHaveCount(2);
+  await page.getByTestId('start-lesson').first().click();
+  await expect(lesson).toContainText('Check, checkmate, castling');
+  for (let i = 1; i <= 7; i++) {
+    await expect(lesson).toHaveAttribute('data-step', String(i));
+    await playMove(lesson, (await lesson.getAttribute('data-answer'))!);
+    await expect(lesson).toHaveAttribute('data-done', 'true');
+    if (i === 4) await expect(page.getByTestId('hand-done')).toHaveText('Checkmate.');
+    await page.getByTestId('lesson-next').click();
+  }
+  await expect(page.getByTestId('concept')).toHaveAttribute('data-stage', 'taught');
+  expect(await attemptsOnDevice(page)).toBe(0);
 });
 
 test('someone who plays often is not shown the rules and starts on harder positions', async ({ page }) => {
@@ -582,7 +625,7 @@ test('signing in from the tour as someone new to chess: no Chess.com question, a
   await page.getByTestId('tour-sign-in').click();
   await expect(page.getByTestId('greeting')).toContainText(/sam/i, { timeout: 30_000 });
   await expect(page.getByTestId('after-sign-in')).toHaveCount(0);
-  await expect(page.getByTestId('block-learn')).toContainText('The board and the men');
+  await expect(page.getByTestId('block-learn')).toContainText('The king, rook, bishop and queen');
   await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
 });
 

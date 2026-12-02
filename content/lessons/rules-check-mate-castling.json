@@ -1,0 +1,101 @@
+{
+ "id": "rules-check-mate-castling",
+ "conceptId": "rules.pawn-castling",
+ "sourceId": "chess-trainer-rules",
+ "title": "Check, checkmate, castling",
+ "locator": "The rules of chess, one move at a time",
+ "revision": 1,
+ "estMinutes": 4,
+ "review": {
+  "textCheck": "written for the app; rules of the game only (ADR-079)",
+  "moveCheck": "every position, accepted move and stated rule held against the rules library in src/learn/byHand.test.ts",
+  "ownerReview": "pending"
+ },
+ "steps": [],
+ "byHand": [
+  {
+   "orientation": "white",
+   "fen": "4r2k/8/8/8/8/8/8/4K3 w - - 0 1",
+   "say": [
+    "A king that an enemy piece could capture is in check. It must get out of check on the next move.",
+    "The king may never move to a square where it could be captured."
+   ],
+   "task": "The rook gives check. Move the king out of it.",
+   "accept": "any"
+  },
+  {
+   "orientation": "white",
+   "fen": "4r2k/8/8/1B6/8/8/8/4K3 w - - 0 1",
+   "say": [
+    "Check can also be met by capturing the piece that gives it, or by putting a piece in between."
+   ],
+   "task": "Take the rook that gives check.",
+   "accept": [
+    "b5e8"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "7k/8/8/8/8/8/8/R5K1 w - - 0 1",
+   "say": [
+    "You give check by attacking the enemy king."
+   ],
+   "task": "Give check with the rook.",
+   "accept": [
+    "a1a8"
+   ],
+   "after": "Check."
+  },
+  {
+   "orientation": "white",
+   "fen": "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1",
+   "say": [
+    "Checkmate: the king is in check and no move gets it out. The game is over, and the side that gives checkmate wins."
+   ],
+   "task": "Give checkmate.",
+   "accept": [
+    "a1a8"
+   ],
+   "after": "Checkmate."
+  },
+  {
+   "orientation": "white",
+   "fen": "4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1",
+   "say": [
+    "Castling: the king moves two squares toward a rook, and the rook jumps to the king's other side.",
+    "It is allowed once a game, when neither piece has moved, the squares between them are empty, and the king is not in check and does not cross or land on an attacked square."
+   ],
+   "task": "Castle: move the king two squares toward the rook.",
+   "marks": [
+    "g1"
+   ],
+   "accept": [
+    "e1g1"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/8/8/3pP3/8/8/8/7K w - d6 0 1",
+   "lastMove": "d7d5",
+   "say": [
+    "En passant: when an enemy pawn moves two squares and lands beside your pawn, your pawn may capture it as if it had moved one square. Only on the very next move."
+   ],
+   "task": "The black pawn has just moved two squares. Take it.",
+   "marks": [
+    "d6"
+   ],
+   "accept": [
+    "e5d6"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "say": [
+    "White makes the first move of a game. Then the two sides take turns, one move each."
+   ],
+   "task": "Make a first move.",
+   "accept": "any"
+  }
+ ]
+}

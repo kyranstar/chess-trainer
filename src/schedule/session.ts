@@ -31,7 +31,9 @@ export const LEFT_FOR_LATER = 'Left for another day.';
 /** Said in the plan and over the lesson when a lesson is back after a test that was not passed. */
 export const LESSON_AGAIN = 'Its test was not passed: the lesson once more, then the test on a later day.';
 /** Why a day of the rules has no practice and no test. */
-export const RULES_FIRST = 'Positions to solve begin once the rules are read.';
+export const RULES_FIRST = 'Positions to solve begin after the rules.';
+/** True for a part left out on a day of the rules, also in a day planned before ADR-079 changed the sentence. */
+export const isRulesFirst = (reason: string | null | undefined): boolean => reason === RULES_FIRST || reason === 'Positions to solve begin once the rules are read.';
 const ORDER: StudyBlockKind[] = ['review', 'learn', 'apply', 'test'];
 
 export function localDate(ts: number): string {
@@ -146,9 +148,9 @@ export function planSession(input: PlanInput): SessionRecord {
   });
   apply.budgetSec = b.apply;
 
-  // A day of the rules (ADR-067): until someone new to chess has read how the men move, the
-  // day is the lesson and nothing else. No position is asked of a person who has not been
-  // told the moves; the lessons that follow can be read on the same day (see the learn block).
+  // A day of the rules (ADR-067): until someone new to chess has learned how the pieces move (by
+  // moving them, ADR-079), the day is the lesson and nothing else. No position is asked of a person who has not been
+  // shown the moves; the lessons that follow can be done on the same day (see the learn block).
   if (pick?.concept.audience === 'new-to-chess') {
     learn.budgetSec = b.learn + b.apply + b.test;
     learn.reason = 'The rules of the game come first.';

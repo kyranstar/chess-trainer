@@ -10,6 +10,7 @@ import { useArmed, useScreenChange } from '../app/tapGuard';
 import { useItem } from './Stage';
 import { lessonPages, pageOfStep, stepOfPage } from '../learn/pages';
 import { modernLesson } from '../learn/notation';
+import { HandLesson } from './HandLesson';
 
 type TryStep = Extract<LessonStep, { type: 'try' }>;
 
@@ -187,10 +188,18 @@ function LessonFigure({ fen, caption, half }: { fen: string; caption: string; ha
   );
 }
 
-export function LessonPlayer({ lesson: printed, sessionId, onFinished, onExit, showExit = true }: {
+export function LessonPlayer(props: {
   lesson: Lesson; sessionId: string | null; onFinished: () => void; onExit: () => void;
   /** False where the frame around the lesson already has the way out. */
   showExit?: boolean;
+}) {
+  // A lesson done on the board, not read (ADR-079).
+  if (props.lesson.byHand) return <HandLesson lesson={props.lesson} onFinished={props.onFinished} onExit={props.onExit} showExit={props.showExit} />;
+  return <BookLesson {...props} />;
+}
+
+function BookLesson({ lesson: printed, sessionId, onFinished, onExit, showExit = true }: {
+  lesson: Lesson; sessionId: string | null; onFinished: () => void; onExit: () => void; showExit?: boolean;
 }) {
   const db = useDb();
   useFocusMode();

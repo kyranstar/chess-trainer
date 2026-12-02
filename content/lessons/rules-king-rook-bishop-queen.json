@@ -1,0 +1,102 @@
+{
+ "id": "rules-king-rook-bishop-queen",
+ "conceptId": "rules.board",
+ "sourceId": "chess-trainer-rules",
+ "title": "King, rook, bishop, queen",
+ "locator": "The rules of chess, one move at a time",
+ "revision": 1,
+ "estMinutes": 3,
+ "review": {
+  "textCheck": "written for the app; rules of the game only (ADR-079)",
+  "moveCheck": "every position, accepted move and stated rule held against the rules library in src/learn/byHand.test.ts",
+  "ownerReview": "pending"
+ },
+ "steps": [],
+ "byHand": [
+  {
+   "orientation": "white",
+   "fen": "6k1/8/8/8/3K4/8/8/8 w - - 0 1",
+   "say": [
+    "Each side has one king. The king moves one square in any direction."
+   ],
+   "task": "Tap the white king, then a square next to it.",
+   "accept": "any"
+  },
+  {
+   "orientation": "white",
+   "fen": "6k1/8/8/8/8/8/8/R6K w - - 0 1",
+   "say": [
+    "The rook moves in a straight line: forward, backward or sideways, any number of squares."
+   ],
+   "task": "Move the rook to the marked square.",
+   "marks": [
+    "a6"
+   ],
+   "accept": [
+    "a1a6"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "6k1/8/8/8/8/K7/8/R7 w - - 0 1",
+   "say": [
+    "No piece but the knight can jump over another. Here the king stands in the rook's way."
+   ],
+   "task": "Tap the rook to see where it can go. Move it to the marked square.",
+   "marks": [
+    "h1"
+   ],
+   "accept": [
+    "a1h1"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "6k1/8/r7/8/8/8/8/R6K w - - 0 1",
+   "say": [
+    "A piece captures by moving onto the square of an enemy piece. The captured piece leaves the board."
+   ],
+   "task": "Take the black rook.",
+   "accept": [
+    "a1a6"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/8/8/8/8/8/8/2B4K w - - 0 1",
+   "say": [
+    "The bishop moves diagonally, any number of squares. It stays on squares of one colour for the whole game."
+   ],
+   "task": "Move the bishop to the marked square.",
+   "marks": [
+    "h6"
+   ],
+   "accept": [
+    "c1h6"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/8/8/8/5r2/8/8/2B4K w - - 0 1",
+   "say": [
+    "Every piece but the pawn captures the same way it moves."
+   ],
+   "task": "Take the rook with the bishop.",
+   "accept": [
+    "c1f4"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/3r4/8/7b/8/8/8/3Q3K w - - 0 1",
+   "say": [
+    "The queen moves like a rook or like a bishop: straight or diagonally, any number of squares."
+   ],
+   "task": "Take either black piece with the queen.",
+   "accept": [
+    "d1d7",
+    "d1h5"
+   ]
+  }
+ ]
+}

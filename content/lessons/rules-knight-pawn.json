@@ -1,0 +1,110 @@
+{
+ "id": "rules-knight-pawn",
+ "conceptId": "rules.moves",
+ "sourceId": "chess-trainer-rules",
+ "title": "Knight and pawn",
+ "locator": "The rules of chess, one move at a time",
+ "revision": 1,
+ "estMinutes": 3,
+ "review": {
+  "textCheck": "written for the app; rules of the game only (ADR-079)",
+  "moveCheck": "every position, accepted move and stated rule held against the rules library in src/learn/byHand.test.ts",
+  "ownerReview": "pending"
+ },
+ "steps": [],
+ "byHand": [
+  {
+   "orientation": "white",
+   "fen": "6k1/8/8/8/3N4/8/8/7K w - - 0 1",
+   "say": [
+    "The knight moves in an L: two squares straight, then one square to the side."
+   ],
+   "task": "Tap the knight, then one of its squares.",
+   "accept": [
+    "d4b3",
+    "d4b5",
+    "d4c2",
+    "d4c6",
+    "d4e2",
+    "d4e6",
+    "d4f3",
+    "d4f5"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+   "say": [
+    "A game starts like this. The knight is the only piece that can jump over others."
+   ],
+   "task": "Move a knight out over the pawns.",
+   "accept": [
+    "b1a3",
+    "b1c3",
+    "g1f3",
+    "g1h3"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/8/5r2/8/4N3/8/8/7K w - - 0 1",
+   "say": [
+    "The knight captures on the square it lands on."
+   ],
+   "task": "Take the rook with the knight.",
+   "accept": [
+    "e4f6"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/8/8/8/8/4P3/8/7K w - - 0 1",
+   "say": [
+    "The pawn moves straight ahead, one square at a time. It never moves backward."
+   ],
+   "task": "Move the pawn.",
+   "accept": [
+    "e3e4"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/8/8/8/8/8/4P3/7K w - - 0 1",
+   "say": [
+    "A pawn that has not moved yet may go two squares."
+   ],
+   "task": "Move the pawn two squares.",
+   "marks": [
+    "e4"
+   ],
+   "accept": [
+    "e2e4"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "k7/8/8/3rb3/4P3/8/8/7K w - - 0 1",
+   "say": [
+    "The pawn captures one square diagonally ahead. It cannot capture or pass a piece straight in front of it."
+   ],
+   "task": "Take a black piece with the pawn.",
+   "accept": [
+    "e4d5"
+   ]
+  },
+  {
+   "orientation": "white",
+   "fen": "8/4P3/8/8/8/k7/8/7K w - - 0 1",
+   "say": [
+    "A pawn that reaches the last row becomes a queen, a rook, a bishop or a knight. You choose."
+   ],
+   "task": "Move the pawn to the last row and choose a piece.",
+   "accept": [
+    "e7e8q",
+    "e7e8r",
+    "e7e8b",
+    "e7e8n"
+   ]
+  }
+ ]
+}

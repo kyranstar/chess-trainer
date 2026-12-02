@@ -727,6 +727,14 @@ button.danger { background: var(--flag); border-color: var(--flag); color: #fff;
 .lesson-figure figcaption { font-size: 0.85rem; color: var(--muted); }
 .your-turn { display: flex; flex-direction: column; gap: 0.35rem; }
 .your-turn-label { align-self: flex-start; padding: 0.2rem 0.6rem; border-radius: 99px; background: var(--pencil-soft); color: var(--ink); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+/* A lesson done on the board (ADR-079): the rule in the app's own type (it is not a book's words), the board, what to do. */
+.lesson.is-hand { gap: 0.6rem; }
+.hand-say { display: flex; flex-direction: column; gap: 0.35rem; }
+.hand-say p { margin: 0; font-size: 1.08rem; line-height: 1.45; }
+.hand-ask { display: flex; flex-direction: column; gap: 0.15rem; min-height: 3.2rem; }
+.hand-ask p { margin: 0; }
+.hand-done { font-weight: 700; color: var(--good); animation: verdict-in 260ms ease both; }
+@media (prefers-reduced-motion: reduce) { .hand-done { animation: none; } }
 .lead-in { font-family: var(--book); font-size: 1rem; line-height: 1.5; color: var(--muted); }
 .up-next h2 { font-size: 1.3rem; }
 .concept-status { font-weight: 600; }

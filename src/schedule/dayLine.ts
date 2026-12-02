@@ -5,7 +5,7 @@
  */
 import { CONCEPT_BY_ID } from '../content';
 import type { BlockKind, SessionRecord } from '../db/types';
-import { LESSON_AGAIN, RULES_FIRST, testFirst } from './session';
+import { isRulesFirst, LESSON_AGAIN, testFirst } from './session';
 
 export interface DayLine {
   title: string;
@@ -30,7 +30,7 @@ export function dayLine(session: SessionRecord, ownGames: boolean): DayLine {
   const first = testFirst(session) ? `First the test on “${topic(block('test')?.conceptId) ?? 'an earlier topic'}”. ` : '';
   if (learn?.conceptId) {
     const title = topic(learn.conceptId) ?? 'A lesson';
-    if (apply?.reason === RULES_FIRST) return { title, line: 'The rules come first: a lesson to read. Positions start once the rules are read.', parts };
+    if (isRulesFirst(apply?.reason)) return { title, line: 'The rules come first: you learn them by moving the pieces.', parts };
     if (learn.notice === LESSON_AGAIN) return { title, line: first ? `${first}Then this lesson again, since its own test was missed, and positions to solve${games}.` : `You missed its test, so the lesson is back. Then positions to solve${games}.`, parts };
     return { title, line: first ? `${first}Then a lesson and positions to solve${games}.` : `A lesson, then positions to solve${games}.`, parts };
   }

@@ -366,3 +366,27 @@ def test_a_passage_the_engine_does_not_bear_out_is_not_in_a_lesson():
         for phrase in phrases:
             assert squash(phrase) in text, phrase  # the book does say it
             assert squash(phrase) not in words(lesson_id), f"{lesson_id}: {phrase}"
+
+
+def test_a_lesson_done_on_the_board_is_the_apps_own_text_and_its_moves_are_legal():
+    """ADR-079: the rules of the game learned by making the move. No book to compare with;
+    the positions and the moves asked for must be legal, and the source must say whose words they are."""
+    hand = [l for l in lessons if "byHand" in l]
+    assert sorted(l["id"] for l in hand) == ["rules-check-mate-castling", "rules-king-rook-bishop-queen", "rules-knight-pawn"]
+    for lesson in hand:
+        assert sources[lesson["sourceId"]]["permission"] == "user-authored"
+        assert validate_lesson(lesson, sources, engine=None)["tries"] == []
+    first = hand[0]
+    bad = copy.deepcopy(first)
+    bad["byHand"][0]["accept"] = ["e1e5"]
+    with pytest.raises(LessonError, match="illegal move"):
+        validate_lesson(bad, sources, engine=None)
+    bad = copy.deepcopy(first)
+    bad["byHand"][0]["fen"] = "8/8/8/8/3K4/8/8/8 w - - 0 1"
+    with pytest.raises(LessonError, match="not a legal position"):
+        validate_lesson(bad, sources, engine=None)
+    bad = copy.deepcopy(first)
+    bad["sourceId"] = "lasker-chess-and-checkers-1918"
+    with pytest.raises(LessonError, match="app's own text"):
+        validate_lesson(bad, sources, engine=None)
+

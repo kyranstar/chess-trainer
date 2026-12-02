@@ -1207,6 +1207,21 @@
           ]
         }
       ]
+    },
+    {
+      "lesson": "rules-check-mate-castling",
+      "revision": 1,
+      "tries": []
+    },
+    {
+      "lesson": "rules-king-rook-bishop-queen",
+      "revision": 1,
+      "tries": []
+    },
+    {
+      "lesson": "rules-knight-pawn",
+      "revision": 1,
+      "tries": []
     }
   ]
 }

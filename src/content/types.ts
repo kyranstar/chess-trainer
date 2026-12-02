@@ -62,6 +62,28 @@ export type LessonStep =
   | ({ type: 'board' } & PositionStep)
   | ({ type: 'try'; moves: string[]; before?: string[]; after: string[] } & PositionStep);
 
+/**
+ * A rule of the game learned by making the move (ADR-079): the board shows what a piece may
+ * do and the rules library is the judge. The words are the app's own, not a book's, and state
+ * rules only; `src/learn/byHand.test.ts` holds each of them against the rules library.
+ */
+export interface HandStep {
+  fen: string;
+  orientation: 'white' | 'black';
+  /** The rule, in a line or two, above the board. */
+  say: string[];
+  /** What to do, under the board. */
+  task: string;
+  /** The moves that do it (UCI), or any legal move. */
+  accept: string[] | 'any';
+  /** Squares marked on the board. */
+  marks?: string[];
+  /** The move that led here, shown on the board (the pawn that has just moved two squares). */
+  lastMove?: string;
+  /** Said once the move is made, when the board has something to name ("Checkmate."). */
+  after?: string;
+}
+
 export interface Lesson {
   id: string;
   conceptId: string;
@@ -73,4 +95,6 @@ export interface Lesson {
   notationNote?: string;
   review: { textCheck: string; moveCheck: string; ownerReview: 'pending' | 'approved' };
   steps: LessonStep[];
+  /** A lesson done on the board instead of read (ADR-079); `steps` is then empty. */
+  byHand?: HandStep[];
 }

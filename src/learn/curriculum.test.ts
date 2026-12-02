@@ -225,7 +225,8 @@ describe('the rules of the game, for someone new to chess (ADR-067)', () => {
     const rules = CONCEPTS.filter((c) => c.audience === 'new-to-chess');
     expect(rules.map((c) => c.id)).toEqual(RULES);
     for (const c of rules) {
-      expect(c.localLessons).toHaveLength(1);
+      // Since ADR-079: a lesson done on the board first, the book's chapter second.
+      expect(c.localLessons).toHaveLength(2);
       expect(c.assessment.kind).toBe('none-yet');
       expect(c.order).toBeLessThan(COURSE[0]!.order);
     }

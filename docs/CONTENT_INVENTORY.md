@@ -114,11 +114,12 @@ Nothing in this file should be read as "every link was clicked".
 - Therefore: offline days can always run review, application and test blocks, and can run
   the *learn* block only for concepts with a local lesson. Otherwise the app says new
   learning needs a connection and defers it. **This gap is open, not solved.**
-- Every local lesson is a verbatim excerpt. `pipeline/trainer_pipeline/lessons.py` proves
+- Every local lesson but the three of ADR-079 is a verbatim excerpt. `pipeline/trainer_pipeline/lessons.py` proves
   each paragraph is a substring of the checksummed source file, each diagram equals the
   book's diagram, and each move the learner is asked to find is legal and agrees with
-  Stockfish (evidence in `content/verification/lessons.json`). No lesson text is written
-  or paraphrased by a language model. Excerpt *selection* was done by the build agent and
+  Stockfish (evidence in `content/verification/lessons.json`). No lesson text from a book is
+  written or paraphrased by a language model. The one exception is named in section 3a: the
+  three lessons on the rules of the game that are done on the board (ADR-079). Excerpt *selection* was done by the build agent and
   each lesson is flagged `ownerReview: pending` until the owner has read it.
 
 ## 3a. The rules of the game (3 topics, ADR-067)
@@ -127,11 +128,11 @@ Before the course, for someone who says on the way in that they are new to chess
 
 | Topic | Lesson (on the device) | Source |
 |---|---|---|
-| `rules.board`<br>The board and the men | `lasker-board-and-men` | Lasker, Part I, "Board and Men", Diagrams 1–2 (book lines 450–550; Diagram 1 shown as the starting position) |
-| `rules.moves`<br>How the pieces move | `lasker-moves-of-the-men` | Lasker, Part I, "The Moves of the Men": Rook, Bishop, Queen, King, Knight, Diagram 2 (lines 558–666) |
-| `rules.pawn-castling`<br>The pawn, and castling | `lasker-pawn-and-castling` | Lasker, Part I, "The Moves of the Men": the Pawn, en passant, promotion, castling, Diagrams 2–4 (lines 672–778) |
+| `rules.board`<br>The king, rook, bishop and queen | `rules-king-rook-bishop-queen` (on the board), then `lasker-board-and-men` | The app's own text (ADR-079); Lasker, Part I, "Board and Men", Diagrams 1–2 (book lines 450–550; Diagram 1 shown as the starting position) |
+| `rules.moves`<br>The knight and the pawn | `rules-knight-pawn` (on the board), then `lasker-moves-of-the-men` | The app's own text (ADR-079); Lasker, Part I, "The Moves of the Men": Rook, Bishop, Queen, King, Knight, Diagram 2 (lines 558–666) |
+| `rules.pawn-castling`<br>Check, checkmate and castling | `rules-check-mate-castling` (on the board), then `lasker-pawn-and-castling` | The app's own text (ADR-079); Lasker, Part I, "The Moves of the Men": the Pawn, en passant, promotion, castling, Diagrams 2–4 (lines 672–778) |
 
-All three are reading pages with the book's diagrams and ask nothing: the moves the chapter narrates do not pass the lesson gate (see ADR-067). What is dated in the text and what was left out is listed there. `ownerReview: pending`, as for every lesson.
+Since ADR-079 the first lesson of each topic is done on the board: 21 steps in all, each one rule in a line or two and one move to make, judged by the rules library. **These are the only lesson words in the app that are not a book's:** they were written for the app on 2 December 2026 with an AI model, at the owner's request, state rules of the game only, and are each held against the rules library by `src/learn/byHand.test.ts`. Source `chess-trainer-rules` (`user-authored`), `ownerReview: pending`. The three Lasker chapters are reading pages with the book's diagrams and ask nothing: the moves the chapter narrates do not pass the lesson gate (see ADR-067); they are now each topic's second lesson. What is dated in their text and what was left out is listed there.
 
 ## 3. Concept map (29 concepts)
 

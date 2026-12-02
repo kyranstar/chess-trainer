@@ -44,8 +44,8 @@ describe("today's training in a title and a sentence (ADR-069)", () => {
 
   it('a day of the rules has one part and says that positions come later', () => {
     const d = dayLine(plan([], { newToChess: true }), false);
-    expect(d.title).toBe('The board and the men');
-    expect(d.line).toContain('The rules come first');
+    expect(d.title).toBe('The king, rook, bishop and queen');
+    expect(d.line).toBe('The rules come first: you learn them by moving the pieces.');
     expect(d.parts.map((p) => p.label)).toEqual(['Lesson']);
   });
 
