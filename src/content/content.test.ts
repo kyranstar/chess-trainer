@@ -107,3 +107,11 @@ describe('curated content', () => {
   });
 });
 
+describe('the pipeline\'s evidence file, which the app reads when it opens', () => {
+  it('every entry of every lesson names its position, so reading it cannot fail', async () => {
+    const evidence = (await import('../../content/verification/lessons.json')).default as { lessons: { lesson: string; tries: { step: number; fen?: unknown }[] }[] };
+    expect(evidence.lessons.length).toBeGreaterThan(30);
+    for (const l of evidence.lessons) for (const t of l.tries) expect(typeof t.fen, `${l.lesson} step ${t.step}`).toBe('string');
+  });
+});
+

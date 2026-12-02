@@ -383,7 +383,7 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
                     gap = cp[0] - cp[1] if len(cp) > 1 else None
                     if best != asked[0] or (gap is not None and gap < CAPTURE_MARGIN_CP):
                         raise LessonError(f"{where}: the engine does not single out {asked[0]} (best {best}, margin {gap})")
-                    evidence["tries"].append({"step": n + 1, "position": board.fen(), "puzzle": step.get("puzzle"), "moves": [{"uci": asked[0], "verdict": "the capture of an unprotected piece; best by a clear margin", "cp": cp[0], "bestCp": cp[0], "nextCp": cp[1] if len(cp) > 1 else None, "depth": CAPTURE_DEPTH}]})
+                    evidence["tries"].append({"step": n + 1, "fen": board.fen(), "puzzle": step.get("puzzle"), "moves": [{"uci": asked[0], "verdict": "the capture of an unprotected piece; best by a clear margin", "cp": cp[0], "bestCp": cp[0], "nextCp": cp[1] if len(cp) > 1 else None, "depth": CAPTURE_DEPTH}]})
         return evidence
     text = source_text(source)
     haystack = squash(text)

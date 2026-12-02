@@ -40,7 +40,8 @@ export interface TryEvidence {
 }
 const EVIDENCE = new Map<string, TryEvidence>();
 for (const l of (lessonEvidence as { lessons: { lesson: string; tries: { step: number; fen: string; bestWinPct: number; alternatives?: { uci: string; san: string }[] }[] }[] }).lessons) {
-  for (const t of l.tries) EVIDENCE.set(`${l.lesson}|${t.step}|${boardKey(t.fen)}`, { bestWinPct: t.bestWinPct, alternatives: t.alternatives ?? [] });
+  // The app must open whatever the evidence file holds: an entry without a position is passed over, never read (the blank page of 2 December 2026).
+  for (const t of l.tries) if (typeof t.fen === 'string') EVIDENCE.set(`${l.lesson}|${t.step}|${boardKey(t.fen)}`, { bestWinPct: t.bestWinPct, alternatives: t.alternatives ?? [] });
 }
 
 /** Engine evidence for one asked move of a lesson example. `step` is the 1-based step number. */
