@@ -13,7 +13,7 @@ import { timeUse } from '../games/metrics';
 import { endgameAccuracy, formatPct, PROVISIONAL_N, type RateMetric, retention, unseenAccuracy, wilson } from '../metrics/metrics';
 import { walkRepertoire } from '../openings/repertoire';
 import { reviewCalibration } from '../schedule/review';
-import { CLOCK_SERIES_FROM, conditionDifference, ownMoveSummary, TIMED_SECONDS } from '../schedule/pace';
+import { CLOCK_SERIES_FROM, clockFace, conditionDifference, ownMoveSummary, RUN_POSITIONS, RUN_SECONDS } from '../schedule/pace';
 import { DataPanel } from './Data';
 import { GameCards, useGames } from './Games';
 import { bandLabel, useOpeningBook, useOpeningPrefs, useRepertoire } from './Openings';
@@ -279,13 +279,13 @@ export function OwnMoveDetails({ attempts }: { attempts: Attempt[] }) {
       </p>
       <p data-testid="ownmove-grades">Best {s.grades.best}, good {s.grades.good}, inaccuracies {s.grades.inaccuracy}, mistakes {s.grades.mistake}, blunders {s.grades.blunder}{s.grades.unrated ? `, not rated ${s.grades.unrated}` : ''}. When something of yours could already be taken, your move dealt with it {s.threat.met} of {s.threat.n} times. When something could be taken for nothing, you took it {s.free.taken} of {s.free.n} times. When your move left something, the reply you named was that one {s.named.yes} of {s.named.n} times.</p>
       <p data-testid="ownmove-pace">
-        With {TIMED_SECONDS} seconds on the clock: {line(s.timed)}{s.timed.late ? `; ${s.timed.late} ${s.timed.late === 1 ? 'was' : 'were'} made after the time ran out` : ''}. With no clock: {line(s.untimed)}.
+        On one clock for {RUN_POSITIONS} positions ({clockFace(RUN_SECONDS)} in all): {line(s.timed)}{s.timed.late ? `; ${s.timed.late} ${s.timed.late === 1 ? 'was' : 'were'} made after the time ran out` : ''}. With no clock: {line(s.untimed)}.
         {diff && ` Timed minus untimed: ${points(diff.diff)} points, 95% range ${points(diff.lo)} to ${points(diff.hi)}; a range that includes 0 shows no difference yet.`}
         {s.interrupted > 0 && ` ${s.interrupted} ${s.interrupted === 1 ? 'answer is' : 'answers are'} left out of this comparison because the app left the screen while the move was being chosen.`}
         {s.shownBefore > 0 && <span data-testid="ownmove-shown-before"> {s.shownBefore} more {s.shownBefore === 1 ? 'is' : 'are'} left out because the position had been shown once before it was answered.</span>}
-        {' '}About one position in three gets the clock, chosen by the position and not by how you are doing.
-        {' '}Counted from {CLOCK_SERIES_FROM}, when the clock began to be announced and to run in sight.
-        {earlier > 0 && <span data-testid="ownmove-pace-before"> Before that, with the clock as a line of small text: {line(s.before.timed)} with it, {line(s.before.untimed)} without.</span>}
+        {' '}About one position in three is on a clock; where a run begins is fixed by the position and not by how you are doing.
+        {' '}Counted from {CLOCK_SERIES_FROM}, when the clock became one for several positions.
+        {earlier > 0 && <span data-testid="ownmove-pace-before"> Before that, with thirty seconds on single positions (and earlier a clock in small text): {line(s.before.timed)} with it, {line(s.before.untimed)} without.</span>}
       </p>
       {rapid && rapid.games > 0 && (
         <p data-testid="ownmove-time">

@@ -23,16 +23,29 @@
  * rule that running over never forces a move or changes its rating are unchanged. A clock
  * that is felt is a different condition from a line of small text, so answers from here on
  * carry `clock:2` and are compared only with each other.
+ *
+ * Series 3 (2 December 2026, ADR-073, agreed with the owner): one clock for several
+ * positions. In his ten-minute games he ends with most of his clock unused and makes his
+ * big mistakes with time in hand; thirty seconds on a single position trains a hurry he is
+ * rarely in. What a game asks is where to spend the time. So a clock now covers the next
+ * RUN_POSITIONS "Your move" positions together (RUN_SECONDS in all, the same thirty seconds
+ * a position as before): time not used on one is there for the next, and time overspent is
+ * gone. About one position in three is still on a clock (a run begins on one position in
+ * seven, fixed by its id, and takes the two that follow). Running out never forces a move
+ * and never changes a rating. Answers carry `clock:3` and their place in the run.
  */
 import type { Attempt } from '../db/types';
 import { wilson } from '../metrics/metrics';
 
 /** Seconds for choosing the move on a timed position. */
 export const TIMED_SECONDS = 30;
-/** How the clock is shown: 1 a line of text under the board, 2 announced and running in sight. */
-export const CLOCK_SERIES = 2;
+/** How the clock is shown: 1 a line of text under the board, 2 announced and running in sight, 3 one clock for several positions. */
+export const CLOCK_SERIES = 3;
 /** The day series 2 began, for the sentence in Progress. */
-export const CLOCK_SERIES_FROM = '17 November';
+export const CLOCK_SERIES_FROM = '2 December';
+/** Positions that share one clock, and the seconds they share. */
+export const RUN_POSITIONS = 3;
+export const RUN_SECONDS = RUN_POSITIONS * TIMED_SECONDS;
 /** How long a timed position stays covered while it is announced; the clock starts after it. */
 export const ANNOUNCE_MS = 1300;
 /** The last seconds of the allowance, shown in red. */
@@ -47,9 +60,72 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-/** Whether a position is one of those played on the clock. */
-export function isTimed(itemId: string): boolean {
-  return hash(`clock|${itemId}`) % 3 === 0;
+/** Whether a run on the clock begins with this position: one in seven, so that with the two that follow about a third are timed. */
+export function startsRun(itemId: string): boolean {
+  return hash(`run|${itemId}`) % 7 === 0;
+}
+
+/** The clock a position is given: seconds for choosing the move (0 with no clock), and its place in a run. */
+export interface ClockGrant {
+  pace: number;
+  bank: { index: number; of: number; total: number } | null;
+}
+
+/**
+ * The run now open: what is left on its clock and how many positions it has been given to.
+ * Kept in memory only: a run that is not gone on with within RUN_STALE_MS, or across a
+ * reload, is simply over, and its positions stand as they were recorded.
+ */
+let open: { left: number; index: number; of: number; total: number; at: number } | null = null;
+let lastGrant: { id: string; grant: ClockGrant } | null = null;
+const RUN_STALE_MS = 15 * 60_000;
+const NO_CLOCK: ClockGrant = { pace: 0, bank: null };
+
+/** True while a run has positions still to come: the next "Your move" position belongs to it. */
+export function runOpen(now: number = Date.now()): boolean {
+  if (open && (now - open.at > RUN_STALE_MS || open.index >= open.of)) open = null;
+  return open !== null;
+}
+
+/**
+ * The clock for the "Your move" position about to be shown. Asked once for a position (asking
+ * again for the same one gives the same answer): the next position of an open run, the first
+ * of a new one, or no clock.
+ */
+export function clockFor(itemId: string, now: number = Date.now()): ClockGrant {
+  if (lastGrant?.id === itemId) return lastGrant.grant;
+  let grant = NO_CLOCK;
+  if (runOpen(now)) {
+    open!.index++;
+    open!.at = now;
+    grant = { pace: open!.left, bank: { index: open!.index, of: open!.of, total: open!.total } };
+  } else if (startsRun(itemId)) {
+    open = { left: RUN_SECONDS, index: 1, of: RUN_POSITIONS, total: RUN_SECONDS, at: now };
+    grant = { pace: RUN_SECONDS, bank: { index: 1, of: RUN_POSITIONS, total: RUN_SECONDS } };
+  }
+  lastGrant = { id: itemId, grant };
+  return grant;
+}
+
+/** A run begun by hand, for trying one out (`?pace=run`): this position is its first, whatever its id says. */
+export function beginRun(itemId: string, now: number = Date.now()): ClockGrant {
+  open = { left: RUN_SECONDS, index: 1, of: RUN_POSITIONS, total: RUN_SECONDS, at: now };
+  const grant = { pace: RUN_SECONDS, bank: { index: 1, of: RUN_POSITIONS, total: RUN_SECONDS } };
+  lastGrant = { id: itemId, grant };
+  return grant;
+}
+
+/** The seconds a position of the run took: off the run's clock, never below nothing. */
+export function spendClock(seconds: number, now: number = Date.now()): void {
+  if (!open) return;
+  open.left = Math.max(0, open.left - Math.max(0, seconds));
+  open.at = now;
+}
+
+/** For tests: no run is open. */
+export function resetClockRun(): void {
+  open = null;
+  lastGrant = null;
 }
 
 export function paceOf(a: Attempt): number | null {
@@ -105,7 +181,8 @@ export interface OwnMoveSummary {
 
 /** "Your move" answers that were a first look at the position (not review, not left unanswered). */
 export function ownMoveFirstLooks(attempts: Attempt[], since?: number): Attempt[] {
-  return attempts.filter((a) => a.exerciseKind === 'own-move' && a.context !== 'review' && !a.themes.includes('left') && (since === undefined || a.ts >= since));
+  // An answer given after "Step by step" is practice, not a first look (ADR-073).
+  return attempts.filter((a) => a.exerciseKind === 'own-move' && a.context !== 'review' && !a.themes.includes('left') && !a.themes.includes('steps') && (since === undefined || a.ts >= since));
 }
 
 /** The rating a "Your move" answer was given, with the earlier schemes ('clean' / 'failed' / 'unresolved') mapped onto it. */

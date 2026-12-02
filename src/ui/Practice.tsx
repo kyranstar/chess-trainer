@@ -162,7 +162,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
   );
 }
 
-function OwnMoveRunFromGames({ learner, paceOverride }: { learner: Learner; paceOverride: number | null }) {
+function OwnMoveRunFromGames({ learner, paceOverride }: { learner: Learner; paceOverride: number | 'run' | null }) {
   const games = useGames();
   const items = useMemo(() => (games ? moveItems(games) : null), [games]);
   // What can be asked is settled when the run opens: answers given in it must not reshuffle it.
@@ -192,7 +192,7 @@ export function PracticeRun({ route, learner }: { route: Route; learner: Learner
     <RunFrame testid="practice-run" back={mode === 'openings' ? { href: href('practice/openings'), label: 'Repertoire' } : { href: href('practice'), label: 'Practice' }} title={title}
       side={mode === 'mix' ? <button className="quiet" data-testid="mix-how" aria-label="How is it going?" onClick={() => setLooking(true)}>{mixCount} done</button> : undefined}>
       {mode === 'mix' && <MixRun learner={learner} onFinished={() => go('practice')} looking={looking} onLooked={() => setLooking(false)} onCount={setMixCount} />}
-      {mode === 'move' && <OwnMoveRunFromGames learner={learner} paceOverride={route.query.get('pace') ? Number(route.query.get('pace')) : null} />}
+      {mode === 'move' && <OwnMoveRunFromGames learner={learner} paceOverride={route.query.get('pace') === 'run' ? 'run' : route.query.get('pace') ? Number(route.query.get('pace')) : null} />}
       {mode === 'sense' && <SenseRun learner={learner} onFinished={() => go('practice')} />}
       {mode === 'kpk' && <KpkRun learner={learner} onFinished={() => go('practice')} />}
       {mode === 'own' && <OwnGameRun learner={learner} onFinished={() => go('practice')} />}

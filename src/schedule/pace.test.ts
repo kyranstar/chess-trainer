@@ -1,25 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../db/types';
-import { clockFace, clockRun, conditionDifference, isTimed, lowAt, ownMoveSummary, runStep, TIMED_SECONDS } from './pace';
+import { CLOCK_SERIES, clockFace, clockFor, clockRun, conditionDifference, lowAt, ownMoveSummary, resetClockRun, RUN_POSITIONS, RUN_SECONDS, runOpen, runStep, spendClock, startsRun, TIMED_SECONDS } from './pace';
 
 let k = 0;
-/** An answer under the clock as it is now (series 2). */
-const a = (themes: string[], outcome: Attempt['outcome'], over: Partial<Attempt> = {}) => old([...themes, ...(themes.includes('left') ? [] : ['clock:2'])], outcome, over);
+/** An answer under the clock as it is now (the present series). */
+const a = (themes: string[], outcome: Attempt['outcome'], over: Partial<Attempt> = {}) => old([...themes, ...(themes.includes('left') ? [] : [`clock:${CLOCK_SERIES}`])], outcome, over);
 /** An answer from before the clock was announced: no series tag. */
 const old = (themes: string[], outcome: Attempt['outcome'], over: Partial<Attempt> = {}) => ({ uuid: `s${++k}`, ts: k, exerciseKind: 'own-move', context: 'practice', exerciseId: `m${k}`, themes, outcome, fresh: true, ...over }) as unknown as Attempt;
 
-describe('which positions are played on the clock', () => {
-  it('about one position in three, fixed by the position itself so a reload or a second look cannot change it', () => {
-    const ids = Array.from({ length: 600 }, (_, i) => `move:game${i % 40}:${18 + (i % 9) * 2}:${i}`);
-    const timed = ids.filter(isTimed).length;
-    expect(timed).toBeGreaterThan(150);
-    expect(timed).toBeLessThan(250);
-    expect(ids.map(isTimed)).toEqual(ids.map(isTimed));
-    expect(TIMED_SECONDS).toBe(30);
+describe('which positions are played on the clock (series 3: one clock for several positions, ADR-073)', () => {
+  const ids = Array.from({ length: 1400 }, (_, i) => `move:game${i % 40}:${18 + (i % 9) * 2}:${i}`);
+
+  it('a run begins on about one position in seven, fixed by the position itself; with the two that follow, about a third are on a clock', () => {
+    const starts = ids.filter(startsRun).length;
+    expect(starts).toBeGreaterThan(150);
+    expect(starts).toBeLessThan(250);
+    expect(ids.map(startsRun)).toEqual(ids.map(startsRun));
+    expect([RUN_POSITIONS, RUN_SECONDS, TIMED_SECONDS]).toEqual([3, 90, 30]);
+    // Walked in order as the app would: every position asked once.
+    resetClockRun();
+    const timed = ids.filter((id) => clockFor(id, 0).bank !== null).length;
+    expect(timed / ids.length).toBeGreaterThan(0.27);
+    expect(timed / ids.length).toBeLessThan(0.4);
+  });
+
+  it('the positions of a run share one clock: time not used is there for the next, time overspent is gone', () => {
+    resetClockRun();
+    const first = ids.find(startsRun)!;
+    const plain = ids.filter((id) => !startsRun(id));
+    expect(clockFor(plain[0]!, 0)).toEqual({ pace: 0, bank: null });
+    expect(runOpen(0)).toBe(false);
+    expect(clockFor(first, 0)).toEqual({ pace: 90, bank: { index: 1, of: 3, total: 90 } });
+    expect(clockFor(first, 0)).toEqual({ pace: 90, bank: { index: 1, of: 3, total: 90 } }); // asked again: the same answer, nothing counted twice
+    expect(runOpen(0)).toBe(true);
+    spendClock(12.5, 1000);
+    // The next position is the run's, whatever its own id says.
+    expect(clockFor(plain[1]!, 2000)).toEqual({ pace: 77.5, bank: { index: 2, of: 3, total: 90 } });
+    spendClock(100, 3000);
+    expect(clockFor(plain[2]!, 4000)).toEqual({ pace: 0, bank: { index: 3, of: 3, total: 90 } }); // the flag has fallen: still the run's third position
+    expect(runOpen(5000)).toBe(false); // three were given: the run is over
+    expect(clockFor(plain[3]!, 6000)).toEqual({ pace: 0, bank: null });
+  });
+
+  it('a run that is not gone on with for a quarter of an hour is over', () => {
+    resetClockRun();
+    const first = ids.find(startsRun)!;
+    clockFor(first, 0);
+    expect(runOpen(14 * 60_000)).toBe(true);
+    expect(runOpen(16 * 60_000)).toBe(false);
+    expect(clockFor(ids.find((id) => !startsRun(id))!, 16 * 60_000).bank).toBeNull();
   });
 });
 
 describe('what is counted for "Your move"', () => {
+  it('an answer given after "Step by step" is practice: in no count of first looks (ADR-073)', () => {
+    const s = ownMoveSummary([
+      a(['own-move', 'best', 'none', 'no-reply-named', 'pace:0'], 'success'),
+      a(['own-move', 'best', 'none', 'no-reply-named', 'pace:0', 'steps', 'steps:attack:ok'], 'success'),
+    ]);
+    expect(s.untimed.passed).toBe(1);
+    expect(s.grades.best).toBe(1);
+  });
+
   it('timed and untimed positions are counted apart, and a late move keeps its rating', () => {
     const s = ownMoveSummary([
       a(['own-move', 'best', 'none', 'no-reply-named', 'pace:0'], 'success'),

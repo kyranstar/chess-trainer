@@ -7,7 +7,7 @@ import { type MoveItem, moveItems } from '../games/ownmove';
 import { pickSense, type SenseItem } from '../games/sense';
 import type { Attempt } from '../db/types';
 import { MIX_EXTRA_MINUTES, MIX_MINUTES, type MixKind, nextMixKind, reviewOrder } from '../schedule/mix';
-import { isTimed, TIMED_SECONDS } from '../schedule/pace';
+import { clockFor, runOpen } from '../schedule/pace';
 import { pickTestConcept, puzzleBacked } from '../schedule/session';
 import { OwnGameDrill, useGames } from './Games';
 import { OwnMoveDrill } from './OwnMove';
@@ -31,6 +31,7 @@ interface Turn {
   drill?: DrillPosition;
   move?: MoveItem;
   pace?: number;
+  bank?: { index: number; of: number; total: number } | null;
   concept?: Concept;
 }
 
@@ -83,12 +84,15 @@ export function MixRun({ learner, onFinished, looking, onLooked, onCount }: {
     // otherwise on the concept with the least evidence so far; never the same concept twice running.
     const current = learner.statuses.filter((x) => x.stage === 'taught' && puzzleBacked(x) && x.concept.id !== lastConcept.current).sort((a, b) => (b.taughtAt ?? 0) - (a.taughtAt ?? 0))[0];
     const status = (Math.random() < 0.5 ? current : undefined) ?? pickTestConcept(learner.statuses, lastConcept.current);
-    const kind = nextMixKind({ review: dueLeft.length > 0, move: !!move, safe: !!safe, chance: !!chance, missed: !!drill, puzzle: !!status }, history.current, Math.random);
+    // While a run on one clock is open its next position comes now (ADR-073).
+    const kind = runOpen() && move ? 'move' : nextMixKind({ review: dueLeft.length > 0, move: !!move, safe: !!safe, chance: !!chance, missed: !!drill, puzzle: !!status }, history.current, Math.random);
     const t: Turn = { n, kind };
     if (kind === 'review') t.review = dueLeft[0];
     if (kind === 'move') {
       t.move = move;
-      t.pace = move && isTimed(move.id) ? TIMED_SECONDS : 0;
+      const grant = move ? clockFor(move.id) : { pace: 0, bank: null };
+      t.pace = grant.pace;
+      t.bank = grant.bank;
     }
     if (kind === 'safe') t.sense = safe;
     if (kind === 'chance') t.sense = chance;
@@ -135,7 +139,7 @@ export function MixRun({ learner, onFinished, looking, onLooked, onCount }: {
       <div className="actions"><button className="primary" onClick={onFinished}>Back</button></div>
     </div>
   ) : t.kind === 'review' ? <ReviewRunner key={`mix-${n}`} due={[t.review!]} sessionId={null} single onFinished={next} />
-    : t.kind === 'move' ? <OwnMoveDrill key={`mix-${n}`} item={t.move!} sessionId={null} context="practice" pace={t.pace ?? 0} onDone={next} />
+    : t.kind === 'move' ? <OwnMoveDrill key={`mix-${n}`} item={t.move!} sessionId={null} context="practice" pace={t.pace ?? 0} bank={t.bank ?? null} onDone={next} />
       : t.kind === 'safe' || t.kind === 'chance' ? <SenseDrill key={`mix-${n}`} item={t.sense!} sessionId={null} context="practice" onDone={next} />
         : t.kind === 'missed' ? <OwnGameDrill key={`mix-${n}`} drill={t.drill!} sessionId={null} onDone={next} />
           : (

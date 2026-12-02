@@ -1127,3 +1127,5 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .clock-line { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
 .clock-line strong { font-size: 1.7rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; color: var(--games-ink); font-variant-numeric: tabular-nums; }
 .clock-line span { font-size: 0.9rem; color: var(--muted); }
+/* One clock for several positions (ADR-073): the announcement says how many, or which one this is. */
+.clock-splash-bank { position: relative; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.02em; }

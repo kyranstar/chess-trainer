@@ -31,7 +31,7 @@ import { ladderAim, levelAim, stretchAim } from '../puzzles/ladder';
 import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner } from './runners';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
-import { isTimed, TIMED_SECONDS } from '../schedule/pace';
+import { clockFor, runOpen } from '../schedule/pace';
 import { OwnMoveDrill } from './OwnMove';
 import { Takeaways } from './Takeaways';
 import { KeepLast, RunFrame } from './Stage';
@@ -447,6 +447,9 @@ function useBlockClock(session: SessionRecord | null, index: number, running: bo
   return spent;
 }
 
+/** A "Your move" position for a turn of the practice part, with its clock (see clockFor). */
+type MovePick = { item: MoveItem; pace: number; bank: { index: number; of: number; total: number } | null };
+
 export function SessionRun({ learner }: { learner: Learner }) {
   const db = useDb();
   const session = useTodaySession();
@@ -483,7 +486,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const [leftByHand, setLeftByHand] = useState<number | null>(null);
   // The item for a turn is chosen once: recording its attempt must not swap it for another mid-question.
   const senseLatch = useRef<{ index: number; item: SenseItem | null } | null>(null);
-  const moveLatch = useRef<{ index: number; pick: { item: MoveItem; pace: number } | null } | null>(null);
+  const moveLatch = useRef<{ index: number; pick: MovePick | null } | null>(null);
   // Review items due when the block started; kept stable for the whole block.
   const dueAtStart = useRef<typeof dueNow | null>(null);
   if (block?.kind === 'review' && dueAtStart.current === null && learner.ready) dueAtStart.current = dueNow;
@@ -567,18 +570,20 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const leaving = leavingIdx === idx;
   // Practice block: two of every three own-game turns are "Your move" (his own move in an
   // ordinary position from his games), when such positions exist. Chosen once per turn.
-  const moveTurn: { item: MoveItem; pace: number } | null = (() => {
+  const moveTurn: MovePick | null = (() => {
     if (block.kind !== 'apply' || !games || leaving || stretch) return null;
-    if (testIndex % 2 === 1 && concept) return null;
     if (moveLatch.current?.index === testIndex) return moveLatch.current.pick;
-    let pick: { item: MoveItem; pace: number } | null = null;
-    if (Math.floor(testIndex / 2) % 3 !== 2) {
+    // While a run on one clock is open (ADR-073) its next position comes now, whatever this
+    // turn would have been: a puzzle between two positions of one clock would break the run.
+    const inRun = runOpen();
+    let pick: MovePick | null = null;
+    if (inRun || (!(testIndex % 2 === 1 && concept) && Math.floor(testIndex / 2) % 3 !== 2)) {
       // A position already met in another exercise is not asked again as a new one (see
       // src/schedule/position.ts); one that was shown and left without an answer is asked
       // first (ADR-060); then the newest games, with some variety among them.
       const { owed, fresh: left } = movesToAsk(moveItems(games), learner.attempts, senseShown.current);
       const item = owed.length ? owed[owed.length - 1] : left.length ? left[left.length - 1 - (hashOf(`${session.id}|${testIndex}`) % Math.min(8, left.length))] : undefined;
-      if (item) pick = { item, pace: isTimed(item.id) ? TIMED_SECONDS : 0 };
+      if (item) pick = { item, ...clockFor(item.id) };
     }
     moveLatch.current = { index: testIndex, pick };
     return pick;
@@ -696,7 +701,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {block.kind === 'apply' && !leaving && !stretch && (
         <KeepLast>
           {moveTurn ? (
-            <OwnMoveDrill key={moveTurn.item.id} item={moveTurn.item} sessionId={session.id} context="apply" pace={moveTurn.pace} onRecorded={onAttempt} onDone={nextTestItem} />
+            <OwnMoveDrill key={moveTurn.item.id} item={moveTurn.item} sessionId={session.id} context="apply" pace={moveTurn.pace} bank={moveTurn.bank} onRecorded={onAttempt} onDone={nextTestItem} />
           ) : senseTurn ? (
             <SenseDrill key={senseTurn.id} item={senseTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
           ) : concept ? (pool ? (

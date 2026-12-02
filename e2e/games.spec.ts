@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { movesIn, openApp, playMove, solvePuzzle } from './helpers';
 
 const archive = JSON.parse(readFileSync('src/games/fixtures/chesscom-archive.fixture.json', 'utf8'));
@@ -766,9 +766,9 @@ test('your move on the clock: it is announced over a covered board and starts wh
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const all = open.result.transaction('attempts').objectStore('attempts').getAll();
-      all.onsuccess = () => { open.result.close(); resolve((all.result as { exerciseKind: string; ts: number; themes: string[] }[]).filter((a) => a.exerciseKind === 'own-move').sort((x, y) => x.ts - y.ts).map((a) => a.themes.filter((t) => t === 'clock:2' || t === 'late' || t.startsWith('pace:')))); };
+      all.onsuccess = () => { open.result.close(); resolve((all.result as { exerciseKind: string; ts: number; themes: string[] }[]).filter((a) => a.exerciseKind === 'own-move').sort((x, y) => x.ts - y.ts).map((a) => a.themes.filter((t) => t === 'clock:3' || t === 'late' || t.startsWith('pace:')))); };
     };
-  }))).toEqual([['pace:2', 'clock:2', 'late'], ['pace:2', 'clock:2']]);
+  }))).toEqual([['pace:2', 'clock:3', 'late'], ['pace:2', 'clock:3']]);
 
   await page.goto('./#/progress/all');
   await expect(page.getByTestId('card-ownmove')).toContainText('sound');
@@ -776,12 +776,140 @@ test('your move on the clock: it is announced over a covered board and starts wh
   await expect(page.getByTestId('ownmove-pace')).toContainText('1 was made after the time ran out');
   await expect(page.getByTestId('ownmove-grades')).toContainText('Best');
   // Both were played on the clock; the untimed count stays empty and is shown beside it.
-  await expect(page.getByTestId('ownmove-pace')).toContainText('seconds on the clock: ');
+  await expect(page.getByTestId('ownmove-pace')).toContainText('On one clock for 3 positions (1:30 in all): ');
   await expect(page.getByTestId('ownmove-pace')).toContainText('With no clock: 0 of 0 new positions passed');
-  await expect(page.getByTestId('ownmove-pace')).toContainText('Counted from 17 November, when the clock began to be announced');
+  await expect(page.getByTestId('ownmove-pace')).toContainText('Counted from 2 December, when the clock became one for several positions.');
   await expect(page.getByTestId('ownmove-pace-before')).toHaveCount(0);
   // This game was fetched without move clocks, so nothing is said about time in real games.
   await expect(page.getByTestId('ownmove-time')).toHaveCount(0);
+});
+
+/** One long game of the learner's, served as Chess.com would: its positions from move 10 on are asked in "Your move". */
+async function oneLongGame(page: Page) {
+  // Black has a bishop that can already be taken, and a knight he can take for nothing.
+  const pgn = ['[Event "Live Chess"]', '[Site "Chess.com"]', '[Date "2026.11.08"]', '[White "fixture_learner"]', '[Black "opponent_long"]', '[Result "1-0"]', '[UTCDate "2026.11.08"]', '[UTCTime "10:00:00"]',
+    '[WhiteElo "455"]', '[BlackElo "470"]', '[TimeControl "600"]', '[Termination "fixture_learner won by resignation"]', '[EndDate "2026.11.08"]', '[EndTime "10:20:00"]', '[Link "https://www.chess.com/game/live/900000778"]', '',
+    '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O-O O-O 7. Re1 a6 8. Bb3 Ba7 9. h3 h6 10. Nbd2 Re8 11. Nf1 Be6 12. Bc2 d5 13. exd5 Bxd5 14. Ng3 Qd7 15. Nh4 Rad8 16. Nhf5 Kh8 17. Qf3 Ne7 18. Nxe7 Qxe7 1-0'].join('\n');
+  const long = { url: 'https://www.chess.com/game/live/900000778', pgn, time_control: '600', time_class: 'rapid', rated: true, rules: 'chess', end_time: 1794133200, white: { username: 'fixture_learner', rating: 455, result: 'win' }, black: { username: 'opponent_long', rating: 470, result: 'resigned' } };
+  await page.route('https://api.chess.com/**', async (route: Route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
+    if (url === `${API}/stats`) return route.fulfill({ headers, json: { chess_rapid: { last: { rating: 455, date: 1794000000 } } } });
+    if (url === `${API}/games/archives`) return route.fulfill({ headers, json: { archives: [`${API}/games/2026/11`] } });
+    if (url === `${API}/games/2026/11`) return route.fulfill({ headers, json: { games: [long] } });
+    return route.fulfill({ status: 404, headers, json: {} });
+  });
+  await openApp(page, '#/progress/more/data');
+  await page.getByTestId('chesscom-username').fill('fixture_learner');
+  await page.getByTestId('save-username').click();
+  await expect(page.getByTestId('games-count')).toHaveText('1 games on this device, 1 analysed.', { timeout: 120_000 });
+}
+
+test('one clock for three positions (ADR-073): time not used on one is there for the next, time overspent is gone, and the fallen flag forces nothing', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 3, 9, 0, 0) });
+  await oneLongGame(page);
+
+  // A run begun by hand; normally one position in seven begins one.
+  await page.goto('./#/practice/run?mode=move&pace=run');
+  const drill = page.getByTestId('own-move');
+  const clock = page.getByTestId('own-move-clock');
+  const left = async () => Number(await clock.getAttribute('data-left'));
+  const answer = async () => {
+    await playMove(page, 'a2a3');
+    await page.getByTestId('own-move-no-reply').click();
+    await expect(drill).toHaveAttribute('data-phase', 'done', { timeout: 30_000 });
+  };
+  // The first position: the whole clock, and it says that three positions share it.
+  await expect(drill).toHaveAttribute('data-phase', 'move', { timeout: 20_000 });
+  await expect(page.getByTestId('own-move-bank')).toHaveText('Position 1 of 3 on this clock.');
+  expect(await left()).toBeGreaterThan(84);
+  expect(await left()).toBeLessThanOrEqual(90);
+  await page.clock.runFor(20_000);
+  await expect.poll(left).toBeLessThanOrEqual(70);
+  expect(await left()).toBeGreaterThan(60);
+  await answer();
+  await expect(page.getByTestId('own-move-grade')).not.toContainText('Flag fell');
+
+  // The second: what the first left, and it is announced as the second of three.
+  await page.getByTestId('own-move-next').click();
+  await expect(page.getByTestId('own-move-splash-bank')).toHaveText('position 2 of 3');
+  await expect(drill).toHaveAttribute('data-phase', 'move');
+  await expect(page.getByTestId('own-move-bank')).toHaveText('Position 2 of 3 on this clock.');
+  expect(await left()).toBeLessThanOrEqual(70);
+  expect(await left()).toBeGreaterThan(55);
+  // It is overspent: the flag falls, nothing is forced, and the move is still rated.
+  await page.clock.runFor(80_000);
+  await expect(clock).toHaveAttribute('data-state', 'up');
+  await expect(page.getByTestId('own-move-flag')).toHaveText('Flag fell. Take your time: the move is still rated.');
+  await answer();
+  await expect(page.getByTestId('own-move-grade')).toContainText('Flag fell at 90 s.');
+
+  // The third stands on a clock that has nothing left.
+  await page.getByTestId('own-move-next').click();
+  await expect(drill).toHaveAttribute('data-phase', 'move');
+  await expect(clock).toHaveAttribute('data-state', 'up');
+  await expect(clock).toHaveText('0:00');
+  await answer();
+
+  // That was the game's last position here (that a fourth has no clock is in src/schedule/pace.test.ts).
+  await page.getByTestId('own-move-next').click();
+  await expect(page.getByTestId('own-move-done')).toBeVisible();
+  expect(await page.evaluate(() => new Promise<string[][]>((resolve, reject) => {
+    const open = indexedDB.open('chess-trainer');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const all = open.result.transaction('attempts').objectStore('attempts').getAll();
+      all.onsuccess = () => { open.result.close(); resolve((all.result as { exerciseKind: string; ts: number; themes: string[] }[]).filter((a) => a.exerciseKind === 'own-move' && !a.themes.includes('left')).sort((x, y) => x.ts - y.ts).map((a) => a.themes.filter((t) => /^(pace|clock|bank):|^late$/.test(t)))); };
+    };
+  }))).toEqual([['pace:90', 'clock:3', 'bank:1/3'], ['pace:90', 'clock:3', 'bank:2/3', 'late'], ['pace:90', 'clock:3', 'bank:3/3', 'late']]);
+  await page.goto('./#/progress/metric/own-move');
+  await expect(page.getByTestId('ownmove-pace')).toContainText('On one clock for 3 positions (1:30 in all): ');
+  await expect(page.getByTestId('ownmove-pace')).toContainText('2 were made after the time ran out');
+  await expect(page.getByTestId('ownmove-pace')).toContainText('Counted from 2 December, when the clock became one for several positions.');
+});
+
+test('"Step by step" on "Your move" (ADR-073): offered on an untimed position that has stood thirty seconds; the two steps of looking, then the move; the answer is kept out of the first-look counts', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 3, 9, 0, 0) });
+  await oneLongGame(page);
+  await page.goto('./#/practice/run?mode=move&pace=0');
+  const drill = page.getByTestId('own-move');
+  await expect(drill).toHaveAttribute('data-phase', 'move', { timeout: 20_000 });
+  await expect(page.getByTestId('steps-offer')).toHaveCount(0);
+  await page.clock.runFor(31_000);
+  await page.getByTestId('steps-offer').click();
+  const steps = page.getByTestId('steps');
+  await expect(drill).toHaveAttribute('data-steps', 'on');
+  // Two steps here: the move and the reply are the exercise's own.
+  await expect(page.locator('.sbs-item')).toHaveText([/Their move/, 'Your checks and captures']);
+  await expect(steps).toHaveAttribute('data-step', 'attack');
+  await expect(page.getByTestId('steps-question')).toContainText('Black played');
+  await page.getByTestId('steps-say-no').click();
+  await page.getByTestId('steps-say-no').click();
+  await expect(steps).toHaveAttribute('data-step', 'checks');
+  await page.getByTestId('steps-say-0').click();
+  await page.getByTestId('steps-say-0').click();
+  await expect(page.getByTestId('steps-close')).toHaveCount(0);
+  await page.getByTestId('steps-done').click();
+  // Back on the position, which says how the answer will stand; the move and the reply follow as always.
+  await expect(drill).not.toHaveAttribute('data-steps', 'on');
+  await expect(page.getByTestId('own-move-steps-note')).toHaveText('Step by step: not counted with your first looks.');
+  await playMove(page, 'a2a3');
+  await page.getByTestId('own-move-no-reply').click();
+  await expect(drill).toHaveAttribute('data-phase', 'done', { timeout: 30_000 });
+  const themes = await page.evaluate(() => new Promise<string[]>((resolve, reject) => {
+    const open = indexedDB.open('chess-trainer');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const all = open.result.transaction('attempts').objectStore('attempts').getAll();
+      all.onsuccess = () => { open.result.close(); resolve((all.result as { exerciseKind: string; themes: string[] }[]).filter((a) => a.exerciseKind === 'own-move' && !a.themes.includes('left'))[0]!.themes); };
+    };
+  }));
+  expect(themes).toEqual(expect.arrayContaining(['steps', 'pace:0', 'clock:3']));
+  expect(themes.filter((t) => /^steps:(attack|guard|checks|captures):(ok|miss)$/.test(t))).toHaveLength(4);
+  // It is practice: Progress counts no first look from it.
+  await page.goto('./#/progress/all');
+  await expect(page.getByTestId('progress-home')).toBeVisible();
+  await expect(page.getByTestId('card-ownmove')).toHaveCount(0);
 });
 
 test('your move: a position left by a reload is asked again, not as a first look, and an answer given after the app left the screen is kept out of the timed comparison', async ({ page }) => {
@@ -834,7 +962,7 @@ test('your move: a position left by a reload is asked again, not as a first look
   await page.goto('./#/progress/metric/own-move');
   const pace = page.getByTestId('ownmove-pace');
   // One answer in all: rated, but in neither condition. The position that was only shown is not an answer.
-  await expect(pace).toContainText('seconds on the clock: 0 of 0 new positions passed');
+  await expect(pace).toContainText('On one clock for 3 positions (1:30 in all): 0 of 0 new positions passed');
   await expect(pace).toContainText('With no clock: 0 of 0 new positions passed');
   await expect(pace).toContainText('1 answer is left out of this comparison');
   await expect(page.getByTestId('ownmove-shown-before')).toHaveText(' 1 more is left out because the position had been shown once before it was answered.');

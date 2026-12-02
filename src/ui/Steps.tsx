@@ -42,6 +42,11 @@ export interface StepsProps {
   onCommit: (uci: Uci, tags: string[]) => void;
   /** Back to the position without the steps. */
   onClose: (tags: string[]) => void;
+  /**
+   * Only the looking (the first two steps): for an exercise that asks for the move and the
+   * reply itself ("Your move"). The steps then end on "Now your move".
+   */
+  look?: boolean;
 }
 
 type QuestionId = 'attack' | 'guard' | 'checks' | 'captures';
@@ -62,7 +67,7 @@ const yours = (xs: Attacked[]) => {
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 };
 
-export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClose }: StepsProps) {
+export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClose, look = false }: StepsProps) {
   const armed = useArmed();
   const db = useDb();
   // How the questions have been answered so far; null until read.
@@ -162,7 +167,7 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
       rings: [], marks: own !== null && !guess ? mine.map((u) => u.square) : ([] as string[]), onMove: predict,
     }
     : {
-      fen, lastMove: last?.uci ?? null, movable: step === 2 ? me : null,
+      fen, lastMove: last?.uci ?? null, movable: step === 2 && !look ? me : null,
       arrows: shownFor === 'checks' ? forcing.checks.map((m) => ({ uci: m.uci, who: 'you' as const })) : shownFor === 'captures' ? forcing.captures.map((m) => ({ uci: m.uci, who: 'other' as const })) : [],
       rings: shownFor === 'attack' ? (change?.attacks ?? []).map((a) => ({ square: a.square, from: a.from })) : [],
       marks: shownFor === 'guard' ? (change?.unguarded ?? []).map((u) => u.square) : [],
@@ -210,7 +215,7 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
     return q ? <p className="sbs-fact" data-testid={`steps-fact-${q.id}`} data-ok={answers[q.id]}>{mark(answers[q.id])}<span>{said(answers[q.id])}{fact(q.id)}</span></p> : null;
   };
 
-  const steps = [0, 1, 2].filter((s) => s !== 0 || change) as (0 | 1 | 2)[];
+  const steps = [0, 1, 2].filter((s) => (s !== 0 || change) && (s !== 2 || !look)) as (0 | 1 | 2)[];
   const ready = !!pending && !!reply && reply.state !== 'loading';
   const toGo = log ? furthest(log) : null;
   return (
@@ -264,7 +269,8 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
         })}
       </ol>
       <div className={`actions dock sbs-dock${ready ? ' split' : ''}`}>
-        {!ready && <button className="quiet" data-testid="steps-close" disabled={!armed} onClick={() => onClose(tags())}>Without the steps</button>}
+        {!ready && !(look && !current) && <button className="quiet" data-testid="steps-close" disabled={!armed} onClick={() => onClose(tags())}>Without the steps</button>}
+        {look && !current && <button className="primary" data-testid="steps-done" disabled={!armed} onClick={() => onClose(tags())}>Now your move</button>}
         {ready && pending && (
           <>
             <button data-testid="steps-again" disabled={!armed} onClick={chooseAgain}>Another move</button>

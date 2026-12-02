@@ -8,13 +8,16 @@ import { lineAt, mergeLines } from '../chess/line';
 import { bestLineFor } from '../engine/interactive';
 import { DEVICE_NODES } from '../games/analyse';
 import { freeTag, GRADE_MARK, gradeHeadline, gradeMove, isPunishingReply, type MoveGrade, type MoveItem, movePicture, type MovePicture, type MoveRating, outcomeOfGrade, reallyLoose } from '../games/ownmove';
-import { ANNOUNCE_MS, CLOCK_SERIES, clockFace, clockRun, isTimed, lowAt, runStep, TIMED_SECONDS } from '../schedule/pace';
+import { ANNOUNCE_MS, beginRun, CLOCK_SERIES, clockFace, clockFor, clockRun, lowAt, runStep, spendClock, TIMED_SECONDS } from '../schedule/pace';
 import { Board } from './Board';
 import { useOtherMovesAhead, useResultLines } from './Lines';
 import { Ask, gameRef, KeepLast, ResultTitle, useFlaggable, useItem } from './Stage';
+import { StepByStep } from './Steps';
 
 /** 'ready': a timed position, still covered while it is announced; the clock has not started. */
 type Phase = 'ready' | 'move' | 'predict' | 'checking' | 'done';
+/** How long an untimed position stands before "Step by step" is offered (as on a puzzle, ADR-071). */
+const STEPS_AFTER_MS = 30_000;
 /** Both searches behind a rating use the same budget as the game analysis on this device. */
 const RATE_NODES = DEVICE_NODES;
 const MIN_SHOWN_MS = 1000;
@@ -25,15 +28,20 @@ const MIN_SHOWN_MS = 1000;
  * on the board: yours, the one you played in the game, and the engine's first choice, each
  * with what follows it (see ./Lines.tsx). See src/games/ownmove.ts for what is scored.
  */
-export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, onDone }: {
+export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, onRecorded, onDone }: {
   item: MoveItem; sessionId: string | null; context: AttemptContext; onRecorded?: (a: Attempt) => void; onDone: () => void;
-  /** Seconds allowed for choosing the move (see src/schedule/pace.ts); 0 = no clock. */
+  /** Seconds allowed for choosing the move (see src/schedule/pace.ts); 0 = no clock. In a run, what is left on the run's clock. */
   pace?: number;
+  /** The position's place in a run of positions on one clock (ADR-073); the clock may already have run out. */
+  bank?: { index: number; of: number; total: number } | null;
 }) {
+  // On a clock: one of its own, or its share of a run's (which can stand at nothing).
+  const timed = pace > 0 || !!bank;
+  const full = bank ? bank.total : pace;
   const db = useDb();
   useFocusMode();
   const stage = useItem(onDone);
-  const [phase, setPhase] = useState<Phase>(pace > 0 ? 'ready' : 'move');
+  const [phase, setPhase] = useState<Phase>(timed ? 'ready' : 'move');
   const phaseRef = useRef<Phase>(phase);
   phaseRef.current = phase;
   const [fen, setFen] = useState(item.fen);
@@ -44,6 +52,12 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
   const [retrying, setRetrying] = useState(false);
   const [left, setLeft] = useState(pace);
   const timedOut = useRef(false);
+  // "Step by step" (ADR-073): the two steps of looking, offered on an untimed position that has
+  // stood a while. The move and the reply are the exercise's own. An answer given after them
+  // is practice: it carries the tags and is in none of the counts of first looks.
+  const [longHere, setLongHere] = useState(false);
+  const [stepsOn, setStepsOn] = useState(false);
+  const stepTags = useRef<string[]>([]);
   const decisionMs = useRef(0);
   const replyMs = useRef<number | null>(null);
   // Time is measured, not counted in ticks: the milliseconds the app has been on screen in
@@ -63,14 +77,15 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
       lastTick.current = now;
       // The announcement over, the board appears and the clock starts from nought.
       if (phase === 'ready' && visibleMs.current >= ANNOUNCE_MS) setPhase('move');
-      if (phase === 'move' && pace > 0 && !retrying) {
+      if (phase === 'move' && !timed && !retrying && visibleMs.current >= STEPS_AFTER_MS) setLongHere(true);
+      if (phase === 'move' && timed && !retrying) {
         const remaining = Math.max(0, pace - visibleMs.current / 1000);
         if (remaining === 0) timedOut.current = true;
         setLeft(remaining);
       }
     }, phase === 'ready' ? 50 : 250);
     return () => clearInterval(t);
-  }, [pace, phase, retrying]);
+  }, [pace, timed, phase, retrying]);
   const elapsedInPhase = () => Math.round(visibleMs.current + (document.visibilityState === 'visible' ? performance.now() - lastTick.current : 0));
   const [named, setNamed] = useState<{ uci: string; san: string } | null>(null);
   const [result, setResult] = useState<{
@@ -94,7 +109,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
   useOtherMovesAhead(item.fen);
   // A second try after seeing the facts is practice, not a result: it is never recorded.
   const recorded = useRef(false);
-  useScreenChange(`${item.id}|${phase}`);
+  useScreenChange(`${item.id}|${phase}|${stepsOn}`);
   const armed = useArmed();
   const me = item.color === 'white' ? 'White' : 'Black';
   const opponent = item.color === 'white' ? 'black' : 'white';
@@ -123,7 +138,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
   const [run, setRun] = useState<number | null>(null);
   const [runNote, setRunNote] = useState<string | null>(null);
   useEffect(() => {
-    if (pace <= 0) return;
+    if (!timed) return;
     let live = true;
     void db.attempts.where('conceptId').equals('safety.threat-scan').toArray().then((xs) => {
       if (!live || recorded.current) return;
@@ -133,7 +148,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
     return () => {
       live = false;
     };
-  }, [db, pace, item.id]);
+  }, [db, timed, item.id]);
   // A position that was shown before and left without an answer is asked again (ADR-060):
   // its answer is not a first look, and says so.
   const shownBefore = useRef(false);
@@ -194,7 +209,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
     setPhase('done');
     if (recorded.current) return;
     recorded.current = true;
-    const step = pace > 0 && !interrupted.current && !shownBefore.current ? runStep(verdict, timedOut.current) : 'neither';
+    const step = timed && !interrupted.current && !shownBefore.current ? runStep(verdict, timedOut.current) : 'neither';
     setRunNote(step === 'adds' ? `Streak ${runBefore.current + 1}` : step === 'ends' && runBefore.current > 0 ? `Streak of ${runBefore.current} ended` : null);
     const what = f.mateInOne ? 'mate' : f.loose.length ? 'loose' : 'none';
     const sawIt = !reply ? 'no-reply-named' : isPunishingReply(f, reply.uci) ? 'named-it' : 'named-another';
@@ -203,7 +218,9 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
     const a = await recordAttempt(db, {
       sessionId, context, exerciseId: item.id, exerciseKind: 'own-move', contentVersion: 'own-move-v3', conceptId: 'safety.threat-scan',
       themes: [
-        'own-move', verdict, what, sawIt, `pace:${pace}`, `clock:${CLOCK_SERIES}`,
+        'own-move', verdict, what, sawIt, `pace:${full}`, `clock:${CLOCK_SERIES}`,
+        ...(bank ? [`bank:${bank.index}/${bank.of}`] : []),
+        ...stepTags.current,
         ...(timedOut.current ? ['late'] : []),
         ...(interrupted.current ? ['interrupted'] : []),
         ...(shownBefore.current ? ['shown-before'] : []),
@@ -223,7 +240,9 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
       const my = { uci, san: sanOf(positionFromFen(item.fen), uci) };
       const f = movePicture(item.fen, uci);
       decisionMs.current = elapsedInPhase();
-      if (pace > 0 && !retrying && decisionMs.current > pace * 1000) timedOut.current = true;
+      if (timed && !retrying && decisionMs.current > pace * 1000) timedOut.current = true;
+      // In a run the time this move took is gone from the clock the next positions share.
+      if (bank && !retrying) spendClock(decisionMs.current / 1000);
       setMine(my);
       setFacts(f);
       setFen(f.afterFen);
@@ -283,8 +302,15 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
   // The clock, while the move is being chosen: a bar along the board's lower edge and the
   // time beside the question, red for the last seconds and once the flag has fallen.
   useFlaggable(phase === 'done' ? { id: item.id, kind: 'own-move' } : null);
-  const clocked = pace > 0 && !retrying && phase === 'move';
-  const clockState = left === 0 ? 'up' : left <= lowAt(pace) ? 'low' : 'running';
+  const clocked = timed && !retrying && phase === 'move';
+  const clockState = left === 0 ? 'up' : left <= lowAt(bank ? TIMED_SECONDS : pace) ? 'low' : 'running';
+  if (stepsOn && phase === 'move') {
+    return (
+      <section className="puzzle" data-testid="own-move" data-phase={phase} data-steps="on" data-verdict="" data-fen={fen} data-loose="">
+        <StepByStep look fen={item.fen} last={item.last ?? null} orientation={item.color} onCommit={() => {}} onClose={(tags) => { if (!recorded.current) stepTags.current = tags; setStepsOn(false); }} />
+      </section>
+    );
+  }
   return (
     <section className="puzzle" data-testid="own-move" data-phase={phase} data-verdict={result?.verdict ?? ''} data-fen={fen} data-loose={loose.map((l) => l.square).join(' ')}>
       <Board
@@ -299,17 +325,18 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
           <div className="clock-splash" data-testid="own-move-splash" role="status">
             <span className="clock-splash-word">On the clock</span>
             <span className="clock-splash-time">{clockFace(pace)}</span>
+            {bank && <span className="clock-splash-bank" data-testid="own-move-splash-bank">{bank.index === 1 ? `for ${bank.of} positions` : `position ${bank.index} of ${bank.of}`}</span>}
             <span className="clock-splash-run" data-testid="own-move-splash-run">{run ? `Streak ${run}` : '\u00A0'}</span>
           </div>
         ) : null}
-        edge={clocked ? <span className={`move-clock-bar is-${clockState}`} aria-hidden><i style={{ width: `${(100 * left) / pace}%` }} /></span> : null}
+        edge={clocked ? <span className={`move-clock-bar is-${clockState}`} aria-hidden><i style={{ width: `${full > 0 ? (100 * left) / full : 0}%` }} /></span> : null}
       />
       <div className="say" aria-live="polite">
         {phase === 'ready' && <Ask title="On the clock" />}
         {phase === 'move' && (
           <Ask
-            title={clocked ? <>{me} to move<span className={`move-clock is-${clockState}`} data-testid="own-move-clock" data-left={Math.ceil(left)} data-state={clockState} role="timer" aria-label="Time left for this move">{clockFace(left)}</span></> : `${me} to move`}
-            meta={retrying ? <span data-testid="own-move-retry-note">Second try: not recorded.</span> : clocked && left === 0 ? <span className="move-clock-fell" data-testid="own-move-flag">Flag fell. Take your time: the move is still rated.</span> : undefined}
+            title={clocked ? <>{me} to move<span className={`move-clock is-${clockState}`} data-testid="own-move-clock" data-left={Math.ceil(left)} data-state={clockState} role="timer" aria-label={bank ? 'Time left for these positions' : 'Time left for this move'}>{clockFace(left)}</span></> : `${me} to move`}
+            meta={retrying ? <span data-testid="own-move-retry-note">Second try: not recorded.</span> : stepTags.current.length ? <span data-testid="own-move-steps-note">Step by step: not counted with your first looks.</span> : clocked && left === 0 ? <span className="move-clock-fell" data-testid="own-move-flag">Flag fell. Take your time: the move is still rated.</span> : clocked && bank ? <span data-testid="own-move-bank">Position {bank.index} of {bank.of} on this clock.</span> : undefined}
           />
         )}
         {(phase === 'predict' || phase === 'checking') && (
@@ -320,7 +347,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
             <p className="result-head">
               {mark && <span className={`grade-mark is-${mark.tone}`} aria-hidden>{mark.text}</span>}
               {/* Where the position is from is said only now, under the rating. */}
-              <ResultTitle about={<>{source}.{runNote && <span data-testid="own-move-run"> {runNote}.</span>}</>}><strong data-testid="own-move-grade">{gradeHeadline({ grade: result.verdict, late: timedOut.current ? pace : null })}</strong></ResultTitle>
+              <ResultTitle about={<>{source}.{runNote && <span data-testid="own-move-run"> {runNote}.</span>}</>}><strong data-testid="own-move-grade">{gradeHeadline({ grade: result.verdict, late: timedOut.current ? full : null })}</strong></ResultTitle>
               {!good && <button className="result-side" data-testid="own-move-retry" disabled={!armed} onClick={retry}>Another move</button>}
             </p>
             {shownLines.chips}
@@ -334,6 +361,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
         )}
       </div>
       <div className="actions dock">
+        {phase === 'move' && !timed && !retrying && (longHere || stepTags.current.length > 0) && <button data-testid="steps-offer" disabled={!armed} onClick={() => { stepTags.current = ['steps']; setStepsOn(true); }}>Step by step</button>}
         {phase === 'predict' && facts && mine && <button data-testid="own-move-no-reply" disabled={!armed} onClick={() => void conclude(facts, mine, null)}>No particular reply</button>}
         {phase === 'done' && <button className="primary" data-testid="own-move-next" disabled={!armed} onClick={stage.next}>{stage.nextLabel ?? 'Next'}</button>}
       </div>
@@ -348,11 +376,11 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, onRecorded, o
  */
 export function OwnMoveRun({ items, owed, fresh, pace, onFinished }: {
   items: MoveItem[] | null; owed: MoveItem[]; fresh: MoveItem[];
-  /** A clock for every position, for trying one out; normally null. */
-  pace: number | null; onFinished: () => void;
+  /** A clock for every position, for trying one out; 'run' begins a run on one clock with the first position; normally null. */
+  pace: number | 'run' | null; onFinished: () => void;
 }) {
   const [n, setN] = useState(0);
-  const latch = useRef<{ n: number; item: MoveItem; pace: number } | null>(null);
+  const latch = useRef<{ n: number; item: MoveItem; pace: number; bank: { index: number; of: number; total: number } | null } | null>(null);
   const shown = useRef(new Set<string>());
   if (!items) return <p className="muted">Loading your games</p>;
   if (latch.current?.n !== n) {
@@ -360,14 +388,16 @@ export function OwnMoveRun({ items, owed, fresh, pace, onFinished }: {
     const newestFirst = (xs: MoveItem[]) => xs.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.gameId === b.gameId ? a.ply - b.ply : a.gameId < b.gameId ? -1 : 1));
     const next = [...newestFirst(owed), ...newestFirst(fresh)].find((m) => !shown.current.has(m.id));
     if (next) {
-      latch.current = { n, item: next, pace: pace ?? (isTimed(next.id) ? TIMED_SECONDS : 0) };
+      // A clock given by hand is for trying one out, on every position; otherwise the position's own (see clockFor).
+      const grant = pace === null ? clockFor(next.id) : pace === 'run' ? (n === 0 ? beginRun(next.id) : clockFor(next.id)) : { pace, bank: null };
+      latch.current = { n, item: next, pace: grant.pace, bank: grant.bank };
       shown.current.add(next.id);
     } else latch.current = null;
   }
   const item = latch.current?.item;
   return (
     <KeepLast>
-      {item ? <OwnMoveDrill key={item.id} item={item} sessionId={null} context="practice" pace={latch.current!.pace} onDone={() => setN((x) => x + 1)} /> : (
+      {item ? <OwnMoveDrill key={item.id} item={item} sessionId={null} context="practice" pace={latch.current!.pace} bank={latch.current!.bank} onDone={() => setN((x) => x + 1)} /> : (
         <div className="empty" data-testid="own-move-done">
           <p>{items.length === 0 ? 'These positions come from your own games at moves 10 to 19, once the games have been fetched and analysed on this device. There are none yet.' : 'No untried positions are left for now; more appear as you play.'}</p>
           <div className="actions"><button className="primary" onClick={onFinished}>Done</button></div>

@@ -287,6 +287,8 @@ export interface MoveItem {
   played: string;
   /** Expected score of the best move here, from the game's measurement record; null when the game is not measured at that move. */
   bestWp: number | null;
+  /** The opponent's move that led here and the position it was played in, for "Step by step" (ADR-073); absent when not built. */
+  last?: { before: string; uci: string };
 }
 
 /** Positions are taken this many plies apart at least, so neighbours of one moment are not all asked. */
@@ -354,7 +356,9 @@ export function moveItems(games: GameRecord[], opts: { fromMove?: number; toMove
       // Not counted towards the spacing: the next position of the same moment is taken in its place.
       if (fen && nothingToChoose(fen, takenOn[f.ply] ?? null)) continue;
       last = f.ply;
-      out.push({ id: `move:${g.id}:${f.ply}`, gameId: g.id, ply: f.ply, fen, color: g.color, date: g.endDate, played, bestWp: f.wp });
+      const before = fens && f.ply > 0 ? fens[f.ply - 1] : undefined;
+      const led = g.moves[f.ply - 1];
+      out.push({ id: `move:${g.id}:${f.ply}`, gameId: g.id, ply: f.ply, fen, color: g.color, date: g.endDate, played, bestWp: f.wp, ...(before && led ? { last: { before, uci: led } } : {}) });
     }
   }
   return out;
@@ -378,14 +382,19 @@ export function moveItemById(games: GameRecord[], id: string): MoveItem | null {
   // His move: White's are the even ones.
   if (!g || !played || (ply % 2 === 0) !== (g.color === 'white')) return null;
   let fen: string;
+  let before: string | undefined;
   try {
     let pos = positionFromFen(START);
-    for (const u of g.moves.slice(0, ply)) pos = applyUci(pos, u);
+    for (const u of g.moves.slice(0, ply)) {
+      before = fenOf(pos);
+      pos = applyUci(pos, u);
+    }
     fen = fenOf(pos);
   } catch {
     return null;
   }
-  return { id, gameId: g.id, ply, fen, color: g.color, date: g.endDate, played, bestWp: g.measure?.facts?.find((f) => f.ply === ply)?.wp ?? null };
+  const led = g.moves[ply - 1];
+  return { id, gameId: g.id, ply, fen, color: g.color, date: g.endDate, played, bestWp: g.measure?.facts?.find((f) => f.ply === ply)?.wp ?? null, ...(before && led ? { last: { before, uci: led } } : {}) };
 }
 
 const NAME: Record<Role, string> = { pawn: 'pawn', knight: 'knight', bishop: 'bishop', rook: 'rook', queen: 'queen', king: 'king' };
