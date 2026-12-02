@@ -20,12 +20,10 @@ test('the first positions to solve: the task is said, another move is answered o
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'learn');
   const lesson = page.getByTestId('hand-lesson');
   const board = lesson.locator('.board');
-  // It opens on a board, not on a page of a book, and says whose words and whose positions these are.
+  // It opens on a board, not on a page of a book, with no line about where the positions are from.
   await expect(lesson).toContainText('Capture an unprotected piece');
   await expect(page.getByTestId('lesson')).toHaveCount(0);
-  await expect(page.getByTestId('lesson-source')).toHaveText('Positions from Lichess puzzles');
-  await page.getByTestId('lesson-provenance').locator('summary').click();
-  await expect(page.getByTestId('lesson-provenance')).toHaveText(/The sentences were written for this app\./);
+  await expect(page.getByTestId('lesson-source')).toHaveCount(0);
   await expect(lesson).toHaveAttribute('data-steps', '6');
   await expect(lesson).toContainText('The black bishop on b6 is unprotected: if it is taken, no black piece can take back.');
   await expect(page.getByTestId('hand-task')).toHaveText('Take the bishop with the knight.');

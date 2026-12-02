@@ -173,7 +173,7 @@ test('someone new to chess: the tour asks once, the rules are the first lessons 
   const lesson = page.getByTestId('hand-lesson');
   await expect(lesson).toContainText('King, rook, bishop, queen');
   await expect(lesson).toContainText('The king moves one square in any direction.');
-  await expect(page.getByTestId('lesson-source')).toHaveText('The rules of chess, one move at a time');
+  await expect(page.getByTestId('lesson-source')).toHaveCount(0);
   // No words of a book before a piece has been moved, and nothing to read first.
   await expect(page.getByTestId('lesson')).toHaveCount(0);
   await expect(page.getByTestId('lesson-next')).toHaveCount(0);

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDb, useFocusMode } from '../app/store';
 import { useArmed, useScreenChange } from '../app/tapGuard';
-import { SOURCE_BY_ID } from '../content';
 import type { Lesson } from '../content/types';
 import { getMeta, recordLessonEvent, setMeta } from '../db/db';
 import { handAnswer, judgeHand } from '../learn/byHand';
@@ -23,7 +22,6 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
   const db = useDb();
   useFocusMode();
   const steps = lesson.byHand!;
-  const source = SOURCE_BY_ID.get(lesson.sourceId)!;
   const key = `lessonProgress:${lesson.id}@${lesson.revision}`;
   const [index, setIndex] = useState<number | null>(null);
   /** The position after the asked move, once it is made. */
@@ -103,9 +101,6 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
     setMiss(null);
     setResetKey((k) => k + 1);
   }
-  const about = lesson.sourceId === 'chess-trainer-rules'
-    ? { line: 'The rules of chess, one move at a time', note: 'Written for this app, not taken from a book.', link: 'The rules in full (FIDE)' }
-    : { line: 'Positions from Lichess puzzles', note: 'Positions from the Lichess puzzle database (CC0). The sentences were written for this app.', link: 'The Lichess puzzle database' };
 
   if (summary) {
     const alone = steps.length - helped.length;
@@ -130,18 +125,7 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
           <progress value={index + 1} max={steps.length} aria-label={`Part ${index + 1} of ${steps.length}`} />
           {showExit && <button className="quiet" data-testid="lesson-exit" onClick={onExit}>Leave</button>}
         </div>
-        {index === 0 && (
-          <>
-            <h2 className="lesson-title">{lesson.title}</h2>
-            <div className="attribution">
-              <span data-testid="lesson-source">{about.line}</span>
-              <details className="source-details" data-testid="lesson-provenance">
-                <summary aria-label="About this lesson">ⓘ</summary>
-                <p className="note">{about.note} <a href={source.url} target="_blank" rel="noreferrer">{about.link}</a></p>
-              </details>
-            </div>
-          </>
-        )}
+        {index === 0 && <h2 className="lesson-title">{lesson.title}</h2>}
       </header>
       <div className="hand-say">{step.say.map((p, i) => <p key={i}>{p}</p>)}</div>
       <div className="lesson-board">
