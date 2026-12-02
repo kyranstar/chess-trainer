@@ -14,7 +14,7 @@
  * sent; an anonymous user is "signed out" to the rest of the app.
  */
 import { type FirebaseOptions, initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
   type Auth, browserPopupRedirectResolver, connectAuthEmulator, deleteUser, getRedirectResult, GoogleAuthProvider,
   indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, onAuthStateChanged, type Persistence, signInAnonymously, signInWithPopup, signInWithRedirect, signOut, type User,
@@ -34,7 +34,7 @@ export interface FirebaseSetup {
   emulators?: { auth: string; firestoreHost: string; firestorePort: number };
   /** Tests: where the session is kept (with the emulators it is otherwise kept in memory only). */
   persistence?: Persistence;
-  /** The App Check site key (reCAPTCHA v3); absent, App Check is off (ADR-077). */
+  /** The App Check site key (a score-based reCAPTCHA key, registered under "Fraud Defense"); absent, App Check is off (ADR-077). */
   appCheckKey?: string;
 }
 
@@ -112,7 +112,9 @@ export function firebaseAccountService(setup: FirebaseSetup): AccountService & {
   // until the owner switches enforcement on, requests without it are still served.
   if (appCheckWanted(setup)) {
     try {
-      initializeAppCheck(app, { provider: new ReCaptchaV3Provider(setup.appCheckKey!), isTokenAutoRefreshEnabled: true });
+      // The provider is the one the app is registered with in the console: "Fraud Defense", which is
+      // reCAPTCHA Enterprise (the classic reCAPTCHA v3 provider is deprecated there and answers "App not registered").
+      initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(setup.appCheckKey!), isTokenAutoRefreshEnabled: true });
     } catch {
       // Left off for this visit.
     }

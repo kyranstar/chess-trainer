@@ -9,7 +9,7 @@ import type { AccountService } from './types';
 
 export const FIREBASE_CONFIG: string = (import.meta.env?.VITE_FIREBASE_CONFIG as string | undefined) ?? '';
 /**
- * The site key of the App Check provider (reCAPTCHA v3), when the owner has made one (ADR-077).
+ * The site key of the App Check provider (a score-based reCAPTCHA key), when the owner has made one (ADR-077).
  * A public value: it is in the page of every site that uses reCAPTCHA. Empty: App Check is off
  * and nothing of Google's but sign-in and storage is loaded.
  */

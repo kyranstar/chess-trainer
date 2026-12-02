@@ -22,7 +22,7 @@ cd "$ROOT"
 #                     published app has Google sign-in and invites; without it, it runs with no accounts)
 #                     REVIEW_REPO=<owner/name of your private repository for backup copies> (optional;
 #                     only fills in the field under "Private copy for review"; no token is ever built in)
-#                     APPCHECK_SITE_KEY=<the reCAPTCHA v3 site key registered under App Check> (optional,
+#                     APPCHECK_SITE_KEY=<the score-based reCAPTCHA site key registered under App Check, "Fraud Defense"> (optional,
 #                     ADR-077: a public value; with it the app proves to Firebase that requests come from it)
 # No Chess.com name is built in any more (ADR-063): each account links its own.
 [ -f "$ROOT/data/deploy.env" ] && . "$ROOT/data/deploy.env"
