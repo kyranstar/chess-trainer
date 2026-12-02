@@ -66,8 +66,9 @@ write({
          "before": [fig8_para(5)],
          # Left out: Black's 31st move "K to R 2" and the last sentence, "That is the utmost he
          # can hope, being a piece minus." Stockfish holds the draw with 31. ... K to B sq. (0.00)
-         # and gives White the better game after 31. ... K to R 2 (about +0.8 to +1.1), so the row
-         # is quoted to White's check and the note to the words "Perpetual check."
+         # and gives White the better game after 31. ... K to R 2 (about +0.6 to +1.1, depending on
+         # how long it looks), so the row is quoted to White's check and the note to the words
+         # "Perpetual check."
          "after": [
              fig8_para(6),
              fig8_para(7),
