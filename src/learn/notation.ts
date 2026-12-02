@@ -7,6 +7,12 @@
  * "P-e4", "Pxe5"); Capablanca (1921) uses descriptive notation ("Kt - K B 3", "P x P"), and so does
  * the English translation of Lasker's Chess Strategy (1915: "Kt-KB3", "PxP", "R X B").
  *
+ * A third style is not read mechanically at all: The Blue Book of Chess (1910) and Hoyle's Games
+ * Modernized (1909) write their moves in words ("Queen to her 5th square", "Kt takes P: ch.",
+ * "K. Kt's 8th"), in sentences as often as in rows. Every such move and square is read once by
+ * hand (`READINGS`) and checked by a test against the position it is played in; nothing of
+ * these two books is placed by the rules below.
+ *
  * The rule that keeps it honest (ADR-064: a first version placed moves wherever they happened to
  * fit and wrote wrong chess): a move is placed only in the position the text is narrating — the
  * numbered move of the game being told (numbers count from each diagram's own move number), or
@@ -55,8 +61,10 @@ const CASTLE = /\b([oO0]) ?- ?\1( ?- ?\1)?(\+)?([?!]*)/g;
 /** The 1915 translation writes the word in its move lists: "7. Castles", "Castles QR". Without a side, either. */
 const CASTLES_WORD = /\bCastles(?: ([KQ])R)?\b([?!]*)/g;
 
-function find(text: string, dialect: 'lasker' | 'descriptive'): Found[] {
+function find(text: string, dialect: 'lasker' | 'descriptive' | 'words'): Found[] {
   const out: Found[] = [];
+  // Moves written in words are read by hand (READINGS): what is left is already today's notation.
+  if (dialect === 'words') return out;
   for (const m of text.matchAll(CASTLE)) out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'castle', long: !!m[2] }, check: m[3] ?? '', marks: m[4] ?? '', plain: m[2] ? 'O-O-O' : 'O-O' });
   if (dialect === 'lasker') {
     for (const m of text.matchAll(LASKER)) {
@@ -151,7 +159,12 @@ const PROSE_SIDE: { lesson: string; phrase: string; side: 'white' | 'black' }[] 
  *  - in the 1915 translation, squares and half-written moves named in a sentence ("posted at R5",
  *    "6. Kt-K2 or KR3"): each is read in the position the sentence is about;
  *  - in the same book, a piece named by its wing ("QKtxB", "KKtxP"): the Queen's Knight is the one
- *    that came from b1 or b8, which the game's own moves show.
+ *    that came from b1 or b8, which the game's own moves show;
+ *  - in The Blue Book of Chess (1910) and Hoyle's Games Modernized (1909), every move and every
+ *    square: they are written in words, each side counting from its own back rank ("Queen to her
+ *    5th square" is Qd5 for White; "K. B's 7th" is f7 for White). A square is shown as a square
+ *    and the book's own words around it are kept ("his Queen down to g8"); a move in a row of the
+ *    game is shown as today's notation writes it. "Kt." in a sentence is shown as "Knight".
  */
 export const READINGS: { lesson: string; printed: string; shown: string; fen: string; uci: string }[] = [
   { lesson: 'lasker-pin', printed: 'third time with R-e8', shown: 'third time with Rfe8', fen: 'r4rk1/pppbqppp/1bn2n2/4p1B1/3P4/1BN2N1P/PPPQ1PP1/R3R1K1 b - - 0 1', uci: 'f8e8' },
@@ -181,7 +194,80 @@ export const READINGS: { lesson: string; printed: string; shown: string; fen: st
   { lesson: 'lasker-caro-kann', printed: 'or KR3', shown: 'or Nh3', fen: 'rn1qkbnr/pp3ppp/2p1p3/3pP3/3P4/3Q4/PPP2PPP/RNB1K1NR w KQkq - 0 6', uci: 'g1h3' },
   { lesson: 'lasker-caro-kann', printed: 'the Pawn at K3', shown: 'the Pawn at e6', fen: 'rn1qkbnr/pp2pppp/2p5/3pP3/3P4/3Q4/PPP2PPP/RNB1K1NR b KQkq - 0 5', uci: 'e7e6' },
   { lesson: 'lasker-caro-kann', printed: 'to reach QB4', shown: 'to reach c5', fen: 'rn1qkbnr/pp3ppp/2p1p3/3pP3/3P4/3Q4/PPP1NPPP/RNB1K2R b KQkq - 1 6', uci: 'c6c5' },
+  // The Blue Book of Chess (1910), Chapter I: Diagram No. 10 (the Rook that covers a check and gives one).
+  { lesson: 'bluebook-discovered-check', printed: "the White Rook to K. Kt's 5th square", shown: 'the White Rook to g5', fen: '7Q/4qpR1/3pn3/4k3/4rp1K/8/8/8 w - - 0 1', uci: 'g7g5' },
+  // Diagram No. 12 (the smothered mate), move by move as the paragraph tells it.
+  { lesson: 'bluebook-discovered-check', printed: 'Queen to her 5th square', shown: 'Queen to d5', fen: 'r1r3k1/p5pp/8/6N1/8/7P/1q5P/3Q3K w - - 0 1', uci: 'd1d5' },
+  { lesson: 'bluebook-discovered-check', printed: "his King to the R's sq.", shown: 'his King to h8', fen: 'r1r3k1/p5pp/8/3Q2N1/8/7P/1q5P/7K b - - 1 1', uci: 'g8h8' },
+  { lesson: 'bluebook-discovered-check', printed: "play him to his B's sq.", shown: 'play him to f8', fen: 'r1r3k1/p5pp/8/3Q2N1/8/7P/1q5P/7K b - - 1 1', uci: 'g8f8' },
+  { lesson: 'bluebook-discovered-check', printed: "with his Kt. at K. B's 7th", shown: 'with his Knight at f7', fen: 'r1r4k/p5pp/8/3Q2N1/8/7P/1q5P/7K w - - 2 2', uci: 'g5f7' },
+  { lesson: 'bluebook-discovered-check', printed: "back again to Knight's sq.", shown: 'back again to g8', fen: 'r1r4k/p4Npp/8/3Q4/8/7P/1q5P/7K b - - 3 2', uci: 'h8g8' },
+  { lesson: 'bluebook-discovered-check', printed: "the Knight to K. Rook's 6th", shown: 'the Knight to h6', fen: 'r1r3k1/p4Npp/8/3Q4/8/7P/1q5P/7K w - - 4 3', uci: 'f7h6' },
+  { lesson: 'bluebook-discovered-check', printed: "the King must go to Rook's sq.", shown: 'the King must go to h8', fen: 'r1r3k1/p5pp/7N/3Q4/8/7P/1q5P/7K b - - 5 3', uci: 'g8h8' },
+  { lesson: 'bluebook-discovered-check', printed: "his Queen down to K. Kt's 8th", shown: 'his Queen down to g8', fen: 'r1r4k/p5pp/7N/3Q4/8/7P/1q5P/7K w - - 6 4', uci: 'd5g8' },
+  { lesson: 'bluebook-discovered-check', printed: "at K. B's 7th square", shown: 'at f7', fen: 'r5rk/p5pp/7N/8/8/7P/1q5P/7K w - - 0 5', uci: 'h6f7' },
+  // The Blue Book's "Preliminary Game", moves 10 to 18: each row of the game (the book numbers Black's
+  // move with the same number as White's) and each square named in a note, in the position it is played in.
+  { lesson: 'bluebook-queen-shut-in', printed: "10. Pawn to Q. Kt's 3d.", shown: '10. b3', fen: 'r1b1k2r/pppp1ppp/5n2/4n3/2BqP3/5P2/PP1N2PP/R1BQK2R w KQkq - 1 10', uci: 'b2b3' },
+  { lesson: 'bluebook-queen-shut-in', printed: "10. Q. takes Queen's Rook.", shown: '10. Qxa1', fen: 'r1b1k2r/pppp1ppp/5n2/4n3/2BqP3/1P3P2/P2N2PP/R1BQK2R b KQkq - 0 10', uci: 'd4a1' },
+  // The Bishop's retreat White "feared", and the Knight's check that would answer it.
+  { lesson: 'bluebook-queen-shut-in', printed: "to withdraw to Q. Kt's 3d sq.", shown: 'to withdraw to b3', fen: 'r1b1k2r/pppp1ppp/5n2/4n3/2BqP3/5P2/PP1N2PP/R1BQK2R w KQkq - 1 10', uci: 'c4b3' },
+  { lesson: 'bluebook-queen-shut-in', printed: "giving check at your Queen's 3d square", shown: 'giving check at d3', fen: 'r1b1k2r/pppp1ppp/5n2/4n3/3qP3/1B3P2/PP1N2PP/R1BQK2R b KQkq - 2 10', uci: 'e5d3' },
+  { lesson: 'bluebook-queen-shut-in', printed: '12. Kt. takes Kt.', shown: '12. Nxc4', fen: 'r1b1k2r/pppp1ppp/5n2/8/2n1P3/1P3P2/P2N2PP/q1BQ1RK1 w kq - 0 12', uci: 'd2c4' },
+  { lesson: 'bluebook-queen-shut-in', printed: '12. Castles.', shown: '12. O-O', fen: 'r1b1k2r/pppp1ppp/5n2/8/2N1P3/1P3P2/P5PP/q1BQ1RK1 b kq - 0 12', uci: 'e8g8' },
+  { lesson: 'bluebook-queen-shut-in', printed: '13. Queen to her 2d.', shown: '13. Qd2', fen: 'r1b2rk1/pppp1ppp/5n2/8/2N1P3/1P3P2/P5PP/q1BQ1RK1 w - - 1 13', uci: 'd1d2' },
+  { lesson: 'bluebook-queen-shut-in', printed: "13. Q. B's Pawn to B's 4th.", shown: '13. c5', fen: 'r1b2rk1/pppp1ppp/5n2/8/2N1P3/1P3P2/P2Q2PP/q1B2RK1 b - - 2 13', uci: 'c7c5' },
+  // What Black's pawn move prepares: "her 5th" is the black Queen's, d4 (the position after 13. ... c5, Black to move again).
+  { lesson: 'bluebook-queen-shut-in', printed: 'by playing her to her 5th sq.', shown: 'by playing her to d4', fen: 'r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/P2Q2PP/q1B2RK1 b - - 0 14', uci: 'a1d4' },
+  { lesson: 'bluebook-queen-shut-in', printed: "14. Bishop to Q. Kt's 2d.", shown: '14. Bb2', fen: 'r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/P2Q2PP/q1B2RK1 w - - 0 14', uci: 'c1b2' },
+  { lesson: 'bluebook-queen-shut-in', printed: "14. Q. takes Q. R's Pawn.", shown: '14. Qxa2', fen: 'r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/PB1Q2PP/q4RK1 b - - 1 14', uci: 'a1a2' },
+  { lesson: 'bluebook-queen-shut-in', printed: "15. Q. to K. Kt's 5th.", shown: '15. Qg5', fen: 'r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/qB1Q2PP/5RK1 w - - 0 15', uci: 'd2g5' },
+  { lesson: 'bluebook-queen-shut-in', printed: "15. Knight to K's sq.", shown: '15. Ne8', fen: 'r1b2rk1/pp1p1ppp/5n2/2p3Q1/2N1P3/1P3P2/qB4PP/5RK1 b - - 1 15', uci: 'f6e8' },
+  { lesson: 'bluebook-queen-shut-in', printed: "By playing the Queen to K. Kt's 5th", shown: 'By playing the Queen to g5', fen: 'r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/qB1Q2PP/5RK1 w - - 0 15', uci: 'd2g5' },
+  // The two moves the note offers in place of 15. Qg5. The book gives no reply between them; the Rook's
+  // move is read in the position after 15. Na5 b6 (any reply leaves f1 to a1 open).
+  { lesson: 'bluebook-queen-shut-in', printed: "the Knight to Q. Rook's 5th sq.", shown: 'the Knight to a5', fen: 'r1b2rk1/pp1p1ppp/5n2/2p5/2N1P3/1P3P2/qB1Q2PP/5RK1 w - - 0 15', uci: 'c4a5' },
+  { lesson: 'bluebook-queen-shut-in', printed: "the Rook to Q. Rook's square", shown: 'the Rook to a1', fen: 'r1b2rk1/p2p1ppp/1p3n2/N1p5/4P3/1P3P2/qB1Q2PP/5RK1 w - - 0 16', uci: 'f1a1' },
+  { lesson: 'bluebook-queen-shut-in', printed: "16. Q. to King's 3d.", shown: '16. Qe3', fen: 'r1b1nrk1/pp1p1ppp/8/2p3Q1/2N1P3/1P3P2/qB4PP/5RK1 w - - 2 16', uci: 'g5e3' },
+  { lesson: 'bluebook-queen-shut-in', printed: "16. K. R's Pawn to R's 3d.", shown: '16. h6', fen: 'r1b1nrk1/pp1p1ppp/8/2p5/2N1P3/1P2QP2/qB4PP/5RK1 b - - 3 16', uci: 'h7h6' },
+  { lesson: 'bluebook-queen-shut-in', printed: "17. K. R's P. to R's 3d.", shown: '17. h3', fen: 'r1b1nrk1/pp1p1pp1/7p/2p5/2N1P3/1P2QP2/qB4PP/5RK1 w - - 0 17', uci: 'h2h3' },
+  { lesson: 'bluebook-queen-shut-in', printed: "17. K. to his R's sq.", shown: '17. Kh8', fen: 'r1b1nrk1/pp1p1pp1/7p/2p5/2N1P3/1P2QP1P/qB4P1/5RK1 b - - 0 17', uci: 'g8h8' },
+  { lesson: 'bluebook-queen-shut-in', printed: "18. K. B's Pawn to B's 4th.", shown: '18. f4', fen: 'r1b1nr1k/pp1p1pp1/7p/2p5/2N1P3/1P2QP1P/qB4P1/5RK1 w - - 1 18', uci: 'f3f4' },
+  { lesson: 'bluebook-queen-shut-in', printed: "18. Q. Kt's Pawn to Kt's 3d.", shown: '18. b6', fen: 'r1b1nr1k/pp1p1pp1/7p/2p5/2N1PP2/1P2Q2P/qB4P1/5RK1 b - - 0 18', uci: 'b7b6' },
+  // The same game at move 5: the check the note says should have come before the recapture, and its line.
+  { lesson: 'bluebook-move-before-taking', printed: "4. Q's Pawn to Q's 4th.", shown: '4. d4', fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P5/PP1P1PPP/RNBQK1NR w KQkq - 1 4', uci: 'd2d4' },
+  { lesson: 'bluebook-move-before-taking', printed: "4. Pawn takes Q's Pawn.", shown: '4. exd4', fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2BPP3/2P5/PP3PPP/RNBQK1NR b KQkq - 0 4', uci: 'e5d4' },
+  { lesson: 'bluebook-move-before-taking', printed: "4. Queen's Pawn to Queen's 4th square", shown: '4. d4', fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P5/PP1P1PPP/RNBQK1NR w KQkq - 1 4', uci: 'd2d4' },
+  { lesson: 'bluebook-move-before-taking', printed: "5. K's B. takes K. B. Pawn (ch.)", shown: '5. Bxf7+', fen: 'r1bqk1nr/pppp1ppp/2n5/2b5/2BpP3/2P5/PP3PPP/RNBQK1NR w KQkq - 0 5', uci: 'c4f7' },
+  { lesson: 'bluebook-move-before-taking', printed: '5. K. takes Bishop.', shown: '5. Kxf7', fen: 'r1bqk1nr/pppp1Bpp/2n5/2b5/3pP3/2P5/PP3PPP/RNBQK1NR b KQkq - 0 5', uci: 'e8f7' },
+  { lesson: 'bluebook-move-before-taking', printed: "6. Queen to K. R's 5th (check).", shown: '6. Qh5+', fen: 'r1bq2nr/pppp1kpp/2n5/2b5/3pP3/2P5/PP3PPP/RNBQK1NR w KQ - 0 6', uci: 'd1h5' },
+  { lesson: 'bluebook-move-before-taking', printed: "6. K. to his B's square.", shown: '6. Kf8', fen: 'r1bq2nr/pppp1kpp/2n5/2b4Q/3pP3/2P5/PP3PPP/RNB1K1NR b KQ - 1 6', uci: 'f7f8' },
+  { lesson: 'bluebook-move-before-taking', printed: "7. Queen takes K's Bishop (check).", shown: '7. Qxc5+', fen: 'r1bq1knr/pppp2pp/2n5/2b4Q/3pP3/2P5/PP3PPP/RNB1K1NR w KQ - 2 7', uci: 'h5c5' },
+  { lesson: 'bluebook-move-before-taking', printed: "the adverse Queen at King's Rook's 5th square", shown: 'the adverse Queen at h5', fen: 'r1bq2nr/pppp1kpp/2n5/2b5/3pP3/2P5/PP3PPP/RNBQK1NR w KQ - 0 6', uci: 'd1h5' },
+  // Hoyle's Games Modernized (1909), the Giuoco Piano explained move by move. White's 21st move from Fig. 7
+  // and the ten moves after it, and the capture Black threatens there (the same position, Black to move).
+  { lesson: 'hoyle-defence', printed: '21. Q to K 2', shown: '21. Qe2', fen: '3r3r/1ppbqpk1/1pn2npp/4p3/4P2N/2P3NP/PPBQ1PP1/3R1RK1 w - - 0 6', uci: 'd2e2' },
+  { lesson: 'hoyle-defence', printed: '21. ... B takes P', shown: '21. ... Bxh3', fen: '3r3r/1ppbqpk1/1pn2npp/4p3/4P2N/2P3NP/PPBQ1PP1/3R1RK1 b - - 0 6', uci: 'd7h3' },
+  // From Fig. 8. "28. P takes Kt" and "29. Kt takes P" each stand twice (the note's variation and the game):
+  // the same move in the same position both times.
+  { lesson: 'hoyle-defence', printed: '28. P takes Kt', shown: '28. gxf5', fen: '3r4/1pp2p1k/1pn2npp/4pN2/2q1P3/P1P1Q1NP/1P3PP1/5RK1 b - - 0 1', uci: 'g6f5' },
+  { lesson: 'hoyle-defence', printed: '29. Kt takes P', shown: '29. Nxf5', fen: '3r4/1pp2p1k/1pn2n1p/4pp2/2q1P3/P1P1Q1NP/1P3PP1/5RK1 w - - 0 2', uci: 'g3f5' },
+  // The defence that loses, and how: the Queen to g3, then mate at g7 (read with White to move again after 30. Qg3).
+  { lesson: 'hoyle-defence', printed: '29. Kt to Kt sq.', shown: '29. Ng8', fen: '3r4/1pp2p1k/1pn2n1p/4pN2/2q1P3/P1P1Q2P/1P3PP1/5RK1 b - - 0 2', uci: 'f6g8' },
+  { lesson: 'hoyle-defence', printed: '30. Q to Kt 3', shown: '30. Qg3', fen: '3r2n1/1pp2p1k/1pn4p/4pN2/2q1P3/P1P1Q2P/1P3PP1/5RK1 w - - 1 3', uci: 'e3g3' },
+  { lesson: 'hoyle-defence', printed: 'the mate with Q to Kt 7', shown: 'the mate with Qg7', fen: '3r2n1/1pp2p1k/1pn4p/4pN2/2q1P3/P1P3QP/1P3PP1/5RK1 w - - 2 3', uci: 'g3g7' },
+  // The stop after "sq" also ends the sentence, so it is left where it is.
+  { lesson: 'hoyle-defence', printed: '28. ... Kt to Kt sq', shown: '28. ... Ng8', fen: '3r4/1pp2p1k/1pn2npp/4pN2/2q1P3/P1P1Q1NP/1P3PP1/5RK1 b - - 0 1', uci: 'f6g8' },
+  { lesson: 'hoyle-defence', printed: '29. Kt to K sq.', shown: '29. Ne8', fen: '3r4/1pp2p1k/1pn2n1p/4pN2/2q1P3/P1P1Q2P/1P3PP1/5RK1 b - - 0 2', uci: 'f6e8' },
+  { lesson: 'hoyle-defence', printed: '29.... Kt to Kt sq.', shown: '29.... Ng8', fen: '3r4/1pp2p1k/1pn2n1p/4pN2/2q1P3/P1P1Q2P/1P3PP1/5RK1 b - - 0 2', uci: 'f6g8' },
+  { lesson: 'hoyle-defence', printed: 'mate to follow at Kt 7', shown: 'mate to follow at g7', fen: '3r2n1/1pp2p1k/1pn4p/4pN2/2q1P3/P1P3QP/1P3PP1/5RK1 w - - 2 3', uci: 'g3g7' },
+  { lesson: 'hoyle-defence', printed: '30. Q takes P: ch.', shown: '30. Qxh6+', fen: '3rn3/1pp2p1k/1pn4p/4pN2/2q1P3/P1P1Q2P/1P3PP1/5RK1 w - - 1 3', uci: 'e3h6' },
+  { lesson: 'hoyle-defence', printed: '30. K to Kt sq.', shown: '30. Kg8', fen: '3rn3/1pp2p1k/1pn4Q/4pN2/2q1P3/P1P4P/1P3PP1/5RK1 b - - 0 3', uci: 'h7g8' },
+  { lesson: 'hoyle-defence', printed: '31. Q to Kt 5: ch.', shown: '31. Qg5+', fen: '3rn1k1/1pp2p2/1pn4Q/4pN2/2q1P3/P1P4P/1P3PP1/5RK1 w - - 1 4', uci: 'h6g5' },
 ];
+
+/** The books that write their moves in words: read by hand, never placed mechanically. */
+const WORDS = new Set(['blue-book-of-chess-1910', 'hoyles-games-modernized-1909']);
 
 /** The position with the other side to move (a null move): to read a move named for the side that just moved. */
 function flipped(pos: Chess): Chess | null {
@@ -237,7 +323,7 @@ const cache = new WeakMap<Lesson, { lesson: Lesson; unresolved: Unresolved[]; pl
 export function modernLesson(lesson: Lesson): { lesson: Lesson; unresolved: Unresolved[]; placed: Placed[] } {
   const hit = cache.get(lesson);
   if (hit) return hit;
-  const dialect = lesson.sourceId.startsWith('capablanca') || lesson.sourceId === 'lasker-chess-strategy-1915' ? 'descriptive' : 'lasker';
+  const dialect = WORDS.has(lesson.sourceId) ? 'words' : lesson.sourceId.startsWith('capablanca') || lesson.sourceId === 'lasker-chess-strategy-1915' ? 'descriptive' : 'lasker';
   const anchors = lesson.steps.flatMap((s) => (s.type === 'text' ? [] : [s.fen, ...('diagramFen' in s && typeof s.diagramFen === 'string' ? [s.diagramFen] : [])]));
   let line = new Map<number, Chess>([[0, fromFen(START)!]]);
   let cur = 0;

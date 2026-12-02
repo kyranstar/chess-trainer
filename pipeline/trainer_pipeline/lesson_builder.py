@@ -14,7 +14,7 @@ import re
 
 import chess
 
-from .lessons import CONTENT, RAW_TEXTS, lasker_diagram
+from .lessons import CONTENT, RAW_TEXTS, source_diagram
 
 
 class Source:
@@ -46,7 +46,7 @@ class Source:
         return out
 
     def diagram(self, number: int, turn: str, castling: str = "-") -> str:
-        fen = f"{lasker_diagram(self.text, number)} {turn} {castling} - 0 1"
+        fen = f"{source_diagram(self.meta['id'], self.text, number)} {turn} {castling} - 0 1"
         board = chess.Board(fen)
         if not board.is_valid():
             raise ValueError(f"diagram {number}: {board.status()!r}")

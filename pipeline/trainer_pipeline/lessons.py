@@ -98,6 +98,116 @@ def lasker_diagram(text: str, number: int) -> str:
     return "/".join(fen_rows)
 
 
+def _fen_rows(cells_by_rank: list[list[str]], piece_of, label: str) -> str:
+    """Eight ranks of eight cells (top rank first) as the board part of a FEN. `piece_of` reads one
+    non-empty cell and returns its FEN letter, or None for a cell that is not a chessman."""
+    if len(cells_by_rank) != 8:
+        raise LessonError(f"{label}: could not read eight ranks")
+    fen_rows = []
+    for cells in cells_by_rank:
+        if len(cells) != 8:
+            raise LessonError(f"{label}: rank has {len(cells)} cells")
+        out, empty = "", 0
+        for cell in cells:
+            c = cell.strip()
+            if not c:
+                empty += 1
+                continue
+            if empty:
+                out += str(empty)
+                empty = 0
+            ch = piece_of(c)
+            if ch is None:
+                raise LessonError(f"{label}: unknown cell {c!r}")
+            out += ch
+        if empty:
+            out += str(empty)
+        fen_rows.append(out)
+    return "/".join(fen_rows)
+
+
+def _section(text: str, start: str, end: str, label: str) -> str:
+    """The part of an e-text between two heading lines, each of which must stand exactly once."""
+    a = list(re.finditer(start, text, re.M))
+    b = list(re.finditer(end, text, re.M))
+    if len(a) != 1 or len(b) != 1 or a[0].end() > b[0].start():
+        raise LessonError(f"{label}: section headings not found exactly once")
+    return text[a[0].end(): b[0].start()]
+
+
+def blue_book_diagram(text: str, number: int) -> str:
+    """Board part of the FEN for diagram 'No. <n>.' of Chapter I of The Blue Book of Chess (1910).
+
+    The e-text numbers its diagrams three times over (Chapter I, the endings, the problems), so
+    only Chapter I is read: a number names one board there and nowhere else. The caption stands
+    on a line of its own *above* the board ("No. 8.", once "No. 11" without the stop), then
+    "BLACK.", eight ranks, "WHITE.". A cell is a letter, with `*` after it for a black man; the
+    transcriber writes N for the Knight. A board that carries anything else (the figures 1 to 8
+    that mark squares in the diagrams of how the men move) is refused."""
+    label = f"DIAGRAM {number}"
+    chapter = _section(text, r"^[ \t]*CHAPTER I\.[ \t]*$", r"^[ \t]*CHAPTER II\.[ \t]*$", label)
+    caps = list(re.finditer(rf"^[ \t]*No\. +{number}\.?[ \t]*$", chapter, re.M))
+    if len(caps) != 1:
+        raise LessonError(f"{label} not found")
+    rest = chapter[caps[0].end():]
+    foot = re.search(r"^[ \t]*WHITE\.\]?[ \t]*$", rest, re.M)
+    nxt = re.search(r"^[ \t]*No\. +\d+\.?[ \t]*$", rest, re.M)
+    if not foot or (nxt and nxt.start() < foot.start()):
+        raise LessonError(f"{label}: could not read eight ranks")
+    block = rest[: foot.start()]
+    if not re.search(r"^[ \t]*BLACK\.[ \t]*$", block, re.M):
+        raise LessonError(f"{label}: could not read eight ranks")
+    rows = re.findall(r"^[^|\n]*\|((?:[^|\n]{3}\|){8})[^|\n]*$", block, re.M)
+
+    def piece_of(c: str) -> str | None:
+        m = re.fullmatch(r"([KQRBNP])(\*?)", c)
+        return None if not m else (m.group(1).lower() if m.group(2) else m.group(1))
+
+    return _fen_rows([r[:-1].split("|") for r in rows], piece_of, label)
+
+
+def hoyle_diagram(text: str, number: int) -> str:
+    """Board part of the FEN for 'FIG. <n>.' of the chess article of Hoyle's Games Modernized (1909).
+
+    Other games in the book number their figures from 1 as well, so only the chess article is
+    read (from its heading "CHESS." to the heading "DRAUGHTS."). The caption follows the board;
+    cells are written as in the Lasker e-texts (^ White, # Black, Kt the Knight), without rank
+    numbers, between "Black." above and "White." below."""
+    label = f"DIAGRAM {number}"
+    article = _section(text, r"^CHESS\..*$", r"^DRAUGHTS\.[ \t]*$", label)
+    caps = list(re.finditer(rf"^[ \t]*FIG\. +{number}\.", article, re.M))
+    if len(caps) != 1:
+        raise LessonError(f"{label} not found")
+    before = article[: caps[0].start()]
+    head = list(re.finditer(r"^[ \t]*Black\.[ \t]*$", before, re.M))
+    foot = list(re.finditer(r"^[ \t]*White\.[ \t]*$", before, re.M))
+    prev = list(re.finditer(r"^[ \t]*FIG\. +\d+\.", before, re.M))
+    if not head or not foot or foot[-1].start() < head[-1].start() or (prev and prev[-1].start() > head[-1].start()):
+        raise LessonError(f"{label}: could not read eight ranks")
+    block = before[head[-1].end(): foot[-1].start()]
+    rows = re.findall(r"^[ \t]*\|((?:[^|\n]{4}\|){8})[ \t]*$", block, re.M)
+
+    def piece_of(c: str) -> str | None:
+        if c[0] not in "^#" or c[1:] not in _ASCII_PIECE:
+            return None
+        ch = _ASCII_PIECE[c[1:]]
+        return ch.upper() if c[0] == "^" else ch
+
+    return _fen_rows([r[:-1].split("|") for r in rows], piece_of, label)
+
+
+#: How each book's e-text draws its boards. A book not named here is read as the Lasker e-texts are.
+DIAGRAM_READERS = {
+    "blue-book-of-chess-1910": blue_book_diagram,
+    "hoyles-games-modernized-1909": hoyle_diagram,
+}
+
+
+def source_diagram(source_id: str, text: str, number: int) -> str:
+    """Board part of the FEN for diagram <n> of a registered book, read the way that book prints it."""
+    return DIAGRAM_READERS.get(source_id, lasker_diagram)(text, number)
+
+
 def board_from_step(step: dict, where: str) -> chess.Board:
     board = chess.Board(step["fen"])
     if not board.is_valid():
@@ -105,10 +215,10 @@ def board_from_step(step: dict, where: str) -> chess.Board:
     return board
 
 
-def check_position(step: dict, text: str, where: str) -> chess.Board:
+def check_position(step: dict, text: str, where: str, read_diagram=lasker_diagram) -> chess.Board:
     board = board_from_step(step, where)
     if "diagram" in step:
-        want = lasker_diagram(text, step["diagram"])
+        want = read_diagram(text, step["diagram"])
         base = chess.Board(step["fen"])
         # A diagram may be shown after some moves from the text have been played.
         if step.get("afterDiagramMoves"):
@@ -180,6 +290,7 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
         raise LessonError(f"{lid}: source {source['id']} is not cleared for local content")
     text = source_text(source)
     haystack = squash(text)
+    read_diagram = DIAGRAM_READERS.get(source["id"], lasker_diagram)
     evidence: dict = {"lesson": lid, "revision": lesson["revision"], "tries": []}
     if engine is not None:
         # A cleared engine for every lesson, so its evidence does not depend on which lessons came before.
@@ -195,9 +306,9 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
         if step["type"] == "text":
             check_paragraphs(step["paragraphs"], where)
         elif step["type"] == "board":
-            check_position(step, text, where)
+            check_position(step, text, where, read_diagram)
         elif step["type"] == "try":
-            board = check_position(step, text, where)
+            board = check_position(step, text, where, read_diagram)
             check_paragraphs(step.get("before", []), where + " before")
             check_paragraphs(step.get("after", []), where + " after")
             moves = step["moves"]

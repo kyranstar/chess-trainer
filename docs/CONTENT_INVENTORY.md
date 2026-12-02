@@ -22,6 +22,8 @@ Nothing in this file should be read as "every link was clicked".
 | Edward Lasker, *Chess and Checkers: The Way to Mastership* (1918) | **Bundled** verbatim excerpts | US public domain (published before 1931); Project Gutenberg #4913. **Not** public domain in life+70 countries until 2052 (author died 1981) | Yes |
 | Edward Lasker, *Chess Strategy* (English translation by J. du Mont of the second edition, 1915) | **Bundled** verbatim excerpts (six lessons, added 2026-12-02) | US public domain (published before 1931); Project Gutenberg #5614, text file sha256 `2746ab93…c6cbdb` in `content/sources.json`. **Not** public domain in life+70 countries until 2052 (author died 1981); the translator's own term in those countries was not checked. The e-text draws its 167 diagrams as ASCII boards, parsed and compared like the 1918 book's; its text is in descriptive notation | Yes |
 | J. R. Capablanca, *Chess Fundamentals* (1921) | **Cleared for bundling**; two lessons built (opening strategy, control of the centre), from positions replayed from the text's moves | Public domain in the US and in life+70 countries (author died 1942); Project Gutenberg #33870. Plain text has no diagrams, so positions must be reconstructed and proven against the text's move sequences | Yes |
+| *The Blue Book of Chess* (revised edition "based on the work of Staunton and Modern Authorities", John C. Winston Co., Philadelphia; title page "Copyright, 1910" and "Copyright, 1870, by Porter & Coates") | **Bundled** verbatim excerpts from Chapter I (three lessons, added 2026-12-02) | US public domain (published before 1931); Project Gutenberg #16377, which names Howard Staunton (died 1874) as author; text file sha256 `c5e5014d…c2ded7` in `content/sources.json`. The reviser is not named in the book, so **other jurisdictions were not checked**. Its 64 ASCII boards are a dialect of their own (`*` for Black, N for the Knight) and their numbers start again for the endings and for the problems: only Chapter I's are read. Moves are written in words ("Queen to her 5th square"). The games in PGN at the end of the e-text are the transcriber's and are not used | Yes |
+| *Hoyle's Games Modernized*, edited by Professor Hoffmann ("Thoroughly Revised to 1909", Routledge, London / Dutton, New York, 1909): the article on chess | **Bundled** verbatim excerpts (one lesson, added 2026-12-02) | US public domain (published before 1931); Project Gutenberg #39445, text file sha256 `5d505fa9…40645e` in `content/sources.json`. The article's writer is not named (a footnote points to L. Hoffer's *Chess*), so **other jurisdictions were not checked**. Its 20 chess boards are a third dialect; other games in the book number their figures from 1 too, so only the chess article is read. Moves are written in words ("Kt to K B 3"). The e-text prints White's fifth move of its teaching game as "B to Q 3", which cannot be played (Fig. 7 shows the Bishop on K 3): the lesson's positions start from the printed Figs. 7 and 8, never from move 1 | Yes |
 | Lichess Practice (32 studies) | **Link only** | Chapter content is in studies owned by Lichess accounts; no public licence found. Titles are AGPL (lila repo) | No |
 | Lichess Learn | **Link only** | Text is AGPL-3.0 in the lila repo; bundling would add AGPL obligations for little gain at this level | No |
 | Chess.com Lessons | **Link only** | User Agreement (updated 2026-03-25) §2(B), §4(C) forbid copying; §5 permits linking; §4(D) restricts automated/AI access | No |
@@ -60,10 +62,11 @@ Nothing in this file should be read as "every link was clicked".
 
 ## 2. The offline human-written lesson gap (honest status)
 
-- **20 of 29** concepts have a local, offline, human-written lesson (2026-12-02; 5 at the audit,
-  13 after ADR-035): 23 lessons for the course and 3 for the rules of the game, 18 from Lasker's
-  *Chess and Checkers* (1918), 2 from Capablanca, 6 from Lasker's *Chess Strategy* (1915).
-  `content/concepts.json` (`localLessons`) is the authority.
+- **24 of 29** concepts have a local, offline, human-written lesson (2026-12-02; 5 at the audit,
+  13 after ADR-035, 20 after ADR-076): 27 lessons for the course and 3 for the rules of the game,
+  18 from Lasker's *Chess and Checkers* (1918), 2 from Capablanca, 6 from Lasker's *Chess
+  Strategy* (1915), 3 from *The Blue Book of Chess* (1910), 1 from *Hoyle's Games Modernized*
+  (1909). `content/concepts.json` (`localLessons`) is the authority.
 - Seven were added on 2026-12-02 after reading the three books for the 16 topics that had none:
   removing the defender, deflection, the Italian Game, the Caro-Kann as White, rook endings, piece
   activity, pawn structure. Passages the engine does not bear out were left out and are named in
@@ -72,7 +75,7 @@ Nothing in this file should be read as "every link was clicked".
   win by" before White's manoeuvre, which is shown and not asked because Stockfish finds other
   winning first moves; in the Caro-Kann the verdict on Niemzowitsch's exchange of Queens; in the
   Giuoco Piano the note preferring the pawn sacrifice 7. Kt-B3.
-- **9 concepts still have none**, and the three books do not teach them as topics at this
+- After those seven, 9 concepts had none, and the three books do not teach them as topics at this
   level: back-rank mate, the skewer, forcing moves, candidate moves, the in-between move,
   trapping a piece, clock use; defending against threats, where the nearest passage (the defence
   of the pinned Knight, Diagram 90 of *Chess Strategy* and Diagrams 46–48 of the 1918 book) is a
@@ -81,6 +84,33 @@ Nothing in this file should be read as "every link was clicked".
   double-attack and counting lessons and the rest are single moves inside long sacrificial lines.
   Capablanca's rook endings and middle-game positions remain out of reach: his e-text has no
   diagrams to prove a position against.
+- Four of those nine got a lesson later on 2026-12-02, from two further books read for them:
+  discovered check and double check, trapping a piece and the in-between move from Chapter I of
+  *The Blue Book of Chess* (1910), defending from the teaching game of the chess article in
+  *Hoyle's Games Modernized* (1909). Neither book names the in-between move; that lesson is the
+  Blue Book's maxim ("a move of importance which you can make before you take him") and the one
+  note of its beginners' game where a check should have come before a recapture. Left out
+  because Stockfish does not bear them out, and named in the specs: under Diagram No. 8 that
+  Black "is consequently obliged to interpose his Q." and is "checkmated in two more moves"
+  (the Bishop can interpose, and there is no mate in two after the Queen goes to K. B's third);
+  in the beginners' game the praise of 13. Queen to her 2d ("very subtle") and of 15. Q. to K.
+  Kt's 5th ("Very well played"), the note that calls 18. Q takes K. R's Pawn check "a most
+  important move", and the "striking advantage" claimed for the check at move 5 (it is the
+  better move, by less than a pawn); in Hoyle's game Black's 31st move and "That is the utmost
+  he can hope", since the engine holds the draw with the King on the other square and prefers
+  White after the move played. In the beginners' game the Queen is won by the Rook's move the
+  book names in a note two moves earlier; it is asked at White's 17th move, where the engine
+  makes it the best move by far. Kept, though a little stronger than the engine's view: Hoyle's
+  "He is obliged to move his Queen" at move 21 (the threat is real and the Queen's move is the
+  engine's choice, but covering the file with the Bishop also passes the gate), and the Blue
+  Book's "you ought to have taken" at move 5 (the check is the engine's first choice; two
+  developing moves are within the gate's margin of it, the recapture the game made is not).
+- **5 concepts still have none.** Back-rank mate, the skewer and candidate moves: neither new
+  book has a passage on them. Clock use: the Blue Book's code of laws says only that a player
+  stops his own clock and starts his opponent's. Forcing moves: the Blue Book has one sentence
+  ("It is sometimes useful to give a series of checks") and a mate in two told move by move
+  (Diagram No. 9), which teaches checkmate and not a way of choosing moves; no lesson was made
+  of it.
 - Therefore: offline days can always run review, application and test blocks, and can run
   the *learn* block only for concepts with a local lesson. Otherwise the app says new
   learning needs a connection and defers it. **This gap is open, not solved.**
@@ -124,18 +154,18 @@ assessment gap can be studied but is never reported as demonstrated.
 | 12 | `mate.basic-pieces`<br>Mating with queen or rook against a lone king | 3 | none yet | [Piece Checkmates I](https://lichess.org/practice/checkmates/practicestnampiececheckmatesi/BJy6fEDf) (Lichess Practice)<br>[Winning the Game: Checkmate with the Queen](https://www.chess.com/lessons/winning-the-game/checkmate-with-the-queen) (Chess.com)<br>[Winning the Game: Checkmate with the Rook](https://www.chess.com/lessons/winning-the-game/checkmate-with-the-rook) (Chess.com) | **gap** — Needs play-out against tablebase defence (M5). Capablanca's 'Some simple mates' is the planned local text. |
 | 13 | `endgame.opposition`<br>King and pawn endings: the opposition | 3 | `lasker-opposition` | [Opposition](https://lichess.org/practice/pawn-endgames/practicestnamopposition/A4ujYOer) (Lichess Practice)<br>[Key Squares](https://lichess.org/practice/pawn-endgames/practicestnamkeysquares/xebrDvFe) (Lichess Practice)<br>[Pawn Endings: Beginner to Expert: King and Pawn versus King: The Opposition](https://www.chess.com/lessons/pawn-endings-beginner-to-expert/king-and-pawn-versus-king-the-opposition) (Chess.com) | exact play-outs: king and pawn v king against perfect play (table computed in this repository) |
 | 14 | `endgame.passed-pawn`<br>Passed pawns and the rule of the square | 3 | `lasker-passed-pawn` | [Understanding Endgames: Rule of the Square](https://www.chess.com/lessons/understanding-endgames/rule-of-the-square) (Chess.com)<br>[Understanding Endgames: Passed Pawns](https://www.chess.com/lessons/understanding-endgames/passed-pawns) (Chess.com) | unseen puzzles: pawnEndgame, advancedPawn |
-| 15 | `tactics.discovered-attack`<br>Discovered attack and double check | 4 | none yet | [Discovered Attacks](https://lichess.org/practice/fundamental-tactics/practicestnamdiscoveredattacks/MnsJEWnI) (Lichess Practice)<br>[Double Check](https://lichess.org/practice/fundamental-tactics/practicestnamdoublecheck/RUQASaZm) (Lichess Practice)<br>[Winning with Tactics: Discovered Attack](https://www.chess.com/lessons/winning-with-tactics/discovered-attack) (Chess.com) | unseen puzzles: discoveredAttack, doubleCheck |
+| 15 | `tactics.discovered-attack`<br>Discovered attack and double check | 4 | `bluebook-discovered-check` | [Discovered Attacks](https://lichess.org/practice/fundamental-tactics/practicestnamdiscoveredattacks/MnsJEWnI) (Lichess Practice)<br>[Double Check](https://lichess.org/practice/fundamental-tactics/practicestnamdoublecheck/RUQASaZm) (Lichess Practice)<br>[Winning with Tactics: Discovered Attack](https://www.chess.com/lessons/winning-with-tactics/discovered-attack) (Chess.com) | unseen puzzles: discoveredAttack, doubleCheck |
 | 16 | `tactics.remove-defender`<br>Removing the defender | 4 | `lasker-defender-removed` | [Undermining](https://lichess.org/practice/advanced-tactics/practicestnamundermining/udx042D6) (Lichess Practice)<br>[Winning with Tactics: Remove the Defender](https://www.chess.com/lessons/winning-with-tactics/remove-defender) (Chess.com) | unseen puzzles: capturingDefender |
 | 17 | `conversion.trade-when-ahead`<br>Converting extra material | 4 | `lasker-exchange-when-ahead` | [Understanding Endgames: Exchanging Down to a Win](https://www.chess.com/lessons/understanding-endgames/exchanging-down-to-a-win) (Chess.com)<br>[Reading the Board: When to Trade Pieces](https://www.chess.com/lessons/reading-the-board/when-to-trade-pieces) (Chess.com) | **gap** — Needs conversion play-outs against engine defence (M5). |
 | 18 | `opening.italian`<br>The Italian Game as White | 4 | `lasker-giuoco-piano` | [Italian Game](https://www.chessreps.com/opening/italian-game) (Chessreps)<br>[The Italian Game](https://www.chessreps.com/opening/the-italian-game-oy2wyx0) (Chessreps)<br>[Play The Italian](https://www.chess.com/lessons/play-the-italian) (Chess.com) | opening-tagged puzzles: Italian_Game |
 | 19 | `opening.caro-kann-white`<br>Meeting the Caro-Kann as White | 4 | `lasker-caro-kann` | [Counter the Caro-Kann](https://www.chessreps.com/opening/counter-the-caro-kann-qrhk82i) (Chessreps)<br>[Learn The Caro-Kann Defense](https://www.chess.com/lessons/learn-the-caro-kann-defense) (Chess.com) | opening-tagged puzzles: Caro-Kann_Defense |
 | 20 | `tactics.deflection`<br>Deflection and attraction | later | `lasker-defender-forced-away` | [Deflection](https://lichess.org/practice/advanced-tactics/practicestnamdeflection/kdKpaYLW) (Lichess Practice)<br>[Attraction](https://lichess.org/practice/advanced-tactics/practicestnamattraction/jOZejFWk) (Lichess Practice)<br>[Winning with Tactics: Deflection](https://www.chess.com/lessons/winning-with-tactics/deflection) (Chess.com)<br>[Winning with Tactics: Decoy](https://www.chess.com/lessons/winning-with-tactics/decoy) (Chess.com) | unseen puzzles: deflection, attraction |
-| 21 | `tactics.trapped-piece`<br>Trapping a piece | later | none yet | none found | unseen puzzles: trappedPiece |
-| 22 | `tactics.intermezzo`<br>The in-between move | later | none yet | [Zwischenzug](https://lichess.org/practice/fundamental-tactics/practicestnamzwischenzug/ITWY4GN2) (Lichess Practice) | unseen puzzles: intermezzo |
+| 21 | `tactics.trapped-piece`<br>Trapping a piece | later | `bluebook-queen-shut-in` | none found | unseen puzzles: trappedPiece |
+| 22 | `tactics.intermezzo`<br>The in-between move | later | `bluebook-move-before-taking` | [Zwischenzug](https://lichess.org/practice/fundamental-tactics/practicestnamzwischenzug/ITWY4GN2) (Lichess Practice) | unseen puzzles: intermezzo |
 | 23 | `mate.patterns`<br>Checkmate patterns | later | none yet | [Checkmate Patterns III](https://lichess.org/practice/checkmates/practicestnamcheckmatepatternsiii/PDkQDt6u) (Lichess Practice)<br>[Checkmate Patterns IV](https://lichess.org/practice/checkmates/practicestnamcheckmatepatternsiv/96Lij7wH) (Lichess Practice)<br>[Checkmate Patterns You Should Know](https://www.chess.com/lessons/how-to-checkmate) (Chess.com) | unseen puzzles: smotheredMate, mateIn2 |
 | 24 | `calc.candidate-moves`<br>Candidate moves | later | none yet | [Candidate Moves](https://www.chess.com/lessons/candidate-moves) (Chess.com) | unseen puzzles: long |
 | 25 | `endgame.rook-basics`<br>Basic rook endgames | later | `lasker-rook-endings` | [Basic Rook Endgames](https://lichess.org/practice/rook-endgames/practicestnambasicrookendgames/pqUSUw8Y) (Lichess Practice)<br>[Rook and Other Endgames](https://www.chess.com/lessons/rook-and-other-endgames) (Chess.com) | unseen puzzles: rookEndgame |
-| 26 | `defense.basics`<br>Defending against threats | later | none yet | [Forcing Moves: Saving Draws](https://www.chess.com/lessons/forcing-moves/saving-draws) (Chess.com) | unseen puzzles: defensiveMove, quietMove |
+| 26 | `defense.basics`<br>Defending against threats | later | `hoyle-defence` | [Forcing Moves: Saving Draws](https://www.chess.com/lessons/forcing-moves/saving-draws) (Chess.com) | unseen puzzles: defensiveMove, quietMove |
 | 27 | `positional.piece-activity`<br>Piece activity | later | `lasker-mobility` | [Make the Most of Your Pieces](https://www.chess.com/lessons/make-the-most-of-your-pieces) (Chess.com)<br>[Opening Principles: Active Pieces](https://www.chess.com/lessons/opening-principles/active-pieces) (Chess.com) | **gap** — No objective unseen assessment identified yet for positional judgement. |
 | 28 | `positional.pawn-structure`<br>Pawn structure | later | `lasker-pawn-weaknesses` | [Reading the Board: Pawn Structures](https://www.chess.com/lessons/reading-the-board/pawn-structures) (Chess.com) | **gap** — No objective unseen assessment identified yet for positional judgement. |
 | 29 | `time.clock-management`<br>Using the clock | later | none yet | none found | **gap** — No suitable beginner-level human-written lesson found in the audit; measured from own-game clock data in M4. |
@@ -220,3 +250,14 @@ Update 2026-12-02: seven more lessons, and the seven rows they belong to are fil
 | `positional.pawn-structure` | `lasker-pawn-weaknesses` | *Chess and Checkers*, “Special Terms” and “The Middle Game”, Diagrams 58, 60 and 61 |
 
 In the 1915 e-text a diagram often stands inside a sentence. A lesson quotes such a sentence in the two parts printed on either side of the board, or leaves it out; the gate still requires every paragraph to be a run of the source text, so nothing is joined across a diagram.
+
+Update 2026-12-02, later: four more lessons from two further books, and their four rows are filled in above (15, 21, 22, 26).
+
+| Topic | Lesson (on the device) | Source |
+|---|---|---|
+| `tactics.discovered-attack` | `bluebook-discovered-check` | *The Blue Book of Chess*, Chapter I, “Technical Terms in Use among Chess-Players” (Check and Checkmate) and “Illustrations of Technical Terms”, Diagrams No. 8, No. 10 and No. 12 |
+| `tactics.trapped-piece` | `bluebook-queen-shut-in` | *The Blue Book of Chess*, Chapter I, “Preliminary Game”, moves 10 to 18 and the notes to them (no diagram: every position replayed from the first move) |
+| `tactics.intermezzo` | `bluebook-move-before-taking` | *The Blue Book of Chess*, Chapter I, “Maxims and Advice for an Inexperienced Player” and “Preliminary Game”, the note to move 5 |
+| `defense.basics` | `hoyle-defence` | *Hoyle's Games Modernized*, “Chess”, The Giuoco Piano (the game explained move by move), move 21 and moves 28 to 31, Figs. 7 and 8 |
+
+These two books write their moves in words. The lesson files keep them as printed; what is shown is today's notation, and for these books every move and square is a reading made by hand (`READINGS` in `src/learn/notation.ts`), each tested against the position it is played in. The books mark italics with underscores (`_check_`), which the lesson page shows as printed, as it already does for Capablanca's text.

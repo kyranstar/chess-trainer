@@ -60,15 +60,20 @@ describe('session plan', () => {
   });
 
   it('offline: defers a link-only concept honestly and teaches an offline lesson instead', () => {
-    // The first seven concepts have lessons on the device. Once they are done, the next one
-    // ("Defending against threats") only has linked lessons.
-    const done = COURSE.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
+    // The first concepts have lessons on the device. Once they are done, the next one only has
+    // linked lessons: the first such topic in the catalogue's order (it was "Defending against
+    // threats" until that topic got a lesson on the device).
+    const linkOnly = COURSE.find((c) => c.localLessons.length === 0 && c.links.length > 0)!;
+    const done = COURSE.filter((c) => c.order < linkOnly.order).map((c) => ev(c.id, 'check-passed'));
     expect(plan([], { online: false }).blocks[1]!.conceptId).toBe('safety.hanging-pieces'); // nothing deferred at the start
     expect(plan([], { online: false }).blocks[1]!.notice).toBeNull();
     const s = plan(done, { online: false });
     const learn = s.blocks[1]!;
-    expect(learn.conceptId).toBe('conversion.trade-when-ahead');
-    expect(learn.notice).toMatch(/Defending against threats.*connection/);
+    const taught = COURSE.find((c) => c.id === learn.conceptId)!;
+    expect(taught.localLessons.length).toBeGreaterThan(0);
+    expect(taught.order).toBeGreaterThan(linkOnly.order);
+    expect(learn.notice).toContain(linkOnly.title);
+    expect(learn.notice).toMatch(/connection/);
   });
 
   it('a test that was not passed: the day teaches its lesson again and says why, in the plan and over the lesson (ADR-067)', () => {

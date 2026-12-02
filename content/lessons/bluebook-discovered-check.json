@@ -1,0 +1,118 @@
+{
+  "id": "bluebook-discovered-check",
+  "conceptId": "tactics.discovered-attack",
+  "sourceId": "blue-book-of-chess-1910",
+  "title": "Discovered check and double check",
+  "locator": "Chapter I, “Technical Terms in Use among Chess-Players” (Check and Checkmate) and “Illustrations of Technical Terms”, Diagrams No. 8, No. 10 and No. 12",
+  "revision": 1,
+  "estMinutes": 6,
+  "notationNote": "This book of 1910 writes its moves in words and names each square from the side of the player who moves: “Queen to her 5th square” is Qd5 for White, and “K. B’s 7th” is f7 for White and f2 for Black. Kt. is the knight.",
+  "steps": [
+    {
+      "type": "text",
+      "paragraphs": [
+        "_Check and Checkmate._--The King is said to be in _check_ when he is attacked by any Piece or Pawn, for it being a fundamental law of chess that the King can never be taken, whenever any direct attack upon him is made, he must be warned of his danger by the cry of _check_, and the player is then compelled either to remove his King _out_ of _check_, or parry the check by interposing a man between the King and the attacking Piece, or capture the checking man.",
+        "When the King is directly attacked by the Piece played, it is a _simple_ check; but when the Piece moved does not itself give check, but unmasks another which does, it is called a _discovered check_. (See diagram No. 8.) The third species of check is named the _double check_, where the King is attacked both by the Piece moved and the one discovered."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "4rk1r/1pb1q1pp/p1n5/8/4b3/1BQ5/PPP3PP/R1B1K2R w K - 0 1",
+      "diagram": 8,
+      "orientation": "white"
+    },
+    {
+      "type": "try",
+      "fen": "4rk1r/1pb1q1pp/p1n5/8/4b3/1BQ5/PPP3PP/R1B1K2R w K - 0 1",
+      "diagram": 8,
+      "orientation": "white",
+      "moves": [
+        "e1g1"
+      ],
+      "before": [
+        "In this situation the white King is threatened with what is called \"a discovered check,\" that is, his opponent, by removing the Bishop, would _discover_ check from the Queen, a proceeding in the present instance, which would speedily involve the loss of the game to White."
+      ],
+      "after": [
+        "Not being at the moment in check, however, and having moved neither King nor Rook, and there being no _intervening_ Piece between the King and his own Rook, White is enabled to castle, giving check to the adverse King at the same time, and win the game easily, for Black has no square to which he can move his King without going into check"
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "7Q/4qpR1/3pn3/4k3/4rp1K/8/8/8 w - - 0 1",
+      "diagram": 10,
+      "orientation": "white"
+    },
+    {
+      "type": "try",
+      "fen": "7Q/4qpR1/3pn3/4k3/4rp1K/8/8/8 w - - 0 1",
+      "diagram": 10,
+      "orientation": "white",
+      "moves": [
+        "g7g5"
+      ],
+      "before": [
+        "We append a diagram here, showing a position which has frequently been misapprehended by unpractised players.",
+        "By inspecting the diagram it will be seen that the White King is in check of the Black Queen."
+      ],
+      "after": [
+        "By the simple move of the White Rook to K. Kt's 5th square, checking the Black King, and at the same time discovering check by the White Queen, Black is checkmated, although having by far the strongest force of men. We give the position to show that any Piece or Pawn, although employed in covering a check of its own King, has nevertheless the power to check the adverse King."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1r3k1/p5pp/8/6N1/8/7P/1q5P/3Q3K w - - 0 1",
+      "diagram": 12,
+      "orientation": "white"
+    },
+    {
+      "type": "try",
+      "fen": "r1r3k1/p5pp/8/6N1/8/7P/1q5P/3Q3K w - - 0 1",
+      "diagram": 12,
+      "orientation": "white",
+      "moves": [
+        "d1d5",
+        "g8h8",
+        "g5f7",
+        "h8g8",
+        "f7h6"
+      ],
+      "before": [
+        "This is a familiar example of _smothered mate_, which you will find can be effected by no other Piece than the Knight."
+      ],
+      "after": [
+        "White first move is, Queen to her 5th square checking. Black is obliged to retreat his King to the R's sq., because, were he to play him to his B's sq., the Q would checkmate at once. Upon the King retiring, White gives check with his Kt. at K. B's 7th; this brings the King back again to Knight's sq., and affords to White an opportunity of giving _double check_, which he does by moving the Knight to K. Rook's 6th, checking with both Q. and Knight;"
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "r1r4k/p5pp/7N/3Q4/8/7P/1q5P/7K w - - 6 4",
+      "diagram": 12,
+      "diagramFen": "r1r3k1/p5pp/8/6N1/8/7P/1q5P/3Q3K w - - 0 1",
+      "afterDiagramMoves": [
+        "Qd5+",
+        "Kh8",
+        "Nf7+",
+        "Kg8",
+        "Nh6+",
+        "Kh8"
+      ],
+      "orientation": "white",
+      "moves": [
+        "d5g8",
+        "c8g8",
+        "h6f7"
+      ],
+      "before": [
+        "as before, the King must go to Rook's sq.; and now follows a beautiful move--"
+      ],
+      "after": [
+        "White plays his Queen down to K. Kt's 8th (next square to the Black King), giving check; the King cannot take on account of the Knight; he is compelled, therefore, to capture with his Rook, and the Knight then gives the _smothered mate_ at K. B's 7th square."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

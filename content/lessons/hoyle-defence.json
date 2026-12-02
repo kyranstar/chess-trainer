@@ -1,0 +1,89 @@
+{
+  "id": "hoyle-defence",
+  "conceptId": "defense.basics",
+  "sourceId": "hoyles-games-modernized-1909",
+  "title": "Defending: a threatened Queen, and the one move that saves the game",
+  "locator": "“Chess”, The Giuoco Piano (the game explained move by move), move 21 and moves 28 to 31, Figs. 7 and 8",
+  "revision": 1,
+  "estMinutes": 5,
+  "notationNote": "This book of 1909 writes its moves in words and names each square from the side of the player who moves: “Q to K 2” is Qe2 for White, and “Kt to K sq.” is Ne8 for Black. Kt is the knight, “takes” a capture, “ch.” check; R P is the Rook’s Pawn.",
+  "steps": [
+    {
+      "type": "text",
+      "paragraphs": [
+        "The game is presented to the reader just as if it were played over, and explained by the professor over the board. The reasons for each move are given in language adapted to the perception of the student who plays a game of chess for the first time."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "3r3r/1ppbqpk1/1pn2npp/4p3/4P2N/2P3NP/PPBQ1PP1/3R1RK1 w - - 0 6",
+      "diagram": 7,
+      "diagramFen": "r2nk2r/pppbqp2/1b3npp/4p3/4P3/2P1BNN1/PPB1QPPP/R4RK1 w kq - 0 1",
+      "afterDiagramMoves": [
+        "Rad1",
+        "Kf8",
+        "Qd2",
+        "Kg7",
+        "h3",
+        "Nc6",
+        "Nh4",
+        "Rad8",
+        "Bxb6",
+        "axb6"
+      ],
+      "orientation": "white",
+      "moves": [
+        "d2e2"
+      ],
+      "after": [
+        "21. Q to K 2                       ...",
+        "White has now lost the attack, and is virtually on the defensive. He is obliged to move his Queen, because Black threatens 21. ... B takes P, discovering an attack upon the Queen with his Rook."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "3r4/1pp2p1k/1pn2npp/4pN2/2q1P3/P1P1Q1NP/1P3PP1/5RK1 b - - 0 1",
+      "diagram": 8,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "(The position being highly instructive, it is illustrated in Fig. 8. White sacrifices a piece on the chance of Black not seeing the right defence. In which case the subtle threat is as follows--",
+        "...                        28. P takes Kt 29. Kt takes P                 29. Kt to Kt sq.",
+        "Defending the threatened R P.",
+        "30. Q to Kt 3                      ...",
+        "And wins, as the mate with Q to Kt 7 cannot be prevented.)"
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "3r4/1pp2p1k/1pn2n1p/4pN2/2q1P3/P1P1Q2P/1P3PP1/5RK1 b - - 0 2",
+      "diagram": 8,
+      "diagramFen": "3r4/1pp2p1k/1pn2npp/4pN2/2q1P3/P1P1Q1NP/1P3PP1/5RK1 b - - 0 1",
+      "afterDiagramMoves": [
+        "gxf5",
+        "Nxf5"
+      ],
+      "orientation": "black",
+      "moves": [
+        "f6e8"
+      ],
+      "before": [
+        "...                        28. P takes Kt"
+      ],
+      "after": [
+        "Black would have done better not to take the Knight, but to play 28. ... Kt to Kt sq.",
+        "29. Kt takes P                 29. Kt to K sq. (!)",
+        "(As pointed out above, if Black had made what seems to be the obvious move, viz., to defend the R P with 29.... Kt to Kt sq., White would win with 30. Q to Kt 3 and mate to follow at Kt 7 with the Queen.)",
+        "30. Q takes P: ch.             30. K to Kt sq. 31. Q to Kt 5: ch.",
+        "And the game is drawn by White giving \"Perpetual check.\""
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

@@ -61,5 +61,7 @@ account) and sends a small daily count of use; the app's "What is saved" page sa
 
 GPL-3.0-or-later (the board and rules libraries and the bundled Stockfish engine are GPL). Bundled content: Lichess puzzle
 data and theme definitions (CC0); excerpts from Edward Lasker, *Chess Strategy* (1915, translated by J. du Mont)
-and *Chess and Checkers* (1918), and J. R. Capablanca, *Chess Fundamentals* (1921), all public domain in the United States. Lessons on Chess.com, Chessreps and Lichess are linked,
+and *Chess and Checkers* (1918), J. R. Capablanca, *Chess Fundamentals* (1921), *The Blue Book of Chess* (1910, based on
+the work of Howard Staunton) and the article on chess in *Hoyle's Games Modernized* (1909, edited by Professor Hoffmann),
+all public domain in the United States. Lessons on Chess.com, Chessreps and Lichess are linked,
 never copied. See `docs/CONTENT_INVENTORY.md`.
