@@ -46,6 +46,7 @@
 - "Step by step" (ADR-071): `src/chess/steps.test.ts` (what a move attacks and what it leaves unprotected, read from the board; checks and captures counted from the legal moves), `e2e/steps.spec.ts` on both browsers (offered after 30 seconds and after a miss, never before an answer where a run measures; every answer checked against the board; the move chosen and the reply shown before it is played; recorded as assisted with how each question was answered).
 - A further question, the mix, and the clock left unused (ADR-072): `src/learn/stepsProgress.test.ts` (the question opens at 8 right of the last 10 for each of the four), `src/games/games.test.ts` (the median clock left over the newest games of one time control), `e2e/steps.spec.ts` (how far the question is; asked and checked once open; the mix after a minute).
 - One clock for several positions, and the steps on "Your move" (ADR-073): `src/schedule/pace.test.ts` (where a run begins, the shared clock, a stale run, stepped answers out of the counts), `e2e/games.spec.ts` (a run of three on one clock; the two looking steps on an untimed position and "Now your move").
+- Missed moves in the day's practice (ADR-074): `e2e/games.spec.ts` (the practice part's own-game turns reach a missed move, which is answered and recorded with the day), `src/schedule/mix.test.ts` (the mix's shares follow its weights).
 
 ## Cost/security
 - Network capture verifies no personal data uploaded in local-only mode. No third-party credential collection, logs sanitized, HTTPS for static hosting.

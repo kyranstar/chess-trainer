@@ -6,6 +6,7 @@ import { STARTING_PROFILE } from '../app/profile';
 import { isAdminLike } from '../account/role';
 import { applyUci, fenAfter, fenOf, positionFromFen, sameMove, sanOf } from '../chess/rules';
 import { getMeta, recordAttempt, setMeta } from '../db/db';
+import type { Attempt, AttemptContext } from '../db/types';
 import { runSyncRound, useSyncState } from '../app/useAutoSync';
 import type { RatingSnapshot } from '../games/chesscom';
 import { clockPressure, CLOCK_MIN_DECISIONS, type DrillPosition, drillPositions, earlyBlunderGames, type EventRef, gameCoverage, majorErrors, missedOpportunities, ratingSeries, UNDECIDED_BELOW } from '../games/metrics';
@@ -343,7 +344,9 @@ export function GameEventView({ gameId, ply, ask = false }: { gameId: string; pl
  * After the answer the three moves stand side by side: the one just tried, the one played in
  * the game and the best one, each with what follows it (see ./Lines.tsx).
  */
-export function OwnGameDrill({ drill, sessionId, onDone, nextLabel }: { drill: DrillPosition; sessionId: string | null; onDone: () => void; /** What the button after the result says when something other than the next position follows. */ nextLabel?: string }) {
+export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'review', onRecorded }: { drill: DrillPosition; sessionId: string | null; onDone: () => void;
+  /** Where it is asked: the day's practice part asks it as new ('apply', ADR-074); elsewhere it is recorded as it always was. */
+  context?: AttemptContext; onRecorded?: (a: Attempt) => void; /** What the button after the result says when something other than the next position follows. */ nextLabel?: string }) {
   const db = useDb();
   useFocusMode();
   const stage = useItem(onDone);
@@ -387,11 +390,12 @@ export function OwnGameDrill({ drill, sessionId, onDone, nextLabel }: { drill: D
     setResetKey((k) => k + 1);
     if (recorded.current) return;
     recorded.current = true;
-    await recordAttempt(db, {
-      sessionId, context: 'review', exerciseId: drill.id, exerciseKind: 'own-game', contentVersion: game.analysisKey ?? 'unanalysed',
+    const a = await recordAttempt(db, {
+      sessionId, context, exerciseId: drill.id, exerciseKind: 'own-game', contentVersion: game.analysisKey ?? 'unanalysed',
       conceptId: null, themes: [], rating: null, ts: Date.now(), elapsedMs: Date.now() - started.current, firstMove: uci, played: uci ? [uci] : [],
       mistakes: other === 'worse' ? 1 : 0, hints: shown ? 1 : 0, outcome: shown ? 'assisted' : ok ? 'success' : other === 'worse' ? 'fail' : 'skipped', acceptedAlternative: false,
     });
+    onRecorded?.(a);
   }
 
   const lines = useMemo(() => {

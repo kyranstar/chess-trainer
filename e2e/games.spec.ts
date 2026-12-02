@@ -338,6 +338,96 @@ test('one button: "Just practise" mixes own-game questions, missed moves and new
   await expect(page.getByTestId('card-unseen')).toBeVisible();
 });
 
+test('the day\'s practice asks a move missed in a game as one of its own-game turns, and it is recorded with the day (ADR-074)', async ({ page }) => {
+  await page.route('https://api.chess.com/**', async (route) => {
+    const url = route.request().url();
+    const headers = { 'access-control-allow-origin': '*', 'content-type': 'application/json' };
+    if (url === `${API}/stats`) return route.fulfill({ headers, json: { chess_rapid: { last: { rating: 455, date: 1794000000 } } } });
+    if (url === `${API}/games/archives`) return route.fulfill({ headers, json: { archives: [`${API}/games/2026/11`] } });
+    if (url === `${API}/games/2026/11`) return route.fulfill({ headers, json: archive });
+    return route.fulfill({ status: 404, headers, json: {} });
+  });
+  await openApp(page, '#/progress/more/data');
+  await page.getByTestId('chesscom-username').fill('fixture_learner');
+  await page.getByTestId('save-username').click();
+  await expect(page.getByTestId('games-count')).toHaveText('6 games on this device, 6 analysed.', { timeout: 120_000 });
+
+  await page.goto('./#/today');
+  await page.getByTestId('start-session').click();
+  const run = page.getByTestId('session-run');
+  // On to the practice part by the bar's button (a tap can land while the tap guard holds, so it is tried again).
+  for (let i = 0; i < 3 && (await run.getAttribute('data-block')) !== 'apply'; i++) {
+    const part = await run.getAttribute('data-block');
+    await expect(async () => {
+      await page.getByTestId('end-block').click({ timeout: 2_000 });
+      await expect(run).not.toHaveAttribute('data-block', part!, { timeout: 5_000 });
+    }).toPass({ timeout: 20_000 });
+  }
+  await expect(run).toHaveAttribute('data-block', 'apply');
+  // The turns from his own games go four by four: his move (none in these games, so a question
+  // of sense), a move he missed, his move, a question of sense. A puzzle on the topic stands between them.
+  const holder = page.locator('[data-testid=puzzle][data-phase=solving],[data-testid=sense-drill][data-phase=ask],[data-testid=own-drill][data-done=false]');
+  const seen: string[] = [];
+  for (let turn = 0; turn < 5; turn++) {
+    await expect(holder).toBeVisible();
+    const kind = (await holder.getAttribute('data-testid'))!;
+    seen.push(kind);
+    if (kind === 'own-drill') break;
+    if (kind === 'puzzle') {
+      await solvePuzzle(page);
+      await page.getByTestId('next').click();
+    } else {
+      await page.getByTestId('sense-no').click();
+      await expect(page.getByTestId('sense-verdict')).toBeVisible();
+      await page.getByTestId('sense-next').click();
+    }
+  }
+  // A position already asked in another exercise is not asked again as a missed move (see
+  // src/schedule/position.ts). These games hold one missed move: if the question of sense
+  // before it happened to be about that very position, the slot falls to another question.
+  const stored = await page.evaluate(() => new Promise<{ drills: string[]; asked: string[] }>((resolve, reject) => {
+    const open = indexedDB.open('chess-trainer');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction(['attempts', 'games']);
+      const attempts = tx.objectStore('attempts').getAll();
+      const games = tx.objectStore('games').getAll();
+      tx.oncomplete = () => {
+        open.result.close();
+        resolve({
+          drills: (games.result as { id: string; analysis: { events: { ply: number; drill?: boolean }[] } | null }[]).flatMap((g) => (g.analysis?.events ?? []).filter((e) => e.drill).map((e) => `${g.id}:${e.ply}`)),
+          asked: (attempts.result as { exerciseKind: string; exerciseId: string; ts: number }[]).filter((a) => a.exerciseKind === 'sense').sort((x, y) => x.ts - y.ts).map((a) => a.exerciseId.split(':').slice(-2).join(':')),
+        });
+      };
+    };
+  }));
+  expect(stored.drills.length).toBeGreaterThan(0);
+  // Only the question asked before the slot counts: the first one.
+  const free = stored.drills.filter((d) => d !== stored.asked[0]);
+  if (free.length === 0) {
+    expect(seen).not.toContain('own-drill');
+    return;
+  }
+  expect(seen).toEqual(['sense-drill', 'puzzle', 'own-drill']);
+  const drill = page.getByTestId('own-drill');
+  await playMove(page, (await drill.getAttribute('data-expected'))!);
+  await expect(drill).toHaveAttribute('data-done', 'true');
+  await page.getByTestId('own-next').click();
+  await expect(holder).toBeVisible();
+  // Asked as new, in the day's practice, and counted with the day.
+  const rows = await page.evaluate(() => new Promise<{ context: string; sessionId: string | null; outcome: string }[]>((resolve, reject) => {
+    const open = indexedDB.open('chess-trainer');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const all = open.result.transaction('attempts').objectStore('attempts').getAll();
+      all.onsuccess = () => { open.result.close(); resolve((all.result as { exerciseKind: string; context: string; sessionId: string | null; outcome: string }[]).filter((a) => a.exerciseKind === 'own-game')); };
+    };
+  }));
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ context: 'apply', outcome: 'success' });
+  expect(rows[0]!.sessionId).not.toBeNull();
+});
+
 test('your move: play your own move in a position from your game and see exactly what can be taken', async ({ page }) => {
   // A longer game than the fixtures, so there are positions at moves 10 to 19.
   const pgn = ['[Event "Live Chess"]', '[Site "Chess.com"]', '[Date "2026.11.08"]', '[White "fixture_learner"]', '[Black "opponent_long"]', '[Result "1-0"]', '[UTCDate "2026.11.08"]', '[UTCTime "10:00:00"]',

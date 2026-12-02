@@ -23,7 +23,7 @@ import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn, REF
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
 import { activeBlockIndex, addAttempt, completeBlock, endEarly, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
-import { useGames } from './Games';
+import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
@@ -35,7 +35,8 @@ import { clockFor, runOpen } from '../schedule/pace';
 import { OwnMoveDrill } from './OwnMove';
 import { Takeaways } from './Takeaways';
 import { KeepLast, RunFrame } from './Stage';
-import { movesToAsk, seenPositions } from '../schedule/position';
+import { movesToAsk, positionOf, seenPositions } from '../schedule/position';
+import { type DrillPosition, drillPositions } from '../games/metrics';
 
 /** A small stable hash for choosing among a few candidates by turn. */
 function hashOf(text: string): number {
@@ -487,6 +488,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // The item for a turn is chosen once: recording its attempt must not swap it for another mid-question.
   const senseLatch = useRef<{ index: number; item: SenseItem | null } | null>(null);
   const moveLatch = useRef<{ index: number; pick: MovePick | null } | null>(null);
+  const drillLatch = useRef<{ index: number; pick: DrillPosition | null } | null>(null);
   // Review items due when the block started; kept stable for the whole block.
   const dueAtStart = useRef<typeof dueNow | null>(null);
   if (block?.kind === 'review' && dueAtStart.current === null && learner.ready) dueAtStart.current = dueNow;
@@ -546,7 +548,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const nextTestItem = () => {
     // Always move on first, also when the block's time is up: otherwise the question just
     // answered would still be the current one when the next block starts, and be asked again.
-    senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? '');
+    senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? drillTurn?.id ?? '');
     setTestIndex((n) => n + 1);
     if (timeUp) {
       // The day does not end on whatever came up last: one harder position closes it. It follows
@@ -568,16 +570,33 @@ export function SessionRun({ learner }: { learner: Learner }) {
     void finish();
   };
   const leaving = leavingIdx === idx;
-  // Practice block: two of every three own-game turns are "Your move" (his own move in an
-  // ordinary position from his games), when such positions exist. Chosen once per turn.
-  const moveTurn: MovePick | null = (() => {
+  // Practice part, the turns that come from his own games, four by four (ADR-074): his move,
+  // a move he missed in a game, his move, a question of sense. Until then a missed move was
+  // never asked as new here: of 57 such positions in the owner's games, 11 had been asked.
+  const ownSlot = Math.floor(testIndex / 2) % 4;
+  const ownTurn = !(testIndex % 2 === 1 && concept);
+  const drillTurn: DrillPosition | null = (() => {
     if (block.kind !== 'apply' || !games || leaving || stretch) return null;
+    if (drillLatch.current?.index === testIndex) return drillLatch.current.pick;
+    let pick: DrillPosition | null = null;
+    if (ownTurn && ownSlot === 1 && !runOpen()) {
+      // Not one already tried, and not a position met in another exercise (see src/schedule/position.ts).
+      const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
+      const met = seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
+      pick = drillPositions(games).find((d) => !tried.has(d.id) && !senseShown.current.has(d.id) && !met.has(positionOf(d.id) ?? '')) ?? null;
+    }
+    drillLatch.current = { index: testIndex, pick };
+    return pick;
+  })();
+  const moveTurn: MovePick | null = (() => {
+    if (block.kind !== 'apply' || !games || leaving || stretch || drillTurn) return null;
     if (moveLatch.current?.index === testIndex) return moveLatch.current.pick;
     // While a run on one clock is open (ADR-073) its next position comes now, whatever this
     // turn would have been: a puzzle between two positions of one clock would break the run.
     const inRun = runOpen();
     let pick: MovePick | null = null;
-    if (inRun || (!(testIndex % 2 === 1 && concept) && Math.floor(testIndex / 2) % 3 !== 2)) {
+    // The slot of a missed move falls to his own move when no missed move is left to ask.
+    if (inRun || (ownTurn && ownSlot !== 3)) {
       // A position already met in another exercise is not asked again as a new one (see
       // src/schedule/position.ts); one that was shown and left without an answer is asked
       // first (ADR-060); then the newest games, with some variety among them.
@@ -589,7 +608,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return pick;
   })();
   const senseTurn: SenseItem | null = (() => {
-    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn) return null;
+    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn) return null;
     // With no concept to practise, every turn of the practice block comes from the learner's games.
     if (testIndex % 2 === 1 && !(block.kind === 'apply' && !concept)) return null;
     const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
@@ -700,7 +719,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {/* One exercise at a time; the one before it stays reachable through "Last" in the bar. */}
       {block.kind === 'apply' && !leaving && !stretch && (
         <KeepLast>
-          {moveTurn ? (
+          {drillTurn ? (
+            <OwnGameDrill key={drillTurn.id} drill={drillTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
+          ) : moveTurn ? (
             <OwnMoveDrill key={moveTurn.item.id} item={moveTurn.item} sessionId={session.id} context="apply" pace={moveTurn.pace} bank={moveTurn.bank} onRecorded={onAttempt} onDone={nextTestItem} />
           ) : senseTurn ? (
             <SenseDrill key={senseTurn.id} item={senseTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />

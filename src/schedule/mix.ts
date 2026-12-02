@@ -18,8 +18,13 @@
 import type { Attempt, ReviewState } from '../db/types';
 
 export type MixKind = 'review' | 'move' | 'safe' | 'chance' | 'missed' | 'puzzle';
-export const MIX_VERSION = 'mix-v3';
-export const MIX_WEIGHTS: Record<MixKind, number> = { review: 25, move: 25, safe: 15, chance: 10, missed: 5, puzzle: 20 };
+export const MIX_VERSION = 'mix-v4';
+/**
+ * v4 (ADR-074): a move he missed in a game comes up three times as often (15, was 5), taken
+ * from his own move and the question of safety. Of 57 such positions in the owner's games 11
+ * had been asked in three weeks.
+ */
+export const MIX_WEIGHTS: Record<MixKind, number> = { review: 25, move: 20, safe: 10, chance: 10, missed: 15, puzzle: 20 };
 export const MIX_MINUTES = 20;
 export const MIX_EXTRA_MINUTES = 5;
 const MAX_RUN = 2;
