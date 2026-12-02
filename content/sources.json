@@ -61,6 +61,46 @@
       "accessRequirement": "none",
       "onlineRequired": false,
       "lastReviewedAt": "2026-12-02"
+    },
+    {
+      "id": "blue-book-of-chess-1910",
+      "title": "The Blue Book of Chess",
+      "author": "Howard Staunton and an unnamed reviser",
+      "provider": "Project Gutenberg",
+      "url": "https://www.gutenberg.org/ebooks/16377",
+      "sourceType": "book",
+      "permission": "public-domain-reviewed",
+      "licenseUrl": "https://www.gutenberg.org/policy/permission.html",
+      "licenseNotes": "Revised edition, \"based on the work of Staunton and Modern Authorities\", The John C. Winston Company, Philadelphia; the title page reads \"Copyright, 1910\" and \"Copyright, 1870, by Porter & Coates\": public domain in the United States (published before 1931). Project Gutenberg names Howard Staunton (died 1874) as the author; the reviser is not named in the book, so other jurisdictions were not checked. The games in Portable Game Notation at the end of the e-text were added by its transcriber and are not used. Excerpts are stored without Project Gutenberg branding.",
+      "jurisdiction": "US",
+      "contentVersion": "Project Gutenberg eBook #16377, text file sha256 c5e5014de0f0e8d88a86479944961ae0129e1bf3375c33ebdbe5ad8872c2ded7",
+      "localFile": "pg16377.txt",
+      "fetchUrl": "https://www.gutenberg.org/cache/epub/16377/pg16377.txt",
+      "sha256": "c5e5014de0f0e8d88a86479944961ae0129e1bf3375c33ebdbe5ad8872c2ded7",
+      "teachingLevel": "beginner",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-02"
+    },
+    {
+      "id": "hoyles-games-modernized-1909",
+      "title": "Hoyle's Games Modernized",
+      "author": "Professor Hoffmann (editor)",
+      "provider": "Project Gutenberg",
+      "url": "https://www.gutenberg.org/ebooks/39445",
+      "sourceType": "book",
+      "permission": "public-domain-reviewed",
+      "licenseUrl": "https://www.gutenberg.org/policy/permission.html",
+      "licenseNotes": "Edited by Professor Hoffmann, new edition \"Thoroughly Revised to 1909\", George Routledge and Sons, London, and E. P. Dutton & Co., New York, 1909: public domain in the United States (published before 1931). Only the article on chess is used; the book does not name its writer (a footnote sends the reader to L. Hoffer's Chess), so other jurisdictions were not checked. Excerpts are stored without Project Gutenberg branding and without the e-text's page numbers.",
+      "jurisdiction": "US",
+      "contentVersion": "Project Gutenberg eBook #39445, text file sha256 5d505fa9f6202340eb55313b8ef607b816087a860d3d51b1bf92b5f65240645e",
+      "localFile": "pg39445.txt",
+      "fetchUrl": "https://www.gutenberg.org/cache/epub/39445/pg39445.txt",
+      "sha256": "5d505fa9f6202340eb55313b8ef607b816087a860d3d51b1bf92b5f65240645e",
+      "teachingLevel": "beginner",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-02"
     }
   ]
 }

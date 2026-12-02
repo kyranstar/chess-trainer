@@ -7,7 +7,9 @@ import re
 import chess
 import pytest
 
-from trainer_pipeline.lessons import CONTENT, RAW_TEXTS, LessonError, lasker_diagram, load_all, source_text, squash, validate_lesson
+from trainer_pipeline.lessons import (
+    CONTENT, RAW_TEXTS, LessonError, blue_book_diagram, hoyle_diagram, lasker_diagram, load_all, source_diagram, source_text, squash, validate_lesson,
+)
 
 lessons, sources = load_all()
 by_id = {l["id"]: l for l in lessons}
@@ -150,7 +152,8 @@ def test_no_lesson_paragraph_carries_e_text_page_markers_or_placeholders():
     for lesson in lessons:
         for step in lesson["steps"]:
             for para in step.get("paragraphs", []) + step.get("before", []) + step.get("after", []):
-                assert not re.search(r"\{\d+\}|\[Illustration\]|DIAGRAM \d", para), f"{lesson['id']}: {para[:60]!r}"
+                # also the Blue Book's footnote brackets and its transcriber's "{PGN 07}" tags, and Hoyle's "{357}" page numbers
+                assert not re.search(r"\{\d+\}|\[Illustration\]|DIAGRAM \d|\[Footnote|\{PGN", para), f"{lesson['id']}: {para[:60]!r}"
 
 
 @needs_texts
@@ -230,3 +233,71 @@ def test_a_sentence_is_never_joined_across_a_diagram():
     step["paragraphs"][i:i + 2] = [step["paragraphs"][i] + " " + step["paragraphs"][i + 1]]
     with pytest.raises(LessonError, match="not verbatim"):
         validate_lesson(bad, sources, engine=None)
+
+
+# --- The Blue Book of Chess (1910) and Hoyle's Games Modernized (1909): two more ways of drawing a board ---
+
+BLUE_BOOK = "blue-book-of-chess-1910"
+HOYLE = "hoyles-games-modernized-1909"
+
+
+@needs_texts
+def test_the_blue_book_boards_are_read_and_only_those_of_chapter_one():
+    text = source_text(sources[BLUE_BOOK])
+    assert blue_book_diagram(text, 1) == chess.STARTING_BOARD_FEN
+    # N for the Knight, * for Black
+    assert blue_book_diagram(text, 8) == "4rk1r/1pb1q1pp/p1n5/8/4b3/1BQ5/PPP3PP/R1B1K2R"
+    # printed inside a footnote, its last line "WHITE.]"
+    assert blue_book_diagram(text, 10) == "7Q/4qpR1/3pn3/4k3/4rp1K/8/8/8"
+    # captioned "No. 11" without the stop
+    assert blue_book_diagram(text, 11) == "kq6/p7/1p6/1K6/2Q5/8/8/8"
+    assert blue_book_diagram(text, 12) == "r1r3k1/p5pp/8/6N1/8/7P/1q5P/3Q3K"
+    # The endings and the problems start again at No. 1: the same caption stands three times in
+    # the e-text, and a number is taken from Chapter I or not at all.
+    assert len(re.findall(r"^[ \t]*No\. +8\.[ \t]*$", text, re.M)) == 3
+    assert len(re.findall(r"^[ \t]*No\. +14\.[ \t]*$", text, re.M)) == 1
+    with pytest.raises(LessonError, match="DIAGRAM 14 not found"):
+        blue_book_diagram(text, 14)
+    # A board with figures on it (how the Rook moves) is not a position.
+    with pytest.raises(LessonError, match="unknown cell"):
+        blue_book_diagram(text, 4)
+    with pytest.raises(LessonError):
+        blue_book_diagram(text, 5)
+
+
+@needs_texts
+def test_the_hoyle_boards_are_read_and_only_those_of_the_chess_article():
+    text = source_text(sources[HOYLE])
+    assert hoyle_diagram(text, 1) == chess.STARTING_BOARD_FEN
+    assert hoyle_diagram(text, 7) == "r2nk2r/pppbqp2/1b3npp/4p3/4P3/2P1BNN1/PPB1QPPP/R4RK1"
+    assert hoyle_diagram(text, 8) == "3r4/1pp2p1k/1pn2npp/4pN2/2q1P3/P1P1Q1NP/1P3PP1/5RK1"
+    # "FIG. 8." also captions a draughts board later in the book.
+    assert len(re.findall(r"^[ \t]*FIG\. +8\.", text, re.M)) == 2
+    # The chess article ends at Fig. 20; a figure of another game is never read.
+    with pytest.raises(LessonError, match="DIAGRAM 21 not found"):
+        hoyle_diagram(text, 21)
+    # Fig. 2 (the Knight's move) carries letters that are not men.
+    with pytest.raises(LessonError):
+        hoyle_diagram(text, 2)
+
+
+@needs_texts
+def test_each_book_is_read_in_its_own_way_and_the_three_earlier_books_as_before():
+    blue = source_text(sources[BLUE_BOOK])
+    hoyle = source_text(sources[HOYLE])
+    assert source_diagram(BLUE_BOOK, blue, 8) == blue_book_diagram(blue, 8)
+    assert source_diagram(HOYLE, hoyle, 8) == hoyle_diagram(hoyle, 8)
+    for sid, number, want in [
+        ("lasker-chess-and-checkers-1918", 15, "8/4k3/8/5K2/4P3/8/8/8"),
+        ("lasker-chess-strategy-1915", 79, "2rk4/8/2PK4/8/8/8/2R5/8"),
+    ]:
+        assert source_diagram(sid, source_text(sources[sid]), number) == want
+    # One book's reader does not read another book's boards.
+    with pytest.raises(LessonError):
+        lasker_diagram(blue, 8)
+    with pytest.raises(LessonError):
+        lasker_diagram(hoyle, 8)
+    with pytest.raises(LessonError):
+        blue_book_diagram(hoyle, 8)
+    with pytest.raises(LessonError):
+        hoyle_diagram(blue, 8)
