@@ -25,7 +25,7 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await (await popup).close();
   await expect(page.getByTestId('concept-stage')).toHaveText('Started');
   await page.getByTestId('mark-done').click();
-  await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · check due');
+  await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · test due');
   await page.getByTestId('learn-continue').click();
 
   // Apply: new positions on the concept, solved on the real board.
@@ -112,13 +112,13 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   // Summary derives from the recorded attempts; the concept is studied, not yet demonstrated.
   await expect(page.getByTestId('summary')).toBeVisible();
   await expect(page.getByTestId('summary-unseen')).toHaveText('1 of 2 solved first try');
-  await expect(page.getByTestId('summary')).toContainText('its check comes on a later day');
+  await expect(page.getByTestId('summary')).toContainText('its test comes on a later day');
 
   // The learner may still take the check at any time from the concept's own page
   // (5 unseen, no hints, not skippable, and it does not name its theme while running).
   await page.goto('./#/learn/safety.hanging-pieces');
   await page.getByTestId('start-check').click();
-  await expect(page.getByTestId('run-note')).toHaveText('Check 1 of 5');
+  await expect(page.getByTestId('run-note')).toHaveText('Test 1 of 5');
   await expect(page.getByTestId('skip')).toHaveCount(0);
   for (let i = 0; i < 5; i++) {
     await solvePuzzle(page);
@@ -178,8 +178,8 @@ test('local lesson: read the public-domain text, play its moves, and it is recor
     }
     await page.getByTestId('lesson-next').click();
   }
-  await expect(page.getByTestId('concept-stage')).toHaveText('Studied · check due');
-  await expect(page.getByTestId('start-check')).toHaveText('Take the check');
+  await expect(page.getByTestId('concept-stage')).toHaveText('Studied · test due');
+  await expect(page.getByTestId('start-check')).toHaveText('Take the test');
 
   // A lesson can be left and resumed part-way.
   await page.getByTestId('start-lesson').click();
@@ -257,7 +257,7 @@ test('a tap lands on the right square after something appears above the board wi
   await expect(puzzle).toHaveAttribute('data-outcome', 'success');
 });
 
-test('the check for a studied concept comes in a later day’s session, unannounced, and passing it demonstrates the concept', async ({ page, context }) => {
+test('the test for a studied concept comes in a later day’s session, named and begun by the person, and passing it demonstrates the concept', async ({ page, context }) => {
   await page.clock.install({ time: new Date(2026, 10, 10, 9, 0, 0) });
   await openApp(page, '#/learn/safety.hanging-pieces');
   const popup = context.waitForEvent('page');
@@ -265,7 +265,7 @@ test('the check for a studied concept comes in a later day’s session, unannoun
   await page.getByTestId('open-link').first().click();
   await (await popup).close();
   await page.getByTestId('mark-done').click();
-  await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · check due');
+  await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · test due');
 
   // Next morning: the session's test block opens with the check.
   await page.clock.setSystemTime(new Date(2026, 10, 11, 9, 0, 0));
@@ -283,7 +283,15 @@ test('the check for a studied concept comes in a later day’s session, unannoun
     }).toPass({ timeout: 20_000 });
   }
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'test');
-  await expect(page.getByTestId('run-note')).toHaveText('Check 1 of 5');
+  // The test says what it is on and waits to be begun (ADR-067); its positions still do not name the topic.
+  const intro = page.getByTestId('test-intro');
+  await expect(intro).toContainText('Hanging pieces');
+  await expect(intro).toContainText('5 positions you have not seen, no hints. 4 right passes.');
+  await expect(page.getByTestId('test-intro-when')).toContainText('You marked the lesson done on');
+  await expect(page.getByTestId('puzzle')).toHaveCount(0);
+  await page.getByTestId('test-start').click();
+  await expect(page.getByTestId('run-note')).toHaveText('Test 1 of 5');
+  await expect(page.getByTestId('time-up')).toHaveCount(0);
   await expect(page.getByTestId('puzzle')).not.toContainText('Hanging pieces');
   for (let i = 0; i < 5; i++) {
     await solvePuzzle(page);
@@ -354,7 +362,7 @@ test('a check interrupted by a reload goes on with the answers already given', a
   await page.reload(); // what iOS does to an app that sat in the background
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
   await page.getByTestId('start-check').click();
-  await expect(page.getByTestId('run-note')).toHaveText('Check 3 of 5');
+  await expect(page.getByTestId('run-note')).toHaveText('Test 3 of 5');
   for (let i = 0; i < 3; i++) {
     await solvePuzzle(page);
     await page.getByTestId('next').click();

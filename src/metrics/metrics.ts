@@ -122,6 +122,34 @@ export function retention(attempts: Attempt[], since?: number): Retention {
 }
 
 export const LEVEL_PRIOR = 1200;
+/**
+ * Where a person starts who is new from 2 December 2026 on (ADR-067). Everyone used to start
+ * at LEVEL_PRIOR, so the first puzzle asked was rated about 1050: someone new to the game
+ * missed their first three puzzles two times in three before the estimate came down. Starting
+ * low costs a strong player a handful of quick solves (the ladder climbs in large steps while
+ * the level rests on few answers, see src/puzzles/ladder.ts); starting high cost a beginner
+ * their first minutes.
+ */
+export const LEVEL_NEW = 800;
+/** Histories that begin before this keep LEVEL_PRIOR: a level already worked out is never moved by a new rule. */
+export const LOW_START_FROM = Date.UTC(2026, 11, 2);
+/** The starts a person can choose on the way in ("How much chess have you played?"). */
+export const LEVEL_STARTS = { new: 500, rules: LEVEL_NEW, often: LEVEL_PRIOR } as const;
+
+const moves = (a: Attempt) => a.exerciseKind === 'puzzle' && a.fresh && (a.outcome === 'success' || a.outcome === 'fail') && a.rating !== null;
+
+/**
+ * The level a person's estimate starts from: what they chose on the way in, else LEVEL_NEW,
+ * and LEVEL_PRIOR for a history whose first counted puzzle was answered before LOW_START_FROM.
+ * Read from the answers, so two devices of one account agree and nothing has to be migrated;
+ * with no answer yet, the history begins now.
+ */
+export function startLevel(attempts: Attempt[], chosen?: number | null, now: number = Date.now()): number {
+  let first = now;
+  for (const a of attempts) if (moves(a) && a.ts < first) first = a.ts;
+  if (first < LOW_START_FROM) return LEVEL_PRIOR;
+  return typeof chosen === 'number' && Number.isFinite(chosen) ? Math.max(400, Math.min(2000, chosen)) : LEVEL_NEW;
+}
 
 /**
  * Practice level on the Lichess puzzle scale: an Elo-style running estimate from unseen
@@ -129,13 +157,14 @@ export const LEVEL_PRIOR = 1200;
  * is never shown without its sample size.
  *   expected = 1 / (1 + 10^((puzzle - level) / 400));  level += K * (score - expected)
  *   K = max(24, 160 / (1 + i / 4)) for the i-th observation (fast at first, then steady).
+ * It starts from `start` (see startLevel; LEVEL_PRIOR when not given).
  */
-export function estimateLevel(attempts: Attempt[]): { level: number; n: number } {
+export function estimateLevel(attempts: Attempt[], start: number = LEVEL_PRIOR): { level: number; n: number } {
   const rows = attempts
     // Asking for a hint is a way of learning, not a failed test: hinted attempts do not move the estimate.
-    .filter((a) => a.exerciseKind === 'puzzle' && a.fresh && (a.outcome === 'success' || a.outcome === 'fail') && a.rating !== null)
+    .filter(moves)
     .sort((x, y) => x.ts - y.ts || (x.uuid < y.uuid ? -1 : 1));
-  let level = LEVEL_PRIOR;
+  let level = start;
   rows.forEach((a, i) => {
     const expected = 1 / (1 + 10 ** ((a.rating! - level) / 400));
     const k = Math.max(24, 160 / (1 + i / 4));

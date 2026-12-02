@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS } from '../content';
 import type { Attempt, LessonEvent } from '../db/types';
-import { CHECK, checkBand, checkForSession, checkRubric, conceptStatuses, gradeCheck, needsRefresh, nextToLearn, REFRESH_AFTER_DAYS } from './curriculum';
+import { CHECK, checkBand, checkForSession, checkRubric, checkTarget, conceptStatuses, gradeCheck, needsRefresh, nextToLearn, REFRESH_AFTER_DAYS } from './curriculum';
 
 const T0 = Date.UTC(2026, 10, 10, 12);
 let k = 0;
@@ -70,19 +70,31 @@ describe('concept status', () => {
 });
 
 describe('check-understanding rubric', () => {
-  it('is drawn from a band that begins 600 under the practice level, never under 900 or over 1500 (ADR-065)', () => {
-    // Not enough answers to know the level: the band everyone had.
-    expect(checkBand({ level: 1700, n: 19 })).toEqual({ lo: 900, hi: 1300 });
-    expect(checkBand({ level: 1200, n: 100 })).toEqual({ lo: 900, hi: 1300 });
+  it('is drawn from a band that begins 600 under the practice level, never over 1500, and follows the level down to the bottom of the pack (ADR-065, ADR-067)', () => {
     expect(checkBand({ level: 1602, n: 213 })).toEqual({ lo: 1000, hi: 1400 });
     expect(checkBand({ level: 1699, n: 213 })).toEqual({ lo: 1000, hi: 1400 });
     expect(checkBand({ level: 1700, n: 213 })).toEqual({ lo: 1100, hi: 1500 });
     expect(checkBand({ level: 2600, n: 213 })).toEqual({ lo: 1500, hi: 1900 });
-    expect(checkBand({ level: 700, n: 213 })).toEqual({ lo: 900, hi: 1300 });
+    // It used never to begin under 900, which someone at 700 could not pass.
+    expect(checkBand({ level: 1200, n: 100 })).toEqual({ lo: 600, hi: 1000 });
+    expect(checkBand({ level: 700, n: 213 })).toEqual({ lo: 400, hi: 800 });
+    expect(checkBand({ level: 300, n: 213 })).toEqual({ lo: 400, hi: 800 });
+    // A level resting on few answers may make a check easier, never harder than the band everyone had.
+    expect(checkBand({ level: 1700, n: 19 })).toEqual({ lo: 900, hi: 1300 });
+    expect(checkBand({ level: 800, n: 0 })).toEqual({ lo: 400, hi: 800 });
+    expect(checkBand({ level: 1150, n: 6 })).toEqual({ lo: 500, hi: 900 });
     // The band is part of what was passed.
     expect(checkRubric({ lo: 900, hi: 1300 })).toBe(CHECK.rubric);
-    expect(checkRubric({ lo: 1000, hi: 1400 })).toContain('check-v2');
+    expect(checkRubric({ lo: 1000, hi: 1400 })).toContain('check-v3');
     expect(checkRubric({ lo: 1000, hi: 1400 })).toContain('1000–1399');
+    expect(checkRubric({ lo: 900, hi: 1500 })).toContain('900–1499');
+  });
+
+  it('looks around the middle of the band, and lower for someone whose level is inside it', () => {
+    expect(checkTarget({ lo: 1000, hi: 1400 }, 1602)).toBe(1200);
+    expect(checkTarget({ lo: 400, hi: 800 }, 700)).toBe(500);
+    expect(checkTarget({ lo: 400, hi: 800 }, 800)).toBe(600);
+    expect(checkTarget({ lo: 400, hi: 800 }, 450)).toBe(400);
   });
 
   it(`passes at ${CHECK.pass} of ${CHECK.size} first-try solves without hints`, () => {
@@ -117,6 +129,66 @@ describe('next concept to learn', () => {
   it('never returns a demonstrated concept or one already taught', () => {
     const events = CONCEPTS.flatMap((c) => [ev(c.id, 'link-marked-done')]);
     expect(nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: true }).pick).toBeNull();
+  });
+});
+
+describe('a check that was not passed brings its lesson back (ADR-067)', () => {
+  const DAY = 86_400_000;
+  const day = (n: number, h = 12) => new Date(2026, 10, 10 + n, h).getTime();
+  const id = 'endgame.opposition';
+  // The owner's history: the lesson, a check failed two days on, the same check failed again eight days later.
+  const read = ev(id, 'local-completed', day(0));
+  const failed = ev(id, 'check-failed', day(2), { correct: 1, total: 5, attemptUuids: [], rubric: 'r' });
+
+  it('the check is not asked again until the lesson has been gone through again, and then not on that day', () => {
+    let ss = conceptStatuses(CONCEPTS, [read], []);
+    expect(get(ss, id).again).toBe(false);
+    expect(checkForSession(ss, day(1))?.concept.id).toBe(id);
+    ss = conceptStatuses(CONCEPTS, [read, failed], []);
+    expect(get(ss, id).again).toBe(true);
+    expect(get(ss, id).stage).toBe('taught');
+    expect(checkForSession(ss, day(3))).toBeNull();
+    expect(checkForSession(ss, day(10))).toBeNull();
+    ss = conceptStatuses(CONCEPTS, [read, failed, ev(id, 'local-completed', day(10))], []);
+    expect(get(ss, id).again).toBe(false);
+    expect(get(ss, id).taughtCount).toBe(2);
+    expect(checkForSession(ss, day(10, 20))).toBeNull();
+    expect(checkForSession(ss, day(11))?.concept.id).toBe(id);
+  });
+
+  it('the lesson is the next thing to learn, before a new topic', () => {
+    const r = nextToLearn(conceptStatuses(CONCEPTS, [read, failed], []), { online: false });
+    expect(r.again).toBe(true);
+    expect(r.pick?.concept.id).toBe(id);
+    expect(nextToLearn(conceptStatuses(CONCEPTS, [read], []), { online: false }).again).toBe(false);
+  });
+
+  it('never two days running while something new is ready: failed checks do not crowd out new learning', () => {
+    const other = 'safety.hanging-pieces';
+    const events = [
+      read, failed,
+      ev(other, 'local-completed', day(3)), ev(other, 'check-failed', day(4), { correct: 2, total: 5, attemptUuids: [], rubric: 'r' }),
+      ev(id, 'local-completed', day(5)), // the opposition again
+    ];
+    const r = nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: false });
+    expect(r.again).toBe(false);
+    expect(r.pick?.stage).toBe('new');
+    // The new lesson read, the other failed check has its turn.
+    const next = nextToLearn(conceptStatuses(CONCEPTS, [...events, ev(r.pick!.concept.id, 'local-completed', day(6))], []), { online: false });
+    expect(next.again).toBe(true);
+    expect(next.pick?.concept.id).toBe(other);
+  });
+
+  it('a lesson that is only linked comes back when there is a connection, and a passed check is never brought back', () => {
+    const linked = CONCEPTS.find((c) => c.localLessons.length === 0 && c.links.length > 0 && c.prereqs.length === 0 && c.assessment.kind !== 'none-yet');
+    if (linked) {
+      const evs = [ev(linked.id, 'link-marked-done', day(0)), ev(linked.id, 'check-failed', day(2))];
+      expect(nextToLearn(conceptStatuses(CONCEPTS, evs, []), { online: true }).pick?.concept.id).toBe(linked.id);
+      expect(nextToLearn(conceptStatuses(CONCEPTS, evs, []), { online: false }).again).toBe(false);
+    }
+    const passed = conceptStatuses(CONCEPTS, [read, failed, ev(id, 'check-passed', day(4)), ev(id, 'check-failed', day(4 + REFRESH_AFTER_DAYS))], []);
+    expect(get(passed, id).again).toBe(false);
+    expect(DAY).toBeGreaterThan(0);
   });
 });
 

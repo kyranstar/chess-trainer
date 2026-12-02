@@ -25,32 +25,50 @@ export const KPK_CHECK = {
 export const CHECK = {
   size: 5,
   pass: 4,
-  /** The band of a learner whose level is not known yet, and the lowest there is. */
+  /** The band everyone had at first, and still the hardest a learner whose level is not known yet is given. */
   band: { lo: 900, hi: 1300 } as Band,
   rubric: 'check-v1: 5 unseen puzzles on the concept, Lichess rating 900–1299, no hints; pass = 4 or more solved first try',
-  /** How far under the practice level a check's band begins, the highest it begins, and the answers a level needs to count. */
+  /** How far under the practice level a check's band begins, the highest and the lowest it begins, and the answers a level needs to count. */
   under: 600,
   top: 1500,
+  bottom: 400,
   minLevelN: 20,
+  /** How far above its band a check may reach when the band does not hold enough unseen positions on the topic. */
+  reach: 600,
 };
 
 /**
  * The rating band a check is drawn from. It was 900–1299 for everyone: the owner, at a
  * practice level near 1600, solved 35 of 38 check positions in about 20 seconds each, which
- * checked nothing (ADR-065). The band now begins CHECK.under points under the practice level,
- * in steps of 100, never under 900 and never over CHECK.top: about nine in ten solved at
- * every level, so 4 of 5 is still a pass for someone who has the idea and no longer a
- * formality. Until the level rests on CHECK.minLevelN answers the band is the old one.
+ * checked nothing (ADR-065). The band begins CHECK.under points under the practice level, in
+ * steps of 100, and never over CHECK.top: about nine in ten solved, so 4 of 5 is a pass for
+ * someone who has the idea and not a formality.
+ *
+ * Since ADR-067 it follows the level down as well, to the bottom of the pack (CHECK.bottom).
+ * It used never to begin under 900: someone at 700 solved one check position in eleven and
+ * could not pass a check at all, and the topics that wait on a passed check never opened.
+ * Until the level rests on CHECK.minLevelN answers it is trusted to make a check easier (a
+ * new person starts low) and not to make it harder than the band everyone had.
  */
 export function checkBand(level: { level: number; n: number }): Band {
-  if (level.n < CHECK.minLevelN) return CHECK.band;
-  const lo = Math.max(CHECK.band.lo, Math.min(CHECK.top, Math.floor((level.level - CHECK.under) / 100) * 100));
+  const follow = Math.max(CHECK.bottom, Math.min(CHECK.top, Math.floor((level.level - CHECK.under) / 100) * 100));
+  const lo = level.n < CHECK.minLevelN ? Math.min(CHECK.band.lo, follow) : follow;
   return { lo, hi: lo + (CHECK.band.hi - CHECK.band.lo) };
+}
+
+/**
+ * The rating a check's positions are looked for around: the middle of its band, and lower
+ * for someone whose level is inside the band (at the bottom of the pack the band cannot be
+ * 600 under the level, so the easier half of it is asked first).
+ */
+export function checkTarget(band: Band, level: number): number {
+  return Math.max(band.lo, Math.min((band.lo + band.hi) / 2, level - 200));
 }
 
 /** The rubric recorded with a check's result: the band it was drawn from is part of what was passed. */
 export function checkRubric(band: Band): string {
-  return band.lo === CHECK.band.lo ? CHECK.rubric : `check-v2: 5 unseen puzzles on the concept, Lichess rating ${band.lo}–${band.hi - 1} (from ${CHECK.under} under the practice level), no hints, none forced or a bare recapture; pass = 4 or more solved first try`;
+  if (band.lo === CHECK.band.lo && band.hi === CHECK.band.hi) return CHECK.rubric;
+  return `check-v3: 5 unseen puzzles on the concept, Lichess rating ${band.lo}–${band.hi - 1} (from ${CHECK.under} under the practice level, not under ${CHECK.bottom}; reaching higher where the topic has too few), no hints, none forced or a bare recapture; pass = 4 or more solved first try`;
 }
 
 /**
@@ -79,6 +97,15 @@ export interface ConceptStatus {
   hasAnyLesson: boolean;
   evidence: UnseenAccuracy;
   evidenceState: 'untested' | 'provisional' | 'measured';
+  /** When a lesson on it was last finished (or reported finished), and how many times one was. */
+  lastTaughtAt: number | null;
+  taughtCount: number;
+  /**
+   * Studied, its check not passed, and the lesson not gone through since (ADR-067): the lesson
+   * comes back before the check does. The owner met a check on a lesson read ten days before
+   * and failed eight days before: "i don't remember learning this".
+   */
+  again: boolean;
 }
 
 export function evidenceFor(concept: Concept, attempts: Attempt[]): UnseenAccuracy {
@@ -106,7 +133,9 @@ export function conceptStatuses(concepts: Concept[], events: LessonEvent[], atte
     const last = checks[checks.length - 1];
     const taughtBefore = passed ? evs.some((e) => (e.type === 'local-completed' || e.type === 'link-marked-done') && e.ts <= passed.ts) : false;
     const evidence = evidenceFor(concept, attempts);
-    const taughtEvent = evs.find((e) => e.type === 'local-completed' || e.type === 'link-marked-done');
+    const taughtEvents = evs.filter((e) => e.type === 'local-completed' || e.type === 'link-marked-done');
+    const taughtEvent = taughtEvents[0];
+    const lastTaughtAt = taughtEvents.length ? taughtEvents[taughtEvents.length - 1]!.ts : null;
     partial.set(concept.id, {
       concept,
       stage: passed ? 'demonstrated' : local || linked ? 'taught' : evs.length ? 'started' : 'new',
@@ -121,6 +150,9 @@ export function conceptStatuses(concepts: Concept[], events: LessonEvent[], atte
       hasAnyLesson: concept.localLessons.length > 0 || concept.links.length > 0,
       evidence,
       evidenceState: evidence.n === 0 ? 'untested' : evidence.n < PROVISIONAL_N ? 'provisional' : 'measured',
+      lastTaughtAt,
+      taughtCount: taughtEvents.length,
+      again: !passed && lastTaughtAt !== null && hasAssessment(concept) && !!last && last.type === 'check-failed' && last.ts > lastTaughtAt,
     });
   }
   for (const s of partial.values()) {
@@ -151,14 +183,29 @@ export function gradeCheck(attempts: Attempt[]): { complete: boolean; passed: bo
  * connection, and a linked lesson that is never opened would otherwise hold up every
  * on-device lesson behind it. A linked concept is picked only when online and no on-device
  * lesson is ready.
+ *
+ * A concept whose check was not passed comes first, as `again`: its lesson once more, then
+ * its check on a later day (ADR-067). Never two days running while something new is ready:
+ * when the lesson last finished was itself a second reading, the new concept goes first, so
+ * that failed checks cannot crowd out new learning.
+ *
+ * A topic with an `audience` (the rules of the game) is picked only for that audience.
  */
-export function nextToLearn(statuses: ConceptStatus[], opts: { online: boolean }): { pick: ConceptStatus | null; deferred: ConceptStatus | null } {
-  const ready = statuses.filter((s) => s.stage !== 'taught' && s.stage !== 'demonstrated' && s.prereqsMet && s.hasAnyLesson);
+export function nextToLearn(statuses: ConceptStatus[], opts: { online: boolean; newToChess?: boolean }): { pick: ConceptStatus | null; deferred: ConceptStatus | null; again: boolean } {
+  // A topic written for people new to chess (the rules) is planned only for someone who said they are.
+  const ready = statuses.filter((s) => s.stage !== 'taught' && s.stage !== 'demonstrated' && s.prereqsMet && s.hasAnyLesson && (!s.concept.audience || !!opts.newToChess));
   const onDevice = ready.find((s) => s.offlineLesson) ?? null;
   const linked = ready.find((s) => !s.offlineLesson) ?? null;
-  if (onDevice) return { pick: onDevice, deferred: linked && linked.concept.order < onDevice.concept.order ? linked : null };
-  if (linked && opts.online) return { pick: linked, deferred: null };
-  return { pick: null, deferred: linked };
+  const fresh = onDevice
+    ? { pick: onDevice, deferred: linked && linked.concept.order < onDevice.concept.order ? linked : null }
+    : linked && opts.online ? { pick: linked, deferred: null } : { pick: null, deferred: linked };
+  const again = statuses
+    .filter((s) => s.again && (s.offlineLesson || (s.hasAnyLesson && opts.online)))
+    .sort((a, b) => a.lastCheck!.ts - b.lastCheck!.ts || a.concept.order - b.concept.order)[0] ?? null;
+  const latest = statuses.filter((s) => s.lastTaughtAt !== null).sort((a, b) => b.lastTaughtAt! - a.lastTaughtAt!)[0];
+  const lastWasAgain = !!latest && latest.taughtCount > 1;
+  if (again && !(lastWasAgain && fresh.pick)) return { pick: again, deferred: null, again: true };
+  return { ...fresh, again: false };
 }
 
 const sameLocalDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -177,13 +224,15 @@ export function needsRefresh(s: ConceptStatus, now: number): boolean {
  * The check to give inside today's session, if any.
  *  - A first check is never given on the day the lesson was studied, and the concept that
  *    has waited longest goes first.
+ *  - A check that was not passed is not given again until the lesson has been gone through
+ *    again (`again`), and then not on that day either.
  *  - Otherwise a demonstrated concept that needs a refresh is re-checked.
  *  - No concept is checked twice on one day.
  */
 export function checkForSession(statuses: ConceptStatus[], now: number): { concept: Concept; why: 'first' | 'refresh' } | null {
   const notToday = (s: ConceptStatus) => !s.lastCheck || !sameLocalDay(s.lastCheck.ts, now);
   const first = statuses
-    .filter((s) => s.stage === 'taught' && s.assessable && s.taughtAt !== null && now - s.taughtAt >= MIN_CHECK_DELAY_MS && !sameLocalDay(s.taughtAt, now) && notToday(s))
+    .filter((s) => s.stage === 'taught' && s.assessable && !s.again && s.lastTaughtAt !== null && now - s.lastTaughtAt >= MIN_CHECK_DELAY_MS && !sameLocalDay(s.lastTaughtAt, now) && notToday(s))
     .sort((a, b) => a.taughtAt! - b.taughtAt! || a.concept.order - b.concept.order)[0];
   if (first) return { concept: first.concept, why: 'first' };
   const stale = statuses

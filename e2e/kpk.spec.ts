@@ -63,6 +63,10 @@ test('king and pawn ending: win against best defence, hold a draw, and a result-
   await expect(verdict).toHaveAttribute('data-ok', 'false');
   await expect(verdict).toContainText('theoretical draw');
   await expect(verdict).toContainText(/Only \S+ kept the win\./);
+  // What was missed is on the board: the position the move was played in, the move, and the one that kept the win (ADR-067).
+  const shown = drill.locator('.board');
+  await expect(shown).toHaveAttribute('data-fen', fen);
+  await expect(shown).toHaveAttribute('data-arrows', `you:${wrong} best:${keeping[0]}`);
   // The same start can be tried again at once. The second go is practice: Progress below
   // still counts three play-outs, one of them missed.
   await page.getByTestId('kpk-retry').click();
@@ -90,7 +94,7 @@ test('the opposition is demonstrated by playing five unseen endings correctly, n
   await expect(page.getByTestId('concept-evidence')).toHaveText('Untested');
   await page.getByTestId('start-check').click();
   for (let i = 0; i < 5; i++) {
-    await expect(page.getByTestId('run-note')).toHaveText(`Check ${i + 1} of 5`);
+    await expect(page.getByTestId('run-note')).toHaveText(`Test ${i + 1} of 5`);
     await expect(page.getByRole('button', { name: 'Show the answer' })).toHaveCount(0);
     await playPerfectly(page);
     await page.getByTestId('kpk-next').click();

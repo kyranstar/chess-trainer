@@ -36,6 +36,8 @@ export interface PlanInput {
   online: boolean;
   /** Whether the device holds games of the learner's own to ask about (default yes). Without them the practice block does not promise any (ADR-066). */
   ownGames?: boolean;
+  /** The person said they are new to chess: the rules come first (ADR-067). */
+  newToChess?: boolean;
 }
 
 function budgets(totalMin: number): Record<StudyBlockKind, number> {
@@ -84,15 +86,16 @@ export function planSession(input: PlanInput): SessionRecord {
   }
 
   // Learn
-  const { pick, deferred } = nextToLearn(statuses, { online });
+  const { pick, deferred, again } = nextToLearn(statuses, { online, newToChess: input.newToChess });
   const deferredNote = deferred ? `“${deferred.concept.title}” comes earlier in the order, but it only has linked lessons, which need a connection. Open it from Learn when you have one; lessons stored on the phone come first here.` : null;
   let learn: SessionBlock;
   if (pick) {
     const why = pick.concept.prereqs.length ? 'its prerequisites are demonstrated' : 'it has no prerequisites';
     learn = block('learn', {
       conceptId: pick.concept.id,
-      reason: `Next new concept in the curriculum (${why}).`,
-      notice: deferredNote,
+      reason: again ? 'Its test was not passed. The lesson once more; the test comes on a later day.' : `Next new concept in the curriculum (${why}).`,
+      // Said in the plan and over the lesson, folded or not: the person should know why a lesson they have read is back.
+      notice: again ? 'Its test was not passed: the lesson once more, then the test on a later day.' : deferredNote,
     });
   } else {
     b.apply += b.learn;
@@ -100,7 +103,7 @@ export function planSession(input: PlanInput): SessionRecord {
     learn = block('learn', {
       budgetSec: 0,
       status: 'skipped',
-      reason: deferred ? 'New learning is deferred today.' : 'No new concept is ready: every concept with a lesson is studied or waiting on a prerequisite check.',
+      reason: deferred ? 'New learning is deferred today.' : 'No new concept is ready: every concept with a lesson is studied or waiting on an earlier topic\u2019s test.',
       notice: deferred ? `${deferredNote} The minutes go to practice instead.` : null,
     });
   }

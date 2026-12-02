@@ -42,6 +42,11 @@ export interface Concept {
   assessment: Assessment;
   stepsMethod: string | null;
   revision: number;
+  /**
+   * Who the topic is for, when it is not for everyone (ADR-067): the rules of the game are put
+   * in the day's plan only for someone who said they are new to chess. Anyone can open it in Learn.
+   */
+  audience?: 'new-to-chess';
 }
 
 interface PositionStep {

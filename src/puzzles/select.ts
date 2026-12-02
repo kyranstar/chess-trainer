@@ -79,3 +79,19 @@ export function selectPuzzles(pool: Puzzle[], o: SelectOptions & Difficulty): Pu
     window *= 2;
   }
 }
+
+/**
+ * The positions of a check: `count` unseen ones on the topic inside `band`. Where the band
+ * does not hold that many (at the bottom of the pack a topic can have a handful: seven
+ * hanging-piece puzzles under 600), it reaches upward 100 points at a time, by `reach` at
+ * most, and says which band it ended with: that band is part of what was passed. It never
+ * reaches under the band.
+ */
+export function drawCheck(pool: Puzzle[], o: Omit<SelectOptions, 'band'> & { band: Band; reach: number }): { band: Band; set: Puzzle[] } {
+  let band = o.band;
+  for (;;) {
+    const set = selectPuzzles(pool, { ...o, band });
+    if (set.length >= o.count || band.hi >= o.band.hi + o.reach) return { band, set };
+    band = { lo: band.lo, hi: band.hi + 100 };
+  }
+}

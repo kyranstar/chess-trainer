@@ -323,9 +323,10 @@ export interface ConceptCell {
   checkable: boolean;
 }
 
-/** One cell per concept, in curriculum order. */
+/** One cell per concept of the course, in curriculum order (a topic written for one audience, the rules, is not part of the count). */
 export function conceptCells(statuses: ConceptStatus[], now: number): ConceptCell[] {
-  return [...statuses]
+  return statuses
+    .filter((s) => !s.concept.audience)
     .sort((a, b) => a.concept.order - b.concept.order)
     .map((s) => ({
       id: s.concept.id,

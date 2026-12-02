@@ -2,7 +2,7 @@ import { isAdminLike } from '../account/role';
 import { type ReactNode, useState } from 'react';
 import { go, href } from '../app/router';
 import { type Learner, useDb, useOnline } from '../app/store';
-import { CONCEPT_BY_ID, CONCEPTS, LESSON_BY_ID, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from '../content';
+import { CONCEPT_BY_ID, CONCEPTS, COURSE_SIZE, LESSON_BY_ID, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from '../content';
 import type { Concept, Lesson, LessonLink } from '../content/types';
 import { recordLessonEvent } from '../db/db';
 import { CHECK, type ConceptStatus, KPK_CHECK, needsRefresh, nextToLearn } from '../learn/curriculum';
@@ -20,7 +20,7 @@ const STAGE_LABEL: Record<ConceptStatus['stage'], string> = {
 };
 
 export function stageText(s: ConceptStatus, now: number = Date.now()): string {
-  if (needsRefresh(s, now)) return s.lastCheck?.passed ? 'Demonstrated, re-check due' : 'Demonstrated earlier, last re-check not passed';
+  if (needsRefresh(s, now)) return s.lastCheck?.passed ? 'Demonstrated, test due again' : 'Demonstrated earlier, last test not passed';
   if (s.stage === 'demonstrated') return s.demonstratedVia === 'pretest' ? 'Demonstrated by pre-test' : 'Demonstrated';
   if (s.stage === 'taught' && !s.assessable) return 'Studied';
   if (s.stage === 'taught' && s.taughtVia === 'self-reported-link') return 'Marked done by you, not yet checked';
@@ -28,7 +28,7 @@ export function stageText(s: ConceptStatus, now: number = Date.now()): string {
 }
 
 export function evidenceText(s: ConceptStatus): string {
-  if (!s.assessable) return 'No independent check exists for this yet';
+  if (!s.assessable) return 'No test of its own exists for this yet';
   if (s.evidence.n === 0) return 'Untested';
   const iv = s.evidence.interval!;
   const what = s.concept.assessment.kind === 'kpk-playout' ? 'endings played out correctly first time' : 'unseen solved first try';
@@ -39,11 +39,11 @@ export function LearnHome({ learner }: { learner: Learner }) {
   const online = useOnline();
   const areas = [...new Set(CONCEPTS.map((c) => c.area))];
   // The same choice the daily session makes, so "next" means one thing in the app.
-  const next = nextToLearn(learner.statuses, { online }).pick;
+  const next = nextToLearn(learner.statuses, { online, newToChess: learner.newToChess }).pick;
   return (
     <div className="page" data-testid="learn-home">
       <h1>Learn</h1>
-      <p className="muted" data-testid="learn-counts">{learnedCount(learner.statuses)} of {CONCEPTS.length} learned{online ? '' : ' · offline: lessons that need a connection wait for one'}</p>
+      <p className="muted" data-testid="learn-counts">{learnedCount(learner.statuses)} of {COURSE_SIZE} learned{online ? '' : ' · offline: lessons that need a connection wait for one'}</p>
       {next && (
         <section className="card up-next">
           <p className="kicker">Up next</p>
@@ -131,7 +131,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
   const lessonButton = (l: Lesson, main: boolean) => (
     <button key={l.id} className={main ? 'primary big' : 'big lesson-name'} data-testid="start-lesson" onClick={() => setMode({ kind: 'lesson', id: l.id })}>
       {main
-        ? (begun.has(l.id) ? 'Continue the lesson' : 'Start the lesson')
+        ? (finished.has(l.id) ? 'Read the lesson again' : begun.has(l.id) ? 'Continue the lesson' : 'Start the lesson')
         : local.length === 1 ? (finished.has(l.id) ? 'Read the lesson again' : 'Start the lesson') : `${finished.has(l.id) ? 'Read again: ' : ''}${l.title}`}
     </button>
   );
@@ -142,7 +142,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
   // Inside a day's training the check is not offered: it comes on a later day, and the card above says so.
   const checkButton = (main: boolean) => !embedded && status.assessable && (
     <button className={main ? 'primary big' : 'big'} data-testid="start-check" onClick={() => setMode({ kind: 'check' })}>
-      {label === 'Learned' ? 'Take another check' : label === 'Check due' ? 'Take the check' : 'Skip ahead with a pre-test'}
+      {label === 'Learned' ? 'Take the test again' : label === 'Test due' || label === 'Lesson again' ? 'Take the test' : 'Skip ahead with a pre-test'}
     </button>
   );
   const practiseButton = (main: boolean) => (concept.themes.length > 0 || concept.assessment.kind === 'kpk-playout') && (
@@ -155,7 +155,10 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
       ...local.filter((l) => l !== nextLesson).map((l) => lessonButton(l, false)),
       checkButton(local.length === 0 && !linkButton), practiseButton(false),
     ]
-    : label === 'Check due'
+    : label === 'Lesson again'
+      // The check was not passed: the lesson is the thing to do, and the check can still be taken from here.
+      ? [...(local[0] ? [lessonButton(local[0], true)] : linkButton ? [linkButton] : []), ...local.slice(1).map((l) => lessonButton(l, false)), practiseButton(false), checkButton(false)]
+    : label === 'Test due'
       ? [checkButton(true), ...local.map((l) => lessonButton(l, false)), practiseButton(false)]
       : [practiseButton(true), ...local.map((l) => lessonButton(l, false)), checkButton(false)];
   return page(
@@ -168,7 +171,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
         <p className="muted small">Comes after {status.unmetPrereqs.map((p, i) => <span key={p}>{i > 0 && ', '}<a href={href(`learn/${p}`)}>{CONCEPT_BY_ID.get(p)?.title}</a></span>)}.</p>
       )}
       <div className="actions stack">{actions}</div>
-      {status.lastCheck && <p className="muted small" data-testid="last-check">Last check: {status.lastCheck.passed ? 'passed' : 'not passed'}{status.lastCheck.total ? ` (${status.lastCheck.correct} of ${status.lastCheck.total})` : ''}.</p>}
+      {status.lastCheck && <p className="muted small" data-testid="last-check">Last test: {status.lastCheck.passed ? 'passed' : 'not passed'}{status.lastCheck.total ? ` (${status.lastCheck.correct} of ${status.lastCheck.total})` : ''}.</p>}
 
       {concept.links.length > 0 && (
         <details className="more" open={local.length === 0 || !!opened || openedBefore} data-testid="more-lessons">
@@ -185,7 +188,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
               )}
             </div>
           ))}
-          {(opened || openedBefore) && status.stage !== 'taught' && status.stage !== 'demonstrated' && (
+          {((opened || openedBefore) && status.stage !== 'taught' && status.stage !== 'demonstrated' || (!!opened && status.again)) && (
             <div className="return-card" data-testid="return-card">
               <p><strong>Back from the lesson?</strong> Opening a link is not counted as studying.</p>
               <div className="actions"><button className="primary" data-testid="mark-done" onClick={() => void markDone()}>I finished the lesson</button></div>
@@ -200,10 +203,10 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
         <dl className="facts">
           <dt>Evidence</dt>
           <dd data-testid="concept-evidence">{evidenceText(status)}</dd>
-          <dt>Check</dt>
+          <dt>Test</dt>
           <dd>{status.assessable
             ? concept.assessment.kind === 'kpk-playout' ? `${KPK_CHECK.size} unseen endings against perfect play, no help; ${KPK_CHECK.pass} correct pass.` : `${CHECK.size} unseen positions, no hints; ${CHECK.pass} first-try solves pass.`
-            : 'No check exists for this yet, so it is never reported as learned.'}</dd>
+            : 'No test exists for this yet, so it is never reported as learned.'}</dd>
           {local.map((l) => {
             const src = SOURCE_BY_ID.get(l.sourceId)!;
             return (<div key={l.id} className="facts-row"><dt>Lesson</dt><dd>{l.title}: {src.author}, <cite>{src.title}</cite>. About {l.estMinutes} minutes.</dd></div>);

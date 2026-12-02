@@ -71,6 +71,18 @@ describe('session plan', () => {
     expect(learn.notice).toMatch(/Defending against threats.*connection/);
   });
 
+  it('a test that was not passed: the day teaches its lesson again and says why, in the plan and over the lesson (ADR-067)', () => {
+    const id = 'endgame.opposition';
+    const at = (type: LessonEvent['type'], ts: number): LessonEvent => ({ ...ev(id, type), ts });
+    const s = plan([at('local-completed', T0 - 10 * 86_400_000), at('check-failed', T0 - 86_400_000)]);
+    const learn = s.blocks[1]!;
+    expect(learn.conceptId).toBe(id);
+    expect(learn.reason).toMatch(/test was not passed/);
+    expect(learn.notice).toBe('Its test was not passed: the lesson once more, then the test on a later day.');
+    // Practice follows the topic of the day's lesson only where it has puzzles; the opposition is played out, so practice is on something else.
+    expect(s.blocks[2]!.conceptId).not.toBe(id);
+  });
+
   it('offline with no local lesson available: no fake lesson, the time goes to practice', () => {
     const events = [ev('safety.hanging-pieces', 'check-passed'), ...CONCEPTS.filter((c) => c.localLessons.length).map((c) => ev(c.id, 'local-completed'))];
     const s = plan(events, { online: false });

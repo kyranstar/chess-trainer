@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyUci, isCheckmate, positionFromFen } from '../chess/rules';
 import { CONCEPTS, conceptOpenings, conceptThemes } from '../content';
-import { CHECK } from '../learn/curriculum';
+import { CHECK, checkBand, checkTarget } from '../learn/curriculum';
+import { drawCheck } from './select';
 import { startRun, submitMove } from './run';
 import type { PackManifest, Puzzle } from './types';
 
@@ -39,6 +40,23 @@ describe('shipped puzzle pack', () => {
       for (const u of p.moves.split(' ')) pos = applyUci(pos, u);
       expect(isCheckmate(pos), p.id).toBe(true);
     }
+  });
+
+  it('a check can be drawn for every topic at every level, reaching upward where the band is thin (ADR-067)', () => {
+    const thin: string[] = [];
+    for (const c of CONCEPTS) {
+      const themes = conceptThemes(c);
+      const openings = conceptOpenings(c);
+      if (!themes.length && !openings.length) continue;
+      for (let level = 400; level <= 2400; level += 100) {
+        const band = checkBand({ level, n: 50 });
+        const r = drawCheck(puzzles, { themes, openings, band, reach: CHECK.reach, target: checkTarget(band, level), count: CHECK.size, exclude: new Set(), seed: `t|${c.id}|${level}` });
+        expect(r.set, `${c.id} at ${level}`).toHaveLength(CHECK.size);
+        if (r.band.hi !== band.hi) thin.push(`${c.id}@${level}: ${r.band.lo}-${r.band.hi}`);
+      }
+    }
+    // Topics whose easiest positions are not easy: recorded so that a pack change shows here.
+    expect(thin.every((t) => /^(tactics\.(remove-defender|intermezzo|trapped-piece)|opening\.)/.test(t)), thin.join(', ')).toBe(true);
   });
 
   it('has enough unseen positions in the check band for every assessable concept', () => {

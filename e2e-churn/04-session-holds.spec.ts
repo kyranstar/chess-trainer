@@ -29,7 +29,7 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
   await page.getByTestId('open-link').first().click();
   await (await popup).close();
   await page.getByTestId('mark-done').click();
-  await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · check due');
+  await expect(page.getByTestId('concept-stage')).toHaveText('Marked done by you · test due');
 
   await page.clock.setSystemTime(new Date(2026, 10, 10, 9, 0, 0));
   await openApp(page, '#/progress');
@@ -72,7 +72,10 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
 
   // Test: the check for yesterday's lesson comes first.
   await expect(run).toHaveAttribute('data-block', 'test');
-  await expect(page.getByTestId('run-note')).toHaveText('Check 1 of 5');
+  await expect(page.getByTestId('test-intro')).toBeVisible();
+  await still(page, 'test intro');
+  await page.getByTestId('test-start').click();
+  await expect(page.getByTestId('run-note')).toHaveText('Test 1 of 5');
   for (let i = 0; i < 2; i++) {
     await solvePuzzle(page);
     await page.getByTestId('next').click();
@@ -82,8 +85,9 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
   c = await everything(page);
   expect(c.after).toBeGreaterThan(c.before + 3);
   await page.clock.runFor(8 * 60_000); // the test block's minutes run out mid-check
-  await expect(page.getByTestId('time-up')).toBeVisible();
-  await still(page, 'third check position, time up');
+  // A topic's test is five positions however long the block is: its clock never says the time is up (ADR-067).
+  await expect(page.getByTestId('time-up')).toHaveCount(0);
+  await still(page, 'third check position, block minutes used up');
   for (let i = 0; i < 3; i++) {
     await solvePuzzle(page);
     await page.getByTestId('next').click();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectPuzzles } from './select';
+import { drawCheck, selectPuzzles } from './select';
 import type { Puzzle } from './types';
 
 const pool: Puzzle[] = Array.from({ length: 200 }, (_, i) => ({
@@ -76,5 +76,32 @@ describe('puzzle selection', () => {
   it('returns fewer than asked when the pool is exhausted', () => {
     const out = selectPuzzles(pool, { themes: ['nope'], target: 1000, count: 3, exclude: new Set(), seed: 's' });
     expect(out).toEqual([]);
+  });
+});
+
+describe("a check's positions (ADR-067)", () => {
+  // Positions that pass the "worth asking" filter: the start position with a quiet first move.
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1';
+  const some = (ratings: number[]): Puzzle[] => ratings.map((rating, i) => ({ id: `c${i}`, fen: START, moves: 'e7e5 g1f3', rating, rd: 75, pop: 90, plays: 1000, themes: ['hangingPiece'], game: '' }));
+  const ask = { themes: ['hangingPiece'], target: 500, count: 5, exclude: new Set<string>(), seed: 's', reach: 600 };
+
+  it('stays in its band when the band holds enough', () => {
+    const r = drawCheck(some([450, 500, 550, 600, 650, 700, 900]), { ...ask, band: { lo: 400, hi: 800 } });
+    expect(r.band).toEqual({ lo: 400, hi: 800 });
+    expect(r.set).toHaveLength(5);
+    expect(r.set.every((p) => p.rating < 800)).toBe(true);
+  });
+
+  it('reaches upward, as little as it must, where the topic has too few, and says which band it ended with', () => {
+    const r = drawCheck(some([450, 500, 550, 820, 880, 1050, 1300]), { ...ask, band: { lo: 400, hi: 800 } });
+    expect(r.band).toEqual({ lo: 400, hi: 900 });
+    expect(r.set.map((p) => p.rating).sort((a, b) => a - b)).toEqual([450, 500, 550, 820, 880]);
+  });
+
+  it('never reaches under the band, and gives up after its reach', () => {
+    const r = drawCheck(some([300, 350, 450, 500, 2000, 2100, 2200]), { ...ask, band: { lo: 400, hi: 800 } });
+    expect(r.band.lo).toBe(400);
+    expect(r.band.hi).toBe(1400);
+    expect(r.set.map((p) => p.rating).sort((a, b) => a - b)).toEqual([450, 500]);
   });
 });

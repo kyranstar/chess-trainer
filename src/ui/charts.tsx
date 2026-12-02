@@ -344,7 +344,7 @@ export function shortDate(iso: string): string {
 
 export const CELL_TEXT: Record<CellState, string> = {
   passed: 'Passed',
-  recheck: 'Recheck due',
+  recheck: 'Test due again',
   failed: 'Not passed yet',
   studied: 'Studied',
   started: 'Started',

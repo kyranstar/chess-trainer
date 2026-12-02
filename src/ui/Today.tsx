@@ -13,7 +13,7 @@ import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
 import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db';
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
-import { checkForSession } from '../learn/curriculum';
+import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, REFRESH_AFTER_DAYS } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
 import { activeBlockIndex, addAttempt, completeBlock, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
@@ -21,7 +21,7 @@ import { useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
-import { ladderAim, levelAim } from '../puzzles/ladder';
+import { ladderAim, levelAim, stretchAim } from '../puzzles/ladder';
 import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner } from './runners';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
@@ -111,10 +111,10 @@ function Summary({ session, learner }: { session: SessionRecord; learner: Learne
       <h2>Session finished: {Math.round(total / 60)} of {session.budgetMin} minutes</h2>
       <dl className="facts">
         <dt>New concept</dt>
-        <dd>{concept ? `${concept.concept.title}: ${concept.stage === 'demonstrated' ? 'demonstrated' : concept.stage === 'taught' ? (concept.assessable ? 'studied; its check comes on a later day' : 'studied') : 'started'}` : (learn?.notice ?? 'None today')}</dd>
+        <dd>{concept ? `${concept.concept.title}: ${concept.stage === 'demonstrated' ? 'demonstrated' : concept.stage === 'taught' ? (concept.assessable ? 'studied; its test comes on a later day' : 'studied') : 'started'}` : (learn?.notice ?? 'None today')}</dd>
         {checks.length > 0 && (
           <>
-            <dt>Checks</dt>
+            <dt>Tests</dt>
             <dd>{checks.map((c) => `${CONCEPT_BY_ID.get(c.conceptId)?.title}: ${c.type === 'check-passed' ? 'passed' : 'not passed'}`).join('; ')}</dd>
           </>
         )}
@@ -180,7 +180,7 @@ export function Today({ learner }: { learner: Learner }) {
   const ownGames = (myGames ?? []).some((g) => g.analysis !== null);
 
   const preview = useMemo(
-    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames }),
+    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess }),
     [now, length, learner.statuses, due.length, online, ownGames],
   );
 
@@ -191,7 +191,7 @@ export function Today({ learner }: { learner: Learner }) {
     starting.current = true;
     const s = kind === 'play'
       ? planPlaySession({ id: newUuid(), now: Date.now(), dueCount: due.length })
-      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames });
+      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess });
     try {
       await saveSession(db, s);
       bumpTally('started');
@@ -326,6 +326,10 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const block = session && idx >= 0 ? session.blocks[idx]! : null;
   const spent = useBlockClock(session ?? null, Math.max(idx, 0), !!block);
   const [testPhase, setTestPhase] = useState<'check' | 'mixed'>('check');
+  // A topic's test is named and begun by the person (ADR-067); it used to start by itself, unnamed.
+  const [testBegun, setTestBegun] = useState(false);
+  // The session's last position is one above the level, and says so (ADR-067).
+  const [stretch, setStretch] = useState(false);
   const lastTestConcept = useRef<string | null>(null);
   const checkConcept = useRef<Concept | null>(null);
   const checkDecidedFor = useRef<string | null>(null);
@@ -357,9 +361,6 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const untimed = block.kind === 'play' || block.kind === 'reflect';
   const left = Math.max(0, block.budgetSec - spent);
   const timeUp = !untimed && left === 0;
-  // A lesson is read at the reader's pace: its clock counts up and never turns red or says the time is up
-  // (a first lesson has two minutes on a ten-minute day, and the red clock read as failure; ADR-066).
-  const reading = block.kind === 'learn';
   const finish = (how: 'done' | 'skipped' = 'done') => updateSession(db, session.id, (s) => (s.blocks[idx]?.status === 'done' || s.blocks[idx]?.status === 'skipped' ? s : completeBlock(s, idx, Date.now(), how)));
   const onAttempt = (a: Attempt) => void updateSession(db, session.id, (s) => addAttempt(s, idx, a.uuid, Date.now()));
   const concept = block.conceptId ? CONCEPT_BY_ID.get(block.conceptId) ?? null : null;
@@ -380,6 +381,12 @@ export function SessionRun({ learner }: { learner: Learner }) {
     checkConcept.current = checkTarget && !checkedThisSession ? checkTarget : null;
   }
   const activeCheck = block.kind === 'test' && testPhase === 'check' ? checkConcept.current : null;
+  const checkStatus = activeCheck ? learner.statuses.find((x) => x.concept.id === activeCheck.id) ?? null : null;
+  // A lesson is read at the reader's pace: its clock counts up and never turns red or says the time is up
+  // (a first lesson has two minutes on a ten-minute day, and the red clock read as failure; ADR-066).
+  // The same for a topic's test, which is five positions however long the block is, and for the
+  // last position (the owner's test of 1 December stood under "time is up" in a one-minute block; ADR-067).
+  const reading = block.kind === 'learn' || !!activeCheck || stretch;
   const learnStatus = block.kind === 'learn' && concept ? learner.statuses.find((s) => s.concept.id === concept.id) : null;
   // Practice and test blocks: questions from the learner's own games alternate with puzzles.
   // In practice the answer is followed by the engine's line; in the test nothing is announced.
@@ -389,10 +396,18 @@ export function SessionRun({ learner }: { learner: Learner }) {
     senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? '');
     setTestIndex((n) => n + 1);
     if (timeUp) {
+      // The test block does not end on whatever came up last: one harder position closes the session.
+      if (block.kind === 'test' && !stretch) return setStretch(true);
       // Without this the next item would be on screen for an instant before the block changes.
       setLeavingIdx(idx);
       void finish();
     }
+  };
+  /** A topic's test is over, or was put off: on with mixed positions, or straight to the last one when the time is used up. */
+  const afterCheck = () => {
+    checkConcept.current = null;
+    setTestPhase('mixed');
+    if (timeUp) setStretch(true);
   };
   const leaving = leavingIdx === idx;
   // Practice block: two of every three own-game turns are "Your move" (his own move in an
@@ -414,7 +429,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return pick;
   })();
   const senseTurn: SenseItem | null = (() => {
-    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || !games || leaving || moveTurn) return null;
+    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn) return null;
     // With no concept to practise, every turn of the practice block comes from the learner's games.
     if (testIndex % 2 === 1 && !(block.kind === 'apply' && !concept)) return null;
     const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
@@ -434,7 +449,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   return (
     <RunFrame testid="session-run" attrs={{ 'data-block': block.kind }} back={{ href: href('today'), label: 'Today' }}
       title={`${idx + 1}. ${BLOCK_NAME[block.kind]}`}
-      clock={<span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
+      clock={stretch ? undefined : <span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
       side={<button className="quiet" data-testid="end-block" disabled={!armed} onClick={() => (last ? setConfirmEnd(true) : leave())}>{last ? 'End' : 'Next part'}</button>}>
       {confirmEnd && (
         <div className="run-confirm" data-testid="end-confirm">
@@ -453,9 +468,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {block.kind === 'learn' && concept && (
         <>
           {block.notice && <p className="note">{block.notice}</p>}
-          {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && (
+          {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && !learnStatus.again && (
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
-              <p><strong>{learnStatus.stage === 'demonstrated' ? 'Already demonstrated.' : 'Lesson studied.'}</strong>{learnStatus.assessable && learnStatus.stage === 'taught' ? ' Its check comes on a later day.' : ''}</p>
+              <p><strong>{learnStatus.stage === 'demonstrated' ? 'Already demonstrated.' : 'Lesson studied.'}</strong>{learnStatus.assessable && learnStatus.stage === 'taught' ? ' Its test comes on a later day.' : ''}</p>
               <div className="actions"><button className="primary" data-testid="learn-continue" disabled={!armed} onClick={() => void finish()}>Continue to practice</button></div>
             </div>
           )}
@@ -489,10 +504,40 @@ export function SessionRun({ learner }: { learner: Learner }) {
         </KeepLast>
       )}
 
-      {block.kind === 'test' && pool && activeCheck && (
-        <CheckRunner key={`check-${activeCheck.id}`} concept={activeCheck} learner={learner} sessionId={session.id} onDone={() => { checkConcept.current = null; setTestPhase('mixed'); }} />
+      {block.kind === 'test' && pool && activeCheck && !testBegun && (
+        <div className="check-result" data-testid="test-intro" data-concept={activeCheck.id}>
+          <p className="kicker">Test</p>
+          <h2>{activeCheck.title}</h2>
+          <p>{activeCheck.assessment.kind === 'kpk-playout'
+            ? `${KPK_CHECK.size} endings against the best defence, no help. ${KPK_CHECK.pass} right passes.`
+            : `${CHECK.size} positions you have not seen, no hints. ${CHECK.pass} right passes.`}</p>
+          {checkStatus && <p className="muted" data-testid="test-intro-when">{testWhen(checkStatus)}</p>}
+          <div className="actions dock">
+            <button data-testid="test-later" disabled={!armed} onClick={afterCheck}>Not today</button>
+            <button className="primary" data-testid="test-start" disabled={!armed} onClick={() => setTestBegun(true)}>Start the test</button>
+          </div>
+        </div>
       )}
-      {block.kind === 'test' && pool && !activeCheck && !leaving && (
+      {block.kind === 'test' && pool && activeCheck && testBegun && (
+        <CheckRunner key={`check-${activeCheck.id}`} concept={activeCheck} learner={learner} sessionId={session.id} onDone={afterCheck} />
+      )}
+      {block.kind === 'test' && pool && !activeCheck && stretch && !leaving && (
+        <PuzzleStream
+          key="stretch"
+          limit={1}
+          pick={(exclude, i) => {
+            const s = pickTestConcept(learner.statuses, lastTestConcept.current);
+            if (!s) return null;
+            lastTestConcept.current = s.concept.id;
+            return conceptPicker(pool.puzzles, s.concept, stretchAim(learner.level.level), `${seed}|stretch`)(exclude, i);
+          }}
+          note={() => 'Last one, harder'}
+          context="test" conceptId={() => lastTestConcept.current}
+          sessionId={session.id} allowHints={false} seen={learner.seen}
+          onAttempt={onAttempt} onFinished={() => { setLeavingIdx(idx); void finish(); }}
+        />
+      )}
+      {block.kind === 'test' && pool && !activeCheck && !stretch && !leaving && (
         <KeepLast>
         {senseTurn ? (
           <SenseDrill key={senseTurn.id} item={senseTurn} sessionId={session.id} context="test" onRecorded={onAttempt} onDone={nextTestItem} />
@@ -519,6 +564,14 @@ export function SessionRun({ learner }: { learner: Learner }) {
 
     </RunFrame>
   );
+}
+
+/** When the lesson behind a test was read, or when the test was last passed: one plain line under the test's name. */
+function testWhen(s: ConceptStatus): string {
+  const day = (ts: number) => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  if (s.stage === 'demonstrated' && s.lastCheck) return s.lastCheck.passed ? `Passed on ${day(s.lastCheck.ts)}. A passed test is asked again after ${REFRESH_AFTER_DAYS} days.` : `Asked again: not passed on ${day(s.lastCheck.ts)}.`;
+  if (s.lastTaughtAt === null) return '';
+  return s.taughtVia === 'self-reported-link' ? `You marked the lesson done on ${day(s.lastTaughtAt)}.` : `You read the lesson on ${day(s.lastTaughtAt)}.`;
 }
 
 /** Self-paced baseline sampler: unseen positions for each early concept until every one has two. */

@@ -6,7 +6,7 @@ import type { TrainerDB } from '../db/db';
 import { packStatus, type PackStatus } from '../db/pack';
 import type { Attempt, GameJournalEntry, LessonEvent, ReviewState, SessionRecord } from '../db/types';
 import { conceptStatuses, type ConceptStatus } from '../learn/curriculum';
-import { estimateLevel } from '../metrics/metrics';
+import { estimateLevel, LEVEL_STARTS, startLevel } from '../metrics/metrics';
 import type { Puzzle } from '../puzzles/types';
 import { dueItems } from '../schedule/review';
 import { currentSession, localDate } from '../schedule/session';
@@ -19,6 +19,9 @@ export function useDb(): TrainerDB {
   return db;
 }
 
+/** The setting that holds the level a person chose to start from; it travels with the account. */
+export const LEVEL_START_KEY = 'level.start';
+
 export interface Learner {
   ready: boolean;
   attempts: Attempt[];
@@ -26,6 +29,8 @@ export interface Learner {
   reviews: ReviewState[];
   statuses: ConceptStatus[];
   level: { level: number; n: number };
+  /** The person said on the way in that they are new to chess (ADR-067): the rules are taught first. */
+  newToChess: boolean;
   /** Puzzle ids the learner has ever been shown. */
   seen: Set<string>;
 }
@@ -35,19 +40,22 @@ export function useLearner(): Learner {
   const attempts = useLiveQuery(() => db.attempts.orderBy('ts').toArray(), [db]);
   const events = useLiveQuery(() => db.lessonEvents.orderBy('ts').toArray(), [db]);
   const reviews = useLiveQuery(() => db.reviewStates.toArray(), [db]);
+  // What the person said on the way in about how much they have played (ADR-067); null when not asked.
+  const chosenStart = useLiveQuery(async () => (await db.meta.get(LEVEL_START_KEY))?.value as number | undefined ?? null, [db]);
   return useMemo(() => {
     const a = attempts ?? [];
     const e = events ?? [];
     return {
-      ready: !!attempts && !!events && !!reviews,
+      ready: !!attempts && !!events && !!reviews && chosenStart !== undefined,
       attempts: a,
       events: e,
       reviews: reviews ?? [],
       statuses: conceptStatuses(CONCEPTS, e, a),
-      level: estimateLevel(a),
+      level: estimateLevel(a, startLevel(a, chosenStart)),
+      newToChess: chosenStart === LEVEL_STARTS.new,
       seen: new Set(a.filter((x) => x.exerciseKind === 'puzzle').map((x) => x.exerciseId.replace(/^lichess:/, ''))),
     };
-  }, [attempts, events, reviews]);
+  }, [attempts, events, reviews, chosenStart]);
 }
 
 export function useDueReviews(reviews: ReviewState[], now: number): ReviewState[] {

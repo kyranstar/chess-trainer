@@ -32,6 +32,8 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
   const [resetKey, setResetKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState<{ ok: boolean; text: string; detail?: string } | null>(null);
+  // The move that let the result go, on the position it was played in, with the moves that kept it (ADR-067).
+  const [miss, setMiss] = useState<{ fen: string; played: string; keeping: string[] } | null>(null);
   useScreenChange(`${start}|${goal}|${!!end}`);
   const armed = useArmed();
   const myMoves = useRef(0);
@@ -43,6 +45,7 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
   const [retrying, setRetrying] = useState(false);
   function retry() {
     setRetrying(true);
+    setMiss(null);
     setFen(start);
     setLastMove(null);
     setEnd(null);
@@ -75,8 +78,9 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
     setLastMove(uci);
     myMoves.current++;
     if (!ev.kept) {
+      setMiss({ fen, played: uci, keeping: ev.keeping });
       const keeping = ev.keeping.map((u) => sanOf(pos, u)).join(', ');
-      void finish(false, false, goal === 'win' ? `${san} lets the win go: the position is now a theoretical draw.` : `${san} loses: the pawn now queens by force.`,
+      void finish(false, false, goal === 'win' ? `${san} lets the win go: after it the position is a theoretical draw.` : `${san} loses: after it the pawn queens by force.`,
         ev.keeping.length === 1 ? `Only ${keeping} kept the ${goal === 'win' ? 'win' : 'draw'}.` : `These kept the ${goal === 'win' ? 'win' : 'draw'}: ${keeping}.`);
       return;
     }
@@ -108,7 +112,9 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
   const dist = goal === 'win' && !end ? distanceKpk(fen) : null;
   return (
     <section className="puzzle" data-testid="kpk-drill" data-goal={goal} data-fen={fen} data-done={!!end} data-keeping={end || busy ? '' : keepingMoves(fen).join(' ')} data-fastest={end || busy || goal !== 'win' ? '' : fastestWin(fen) ?? ''}>
-      <Board fen={fen} orientation={me} movable={end || busy ? null : me} lastMove={lastMove} onMove={onMove} resetKey={resetKey} flash={end ? `${end.ok ? 'right' : 'wrong'}:${start}:${retrying}` : null} />
+      <Board fen={end && miss ? miss.fen : fen} orientation={me} movable={end || busy ? null : me} lastMove={end && miss ? null : lastMove} onMove={onMove} resetKey={resetKey}
+        arrows={end && miss ? [{ uci: miss.played, who: 'you' as const }, ...miss.keeping.map((uci) => ({ uci, who: 'best' as const }))] : undefined}
+        flash={end ? `${end.ok ? 'right' : 'wrong'}:${start}:${retrying}` : null} />
       <div className="say" aria-live="polite">
         {!end && (
           <Ask
@@ -126,7 +132,7 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
       </div>
       <div className="actions dock">
         {!end && allowShow && <button onClick={show} disabled={!armed || busy}>Show the answer</button>}
-        {end && !end.ok && context !== 'check' && <button data-testid="kpk-retry" disabled={!armed} onClick={retry}>Try again</button>}
+        {end && !end.ok && <button data-testid="kpk-retry" disabled={!armed} onClick={retry}>Try again</button>}
         {end && <button className="primary" data-testid="kpk-next" disabled={!armed} onClick={stage.next}>{stage.nextLabel ?? 'Next'}</button>}
       </div>
     </section>

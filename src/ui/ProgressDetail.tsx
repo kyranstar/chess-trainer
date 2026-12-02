@@ -267,8 +267,8 @@ function ChecksDetail({ learner, now }: { learner: Learner; now: number }) {
   return (
     <Detail testid="detail-checks" title="Topics passed"
       value={<><strong>{passed}</strong><span className="pcard-unit">passed</span></>}
-      sub={`of ${cells.length} concepts · a passed check is asked again after 21 days`}
-      about="A check is five positions you have not seen, given on a later day than the lesson, with no hints; four right passes it. Passing once is evidence, not mastery, so it is asked again after 21 days. A struck-through cell has no check of its own yet."
+      sub={`of ${cells.length} concepts · a passed test is asked again after 21 days`}
+      about="A test is five positions you have not seen, given on a later day than the lesson, with no hints; four right passes it. Passing once is evidence, not mastery, so it is asked again after 21 days. A struck-through cell has no test of its own yet."
       links={<a href={href('learn')}>Open the curriculum</a>}>
       <ConceptGrid cells={cells} title={`Topics passed: ${passed} of ${cells.length}.`} />
       <Legend items={cellLegend(cells)} />
@@ -280,7 +280,7 @@ function ChecksDetail({ learner, now }: { learner: Learner; now: number }) {
             <li key={c.id}>
               <a href={href(`learn/${c.id}`)}>
                 <span className={`cell-sw is-${c.state}`} aria-hidden />
-                <span className="rowlist-main">{c.title}<span className="muted small">{CELL_TEXT[c.state]}{s.lastCheck?.correct != null ? ` · last check ${s.lastCheck.correct} of ${s.lastCheck.total}` : ''}{c.checkable ? '' : ' · no check yet'}</span></span>
+                <span className="rowlist-main">{c.title}<span className="muted small">{CELL_TEXT[c.state]}{s.lastCheck?.correct != null ? ` · last test ${s.lastCheck.correct} of ${s.lastCheck.total}` : ''}{c.checkable ? '' : ' · no test yet'}</span></span>
                 <span className="chev" aria-hidden>›</span>
               </a>
             </li>

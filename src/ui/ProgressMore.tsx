@@ -6,7 +6,7 @@
 import { useMemo } from 'react';
 import { href } from '../app/router';
 import { type Learner, useJournal } from '../app/store';
-import { CONCEPTS } from '../content';
+import { COURSE_SIZE } from '../content';
 import type { Attempt } from '../db/types';
 import { timeUse } from '../games/metrics';
 import { endgameAccuracy, formatPct, PROVISIONAL_N, type RateMetric, retention, unseenAccuracy, wilson } from '../metrics/metrics';
@@ -238,10 +238,10 @@ export function ConceptTable({ learner }: { learner: Learner }) {
 /** Curriculum coverage, the older card's numbers, under the concept grid. */
 export function CoverageLine({ learner }: { learner: Learner }) {
   const stages = { demonstrated: 0, taught: 0, started: 0, new: 0 };
-  for (const s of learner.statuses) stages[s.stage]++;
+  for (const s of learner.statuses) if (!s.concept.audience) stages[s.stage]++;
   return (
     <p className="definition-small" data-testid="coverage-line">
-      {stages.demonstrated} of {CONCEPTS.length} concepts passed a check on unseen positions; {stages.taught} studied and waiting for a check, {stages.started} started, {stages.new} not started. {learner.statuses.filter((s) => !s.assessable).length} have no check of their own yet.
+      {stages.demonstrated} of {COURSE_SIZE} concepts passed a test on unseen positions; {stages.taught} studied and waiting for a test, {stages.started} started, {stages.new} not started. {learner.statuses.filter((s) => !s.assessable && !s.concept.audience).length} have no test of their own yet.
     </p>
   );
 }

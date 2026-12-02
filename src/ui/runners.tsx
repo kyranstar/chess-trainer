@@ -3,9 +3,9 @@ import { CONCEPT_BY_ID, conceptOpenings, conceptThemes, LESSON_BY_ID } from '../
 import type { Concept } from '../content/types';
 import { recordLessonEvent } from '../db/db';
 import type { Attempt, AttemptContext, ReviewState } from '../db/types';
-import { CHECK, checkBand, checkRubric, gradeCheck, KPK_CHECK } from '../learn/curriculum';
+import { CHECK, checkBand, checkRubric, checkTarget, gradeCheck, KPK_CHECK } from '../learn/curriculum';
 import type { Aim } from '../puzzles/ladder';
-import { selectPuzzles } from '../puzzles/select';
+import { drawCheck, selectPuzzles } from '../puzzles/select';
 import type { Puzzle } from '../puzzles/types';
 import { type Learner, useDb, usePool } from '../app/store';
 import { reviewOrder } from '../schedule/mix';
@@ -117,7 +117,7 @@ function KpkCheckRunner({ concept, learner, sessionId, onDone }: { concept: Conc
   const attempts = useRef<Attempt[]>([]);
   const [i, setI] = useState(0);
   const [result, setResult] = useState<ReturnType<typeof gradeCheck> | null>(null);
-  useRunNote(result ? null : `Check ${Math.min(i + 1, KPK_CHECK.size)} of ${KPK_CHECK.size}`);
+  useRunNote(result ? null : `Test ${Math.min(i + 1, KPK_CHECK.size)} of ${KPK_CHECK.size}`);
   const set = useMemo(
     () => kpkCheckSet(new Set(learner.attempts.filter((a) => a.exerciseKind === 'endgame').map((a) => a.exerciseId)), KPK_CHECK.size),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,8 +126,8 @@ function KpkCheckRunner({ concept, learner, sessionId, onDone }: { concept: Conc
   if (set.length < KPK_CHECK.size) {
     return (
       <div className="empty" data-testid="check-unavailable">
-        <h2>Check not available</h2>
-        <p>A fair check needs {KPK_CHECK.size} endgame starts you have never seen; only {set.length} are left.</p>
+        <h2>Test not available</h2>
+        <p>A fair test needs {KPK_CHECK.size} endgame starts you have never seen; only {set.length} are left.</p>
         <div className="actions"><button className="primary" onClick={() => onDone(null)}>Back</button></div>
       </div>
     );
@@ -135,9 +135,9 @@ function KpkCheckRunner({ concept, learner, sessionId, onDone }: { concept: Conc
   if (result) {
     return (
       <div className="check-result" data-testid="check-result" data-passed={result.passed}>
-        <p className="kicker">Check: {concept.title}</p>
+        <p className="kicker">Test: {concept.title}</p>
         <h2>{result.passed ? 'Passed' : 'Not passed yet'}: {result.correct} of {result.total} played out correctly</h2>
-        <p>{result.passed ? 'This concept now counts as demonstrated.' : `It needs ${KPK_CHECK.pass} of ${KPK_CHECK.size}. You can retake it with new starts.`}</p>
+        <p>{result.passed ? 'This concept now counts as demonstrated.' : `It needs ${KPK_CHECK.pass} of ${KPK_CHECK.size}. The lesson comes back first, then the test with new starts.`}</p>
         <div className="actions dock"><button className="primary" data-testid="check-done" onClick={() => onDone(result.passed)}>Continue</button></div>
       </div>
     );
@@ -192,15 +192,19 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
     attempts.current = [...carried.current];
   }
   const remaining = CHECK.size - carried.current.length;
-  // Fixed when the check begins: answering its positions moves the level, not the check.
+  // Fixed when the check begins: answering its positions moves the level, not the check. The
+  // band reaches upward where the topic has too few positions in it (see drawCheck), and the
+  // band it ended with is the one recorded.
   const bandRef = useRef(checkBand(learner.level));
-  const band = bandRef.current;
   if (pool && drawn.current === null) {
-    drawn.current = selectPuzzles(pool.puzzles, {
-      themes: conceptThemes(concept), openings: conceptOpenings(concept), band, target: (band.lo + band.hi) / 2,
+    const draw = drawCheck(pool.puzzles, {
+      themes: conceptThemes(concept), openings: conceptOpenings(concept), band: bandRef.current, reach: CHECK.reach, target: checkTarget(bandRef.current, learner.level.level),
       count: remaining, exclude: learner.seen, seed: `check|${concept.id}|${priorChecks}|${carried.current.length}`,
     });
+    drawn.current = draw.set;
+    bandRef.current = draw.band;
   }
+  const band = bandRef.current;
   const set = drawn.current;
   const grade = () => {
     const g = gradeCheck(attempts.current);
@@ -223,8 +227,8 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
   if (set.length < remaining) {
     return (
       <div className="empty" data-testid="check-unavailable">
-        <h2>Check not available</h2>
-        <p>A fair check needs {CHECK.size} positions you have never seen, rated {band.lo}–{band.hi - 1}. Only {set.length} are left for “{concept.title}” in the installed pack.</p>
+        <h2>Test not available</h2>
+        <p>A fair test needs {CHECK.size} positions you have never seen, rated {band.lo}–{band.hi - 1}. Only {set.length} are left for “{concept.title}” in the installed pack.</p>
         <div className="actions"><button className="primary" onClick={() => onDone(null)}>Back</button></div>
       </div>
     );
@@ -232,11 +236,11 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
   if (result) {
     return (
       <div className="check-result" data-testid="check-result" data-passed={result.passed}>
-        <p className="kicker">Check: {concept.title}</p>
+        <p className="kicker">Test: {concept.title}</p>
         <h2>{result.passed ? 'Passed' : 'Not passed yet'}: {result.correct} of {result.total} solved first try</h2>
         <p>{result.passed
           ? 'This concept now counts as demonstrated on unseen positions.'
-          : `It needs ${CHECK.pass} of ${CHECK.size}. The missed positions are in your review queue; the check can be retaken with new positions.`}</p>
+          : `It needs ${CHECK.pass} of ${CHECK.size}. The missed positions are in your review queue; the lesson comes back first, then the test with new positions.`}</p>
         <div className="actions dock"><button className="primary" data-testid="check-done" onClick={() => onDone(result.passed)}>Continue</button></div>
       </div>
     );
@@ -250,7 +254,7 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
       sessionId={sessionId}
       allowHints={false}
       seen={new Set()}
-      note={(done) => `Check ${Math.min(carried.current!.length + done + 1, CHECK.size)} of ${CHECK.size}`}
+      note={(done) => `Test ${Math.min(carried.current!.length + done + 1, CHECK.size)} of ${CHECK.size}`}
       onAttempt={(a) => attempts.current.push(a)}
       onFinished={grade}
     />

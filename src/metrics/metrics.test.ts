@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../db/types';
-import { bandOf, endgameAccuracy, estimateLevel, PROVISIONAL_N, retention, unseenAccuracy, wilson } from './metrics';
+import { bandOf, endgameAccuracy, estimateLevel, LEVEL_NEW, LEVEL_PRIOR, LEVEL_STARTS, LOW_START_FROM, PROVISIONAL_N, retention, startLevel, unseenAccuracy, wilson } from './metrics';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 10, 10, 12);
@@ -106,6 +106,36 @@ describe('practice level estimate', () => {
     const log = [att({ rating: 1500, ts: T0 }), att({ rating: 1500, ts: T0 + 1, outcome: 'fail' })];
     const noise = [att({ fresh: false, rating: 2500 }), att({ outcome: 'skipped', rating: 2500 }), att({ rating: null }), att({ outcome: 'assisted', hints: 1, rating: 2500 })];
     expect(estimateLevel([...noise, ...log.slice().reverse()])).toEqual(estimateLevel(log));
+  });
+});
+
+describe('where a level starts (ADR-067)', () => {
+  const DAY = 86_400_000;
+  it('someone new starts low; a history that began before the rule keeps the start it had', () => {
+    const NOW = LOW_START_FROM + 30 * DAY;
+    expect(startLevel([], null, NOW)).toBe(LEVEL_NEW);
+    expect(LEVEL_NEW).toBeLessThan(LEVEL_PRIOR);
+    // With nothing answered the history begins now: a clock before the rule gives the old start, before and after the first answer.
+    expect(startLevel([], null, LOW_START_FROM - DAY)).toBe(LEVEL_PRIOR);
+    expect(startLevel([att({ ts: LOW_START_FROM + DAY })])).toBe(LEVEL_NEW);
+    expect(startLevel([att({ ts: LOW_START_FROM + DAY }), att({ ts: LOW_START_FROM - DAY })])).toBe(LEVEL_PRIOR);
+    // Only answers the level is worked out from say when a history began.
+    expect(startLevel([att({ ts: LOW_START_FROM - DAY, fresh: false }), att({ ts: LOW_START_FROM - DAY, exerciseKind: 'sense', rating: null }), att({ ts: LOW_START_FROM + DAY })])).toBe(LEVEL_NEW);
+  });
+  it('what the person said on the way in decides for a new history, and never moves an old one', () => {
+    expect(startLevel([], LEVEL_STARTS.new, LOW_START_FROM + DAY)).toBe(500);
+    expect(startLevel([att({ ts: LOW_START_FROM + DAY })], LEVEL_STARTS.often)).toBe(1200);
+    expect(startLevel([att({ ts: LOW_START_FROM - DAY })], LEVEL_STARTS.new)).toBe(LEVEL_PRIOR);
+    expect(startLevel([], 50, LOW_START_FROM + DAY)).toBe(400);
+    expect(startLevel([], Number.NaN, LOW_START_FROM + DAY)).toBe(LEVEL_NEW);
+    expect(startLevel([], null, LOW_START_FROM + DAY)).toBe(LEVEL_NEW);
+  });
+  it('the estimate starts there: a miss on an easy puzzle does not leave a new person above it', () => {
+    expect(estimateLevel([], LEVEL_NEW)).toEqual({ level: 800, n: 0 });
+    expect(estimateLevel([att({ rating: 600, outcome: 'fail', ts: T0 })], LEVEL_NEW).level).toBeLessThan(700);
+    // The owner's level is the same number as before the rule: his answers begin in November.
+    const old = Array.from({ length: 30 }, (_, i) => att({ rating: 1500, ts: LOW_START_FROM - 20 * DAY + i, outcome: i % 3 ? 'success' : 'fail' }));
+    expect(estimateLevel(old, startLevel(old))).toEqual(estimateLevel(old));
   });
 });
 
