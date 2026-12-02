@@ -36,6 +36,38 @@ describe('lessons in modern notation (owner, 2026-11-20)', () => {
     expect(t).toContain('4. Bb5');
   });
 
+  it('Chess Strategy (1915): descriptive notation written without spaces', () => {
+    const shown = (id: string) => texts(modernLesson(LESSONS.find((x) => x.id === id)!).lesson).join(' ');
+    const caro = shown('lasker-caro-kann');
+    expect(caro).toMatch(/3\. e5\s+Bf5 4\. Bd3\s+Bxd3/);
+    // A move named in a sentence is the side's whose move the sentence says it is.
+    expect(caro).toContain('by playing dxe4 himself');
+    expect(caro).toContain('Not Bg6,');
+    expect(caro).toContain('because White could play e6!');
+    expect(caro).toContain('attack White’s centre with f6, since the Pawn at e6');
+    expect(caro).toMatch(/6\. Ne2 or Nh3/);
+    // A capital X for a capture, and the book's "ch".
+    const rook = shown('lasker-rook-endings');
+    expect(rook).toContain('1. ... Rc7; 2. Rg2, Rd7+; 3. cxd7, and Black is stalemate.');
+    expect(rook).toContain('1. Rc2, Rd7; 2. Ra2, Ra7.');
+    expect(rook).toContain('the pawn reaches b7, supported by the King at a7');
+    // "double ch" is shown as the 1918 book's own "double check" is.
+    expect(shown('lasker-defender-forced-away')).toContain('3. Nf7+, Kg8; 4. Nh6+ double check, Kh8; 5 Qg8+, Rxg8; 6. Nf7 mate.');
+    // Black's reply that the book numbers "1." is not read as a move of White's.
+    expect(shown('lasker-defender-removed')).toContain('1. g5; 2. Bd6, Kc6; 3. Ne8, Bf7; and wins one of the pieces.');
+    // The word "Castles", a capture marked "ch" straight after the piece, and Black's pawn move in a row.
+    const giuoco = shown('lasker-giuoco-piano');
+    expect(giuoco).toContain('6. Bg5, Be6 or O-O');
+    expect(giuoco).toMatch(/7\. \.\.\.\s+Bxd2\+ 8\. Nbxd2\s+d5!/);
+    expect(giuoco).toMatch(/9\. exd5\s+Nxd5/);
+  });
+
+  it('Lasker (1918): a move written with the square it starts from', () => {
+    const t = texts(modernLesson(LESSONS.find((x) => x.id === 'lasker-pawn-weaknesses')!).lesson).join(' ');
+    expect(t).toContain('(1) Nxd6, cxd6; (2) Rad1, Qf6; (3) c4, Rfe8;');
+    expect(t).toContain('(8) Red2, Re5; (9) Bh6 !');
+  });
+
   it('the moves a first version got wrong (review of ADR-064) are right', () => {
     const shown = (id: string) => texts(modernLesson(LESSONS.find((x) => x.id === id)!).lesson).join(' ');
     const strategy = shown('capablanca-opening-strategy');
@@ -63,6 +95,9 @@ describe('lessons in modern notation (owner, 2026-11-20)', () => {
     expect(t).not.toMatch(/[+#]\s+mate\b/);
     // A descriptive square named in a sentence ("played to B 4").
     expect(t).not.toMatch(/\b(?:to|on|at|from|of) (?:[KQ] ?)?(?:Kt|B|R|K|Q) ?[1-8]\b/);
+    // Descriptive notation written without spaces (the 1915 translation): "P-K4", "KtxP", "QKtxB", "R X B", "Castles" in a move list.
+    expect(t).not.toMatch(/\b[KQ]?(?:Kt|[KQRBP]) ?[-xX] ?[KQ]?(?:Kt|[KQRBP])(?![a-z])/);
+    expect(t).not.toMatch(/\d\. (?:\.\.\. *)?Castles\b|\bor [KQ]?(?:Kt|[KQRB])[1-8]\b/);
   });
 
   it.each(READINGS.map((r) => [r.shown, r] as const))('a reading made by hand is legal in its position: %s', (_shown, r) => {

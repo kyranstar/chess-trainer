@@ -4,7 +4,8 @@
  * books); what is shown is converted here.
  *
  * Two old styles: Lasker (1918) names squares as today but writes the piece and a dash ("Kt-f3",
- * "P-e4", "Pxe5"); Capablanca (1921) uses descriptive notation ("Kt - K B 3", "P x P").
+ * "P-e4", "Pxe5"); Capablanca (1921) uses descriptive notation ("Kt - K B 3", "P x P"), and so does
+ * the English translation of Lasker's Chess Strategy (1915: "Kt-KB3", "PxP", "R X B").
  *
  * The rule that keeps it honest (ADR-064: a first version placed moves wherever they happened to
  * fit and wrote wrong chess): a move is placed only in the position the text is narrating — the
@@ -27,8 +28,8 @@ const ROLE: Record<string, Role> = { K: 'king', Q: 'queen', R: 'rook', B: 'bisho
 const DESC_FILES: Record<string, number[]> = { QR: [0], QKt: [1], QB: [2], Q: [3], K: [4], KB: [5], KKt: [6], KR: [7], R: [0, 7], Kt: [1, 6], B: [2, 5] };
 
 type Spec =
-  | { kind: 'castle'; long: boolean }
-  | { kind: 'move'; role: Role; capture: boolean; to?: number; files?: number[]; rank?: number; captured?: Role; capturedFiles?: number[] };
+  | { kind: 'castle'; long?: boolean }
+  | { kind: 'move'; role: Role; capture: boolean; from?: number; to?: number; files?: number[]; rank?: number; captured?: Role; capturedFiles?: number[] };
 
 interface Found {
   start: number;
@@ -39,16 +40,20 @@ interface Found {
   marks: string;
   /** Lasker only: the move written today from its text alone, when no position places it. */
   plain?: string;
+  /** Words of the book's check mark that are kept after the move ("double ch" is shown as "+ double check"). */
+  tail?: string;
 }
 
 const LASKER = /\b(Kt|[KQRBP])([a-h][1-8])?\s?([-x])\s?([a-hA-H])([1-8])(?: ?(\+\/-|\+\+|\+|#))?([?!]*)/g;
-const DESCRIPTIVE = /\b(Kt|[KQRBP]) ?([-x]) ?(?:((?:[KQ] ?)?(?:Kt|[BR])?) ?([1-8])|((?:[KQ] ?)?(?:Kt|[BR])? ?)(Kt|[KQRBP])(?![a-z]))((?: ?ch)?)([?!]*)/g;
+const DESCRIPTIVE = /\b(Kt|[KQRBP]) ?([-xX]) ?(?:((?:[KQ] ?)?(?:Kt|[BR])?) ?([1-8])|((?:[KQ] ?)?(?:Kt|[BR])? ?)(Kt|[KQRBP])(?=ch\b|(?![a-z])))((?: ?(?:double )?ch)?)([?!]*)/g;
 /** What may stand between two moves of one list: punctuation, asides in brackets, and the words for check and mate. */
 function listGap(gap: string): boolean {
   return /^[\s,;.:]*$/.test(gap.replace(/\([^()]*\)/g, '').replace(/\b(?:double check|discovered check|check|mate|checkmate|ch)\b/gi, ''));
 }
 
 const CASTLE = /\b([oO0]) ?- ?\1( ?- ?\1)?(\+)?([?!]*)/g;
+/** The 1915 translation writes the word in its move lists: "7. Castles", "Castles QR". Without a side, either. */
+const CASTLES_WORD = /\bCastles(?: ([KQ])R)?\b([?!]*)/g;
 
 function find(text: string, dialect: 'lasker' | 'descriptive'): Found[] {
   const out: Found[] = [];
@@ -62,22 +67,24 @@ function find(text: string, dialect: 'lasker' | 'descriptive'): Found[] {
       // "+/-" and "#" are this text's marks for mate; "++" its double check or mate.
       const check = m[6] === '#' || m[6] === '+/-' ? '++' : (m[6] ?? '');
       const plain = m[1] === 'P' ? (capture ? (origin ? `${origin[0]}x${sq}` : undefined) : sq) : `${m[1] === 'Kt' ? 'N' : m[1]}${origin ?? ''}${capture ? 'x' : ''}${sq}`;
-      out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role: ROLE[m[1]!]!, capture, to: parseSquare(sq)! }, check, marks: m[7] ?? '', plain });
+      out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role: ROLE[m[1]!]!, capture, to: parseSquare(sq)!, ...(origin ? { from: parseSquare(origin)! } : {}) }, check, marks: m[7] ?? '', plain });
     }
   } else {
+    for (const m of text.matchAll(CASTLES_WORD)) out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'castle', ...(m[1] ? { long: m[1] === 'Q' } : {}) }, check: '', marks: m[2] ?? '' });
     for (const m of text.matchAll(DESCRIPTIVE)) {
       const role = ROLE[m[1]!]!;
-      const capture = m[2] === 'x';
-      const check = m[7]?.trim() === 'ch' ? '+' : '';
+      const capture = m[2] !== '-';
+      const check = m[7]?.trim().endsWith('ch') ? '+' : '';
+      const tail = m[7]?.includes('double') ? ' double check' : undefined;
       if (m[4]) {
         const files = DESC_FILES[(m[3] ?? '').replace(/\s+/g, '')];
         if (!files) continue;
         // General advice ("avoid P - K R 3") is written from White's side, as books write it.
         const plain = role === 'pawn' && !capture && files.length === 1 ? `${'abcdefgh'[files[0]!]}${m[4]}` : undefined;
-        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, files, rank: Number(m[4]) }, check, marks: m[8] ?? '', plain });
+        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, files, rank: Number(m[4]) }, check, marks: m[8] ?? '', plain, tail });
       } else if (capture && m[6]) {
         const q = (m[5] ?? '').replace(/\s+/g, '');
-        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, captured: ROLE[m[6]]!, capturedFiles: q ? DESC_FILES[q] : undefined }, check, marks: m[8] ?? '' });
+        out.push({ start: m.index!, end: m.index! + m[0].length, spec: { kind: 'move', role, capture, captured: ROLE[m[6]]!, capturedFiles: q ? DESC_FILES[q] : undefined }, check, marks: m[8] ?? '', tail });
       }
     }
   }
@@ -100,11 +107,13 @@ function fits(pos: Chess, m: NormalMove, spec: Spec): boolean {
   const piece = pos.board.get(m.from)!;
   const target = pos.board.get(m.to);
   const castle = piece.role === 'king' && (Math.abs(squareFile(m.to) - squareFile(m.from)) > 1 || (target?.color === piece.color && target.role === 'rook'));
-  if (spec.kind === 'castle') return castle && (squareFile(m.to) < squareFile(m.from)) === spec.long;
+  if (spec.kind === 'castle') return castle && (spec.long === undefined || (squareFile(m.to) < squareFile(m.from)) === spec.long);
   if (castle || piece.role !== spec.role) return false;
   const enPassant = piece.role === 'pawn' && squareFile(m.to) !== squareFile(m.from) && !target;
   const captured: Role | undefined = enPassant ? 'pawn' : target && target.color !== piece.color ? target.role : undefined;
   if (spec.capture !== !!captured) return false;
+  // "Ra1-d1": the book names the square the piece comes from.
+  if (spec.from !== undefined && m.from !== spec.from) return false;
   if (spec.to !== undefined) return m.to === spec.to;
   if (spec.captured) return captured === spec.captured && (!spec.capturedFiles || spec.capturedFiles.includes(squareFile(m.to)));
   const rank = piece.color === 'white' ? spec.rank! - 1 : 8 - spec.rank!;
@@ -130,18 +139,48 @@ const PROSE_SIDE: { lesson: string; phrase: string; side: 'white' | 'black' }[] 
   { lesson: 'capablanca-opening-strategy', phrase: 'Bishop for Knight with Kt x P to follow', side: 'black' },
   { lesson: 'capablanca-opening-strategy', phrase: 'combination to win quickly by Kt - Q 5', side: 'white' },
   { lesson: 'capablanca-control-of-centre', phrase: 'To prevent Kt - Q 5', side: 'white' },
+  { lesson: 'lasker-caro-kann', phrase: 'by playing PxP himself', side: 'black' },
 ];
 
 /**
- * Two places where the book's words cannot be rewritten mechanically, read once (ADR-064), each
+ * Places where the book's words cannot be rewritten mechanically, read once (ADR-064), each
  * checked by a test against its position:
  *  - "R-e8" where both Black rooks can go to e8: today's notation must say which; the f-rook, the
  *    one that goes to e8 in such positions (the a-rook keeps its file);
- *  - "played to B 4", a square named in a sentence, not a move: from f1 the Bishop's only B4 is c4.
+ *  - "played to B 4", a square named in a sentence, not a move: from f1 the Bishop's only B4 is c4;
+ *  - in the 1915 translation, squares and half-written moves named in a sentence ("posted at R5",
+ *    "6. Kt-K2 or KR3"): each is read in the position the sentence is about;
+ *  - in the same book, a piece named by its wing ("QKtxB", "KKtxP"): the Queen's Knight is the one
+ *    that came from b1 or b8, which the game's own moves show.
  */
 export const READINGS: { lesson: string; printed: string; shown: string; fen: string; uci: string }[] = [
   { lesson: 'lasker-pin', printed: 'third time with R-e8', shown: 'third time with Rfe8', fen: 'r4rk1/pppbqppp/1bn2n2/4p1B1/3P4/1BN2N1P/PPPQ1PP1/R3R1K1 b - - 0 1', uci: 'f8e8' },
   { lesson: 'capablanca-opening-strategy', printed: 'played to B 4', shown: 'played to c4', fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 4', uci: 'f1c4' },
+  { lesson: 'lasker-rook-endings', printed: 'posted at R5', shown: 'posted at a5', fen: '8/r5pk/P6p/8/8/6P1/R5KP/8 w - - 4 3', uci: 'a2a5' },
+  { lesson: 'lasker-rook-endings', printed: 'the R at R7', shown: 'the R at a7', fen: '8/3r2pk/P6p/8/8/6P1/R5KP/8 b - - 3 2', uci: 'd7a7' },
+  { lesson: 'lasker-rook-endings', printed: 'reaches Kt7', shown: 'reaches b7', fen: '8/K7/1P6/5k2/4r3/8/8/8 w - - 5 5', uci: 'b6b7' },
+  { lesson: 'lasker-rook-endings', printed: 'the King at R7', shown: 'the King at a7', fen: '8/8/KP6/8/4rk2/8/8/8 w - - 3 4', uci: 'a6a7' },
+  { lesson: 'lasker-rook-endings', printed: 'his Rook at Q7', shown: 'his Rook at d7', fen: '2K5/3P3R/2k5/3r4/6p1/7p/8/8 b - - 0 1', uci: 'd5d7' },
+  { lesson: 'lasker-rook-endings', printed: 'plays P-Kt6', shown: 'plays g3', fen: '2K5/3R4/2k5/8/6p1/7p/8/8 b - - 0 2', uci: 'g4g3' },
+  { lesson: 'lasker-defender-removed', printed: 'capture on K5', shown: 'capture on e4', fen: '2r2rk1/p4ppp/1pbR1n2/2p5/4P3/1BP2N2/1P3PPP/4R1K1 b - - 0 1', uci: 'c6e4' },
+  { lesson: 'lasker-defender-removed', printed: 'after which BxKt', shown: 'after which Bxf3', fen: '2r2rk1/p4ppp/1p3R2/2p5/4b3/1BP2N2/1P3PPP/4R1K1 b - - 0 2', uci: 'e4f3' },
+  { lesson: 'lasker-defender-removed', printed: 'recaptures from B6', shown: 'recaptures from f6', fen: '2r2rk1/p4ppp/1p1R1n2/2p5/4b3/1BP2N2/1P3PPP/4R1K1 w - - 0 2', uci: 'd6f6' },
+  { lesson: 'lasker-defender-removed', printed: 'the pawn at B7', shown: 'the pawn at c7', fen: '8/pkpn2pp/1p6/1N6/5B2/P1P2PP1/b6P/6K1 w - - 0 1', uci: 'b5c7' },
+  // The book numbers Black's reply "1." (White's 1. KtxP came first): read as the line the question plays.
+  { lesson: 'lasker-defender-removed', printed: '1. P-Kt4; 2. B-Q6, K-B3; 3. Kt-K8, B-B2', shown: '1. g5; 2. Bd6, Kc6; 3. Ne8, Bf7', fen: '4N3/p2n3p/1pkB4/6p1/8/P1P2PP1/b6P/6K1 b - - 3 3', uci: 'a2f7' },
+  { lesson: 'lasker-defender-forced-away', printed: 'the Bishop to Kt4 or B1', shown: 'the Bishop to b5 or c8', fen: '8/6pk/bp1P3p/2p5/2n5/4N1B1/P6P/K7 b - - 0 2', uci: 'a6c8' },
+  { lesson: 'lasker-defender-forced-away', printed: 'tied to her KB2', shown: 'tied to her f7', fen: '2b1qr1k/4n1pp/pN6/2R1N3/2Q5/8/P5PP/6K1 b - - 0 1', uci: 'e8f7' },
+  // "BI" is the e-text's misprint for B1, Black's c8.
+  { lesson: 'lasker-defender-forced-away', printed: 'the B at BI', shown: 'the B at c8', fen: '2b1qr1k/4n1pp/pN6/2R1N3/2Q5/8/P5PP/6K1 w - - 0 1', uci: 'b6c8' },
+  { lesson: 'lasker-giuoco-piano', printed: 'his Queen to K2', shown: 'his Queen to e7', fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R b KQkq - 0 4', uci: 'd8e7' },
+  // White's eighth move and Black's reply, as the row prints them (its own spacing stands between the two):
+  // the Queen's Knight is the one from b1 (the lesson's board after these moves is replayed from the start
+  // with Nbxd2 by the lesson gate), and the reply is Black's P-Q4.
+  { lesson: 'lasker-giuoco-piano', printed: '8. QKtxB           P-Q4', shown: '8. Nbxd2           d5', fen: 'r1bqk2r/pppp1ppp/2n2n2/8/2BPP3/5N2/PP1N1PPP/R2QK2R b KQkq - 0 8', uci: 'd7d5' },
+  { lesson: 'lasker-giuoco-piano', printed: 'KKtxP', shown: 'Nxd5', fen: 'r1bqk2r/ppp2ppp/2n2n2/3P4/2BP4/5N2/PP1N1PPP/R2QK2R b KQkq - 0 9', uci: 'f6d5' },
+  { lesson: 'lasker-caro-kann', printed: 'or KR3', shown: 'or Nh3', fen: 'rn1qkbnr/pp3ppp/2p1p3/3pP3/3P4/3Q4/PPP2PPP/RNB1K1NR w KQkq - 0 6', uci: 'g1h3' },
+  { lesson: 'lasker-caro-kann', printed: 'the Pawn at K3', shown: 'the Pawn at e6', fen: 'rn1qkbnr/pp2pppp/2p5/3pP3/3P4/3Q4/PPP2PPP/RNB1K1NR b KQkq - 0 5', uci: 'e7e6' },
+  { lesson: 'lasker-caro-kann', printed: 'to reach QB4', shown: 'to reach c5', fen: 'rn1qkbnr/pp3ppp/2p1p3/3pP3/3P4/3Q4/PPP1NPPP/RNB1K2R b KQkq - 1 6', uci: 'c6c5' },
 ];
 
 /** The position with the other side to move (a null move): to read a move named for the side that just moved. */
@@ -198,7 +237,7 @@ const cache = new WeakMap<Lesson, { lesson: Lesson; unresolved: Unresolved[]; pl
 export function modernLesson(lesson: Lesson): { lesson: Lesson; unresolved: Unresolved[]; placed: Placed[] } {
   const hit = cache.get(lesson);
   if (hit) return hit;
-  const dialect = lesson.sourceId.startsWith('capablanca') ? 'descriptive' : 'lasker';
+  const dialect = lesson.sourceId.startsWith('capablanca') || lesson.sourceId === 'lasker-chess-strategy-1915' ? 'descriptive' : 'lasker';
   const anchors = lesson.steps.flatMap((s) => (s.type === 'text' ? [] : [s.fen, ...('diagramFen' in s && typeof s.diagramFen === 'string' ? [s.diagramFen] : [])]));
   let line = new Map<number, Chess>([[0, fromFen(START)!]]);
   let cur = 0;
@@ -214,7 +253,7 @@ export function modernLesson(lesson: Lesson): { lesson: Lesson; unresolved: Unre
     let last = 0;
     let lastPlacedEnd: number | null = null;
     // "Qxe4 mate": where the book writes the word, the sign is not added as well.
-    const written = (san: string, f: Found) => (/^\s*(?:mate|checkmate)\b/i.test(text.slice(f.end)) ? san.replace(/[+#]$/, '') : san) + f.marks;
+    const written = (san: string, f: Found) => (/^\s*(?:mate|checkmate)\b/i.test(text.slice(f.end)) ? san.replace(/[+#]$/, '') : san) + f.marks + (f.tail ?? '');
     let lastTokenEnd: number | null = null;
     found.forEach((f) => {
       // In a move list ("(2) Rxe8+, Qg8;") a move is a game move, never a move named in a sentence.

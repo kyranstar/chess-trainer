@@ -1,0 +1,86 @@
+{
+  "id": "lasker-defender-forced-away",
+  "conceptId": "tactics.deflection",
+  "sourceId": "lasker-chess-strategy-1915",
+  "title": "When a defending piece is forced away by a threat",
+  "locator": "Part I, Chapter II “Hints for Beginners: Elementary Combinations”, Diagrams 7 and 8",
+  "revision": 1,
+  "estMinutes": 5,
+  "notationNote": "This 1915 translation uses descriptive notation. Files are named after the piece that starts on them and each side counts ranks from its own back rank, so P-K4 is e4 for White and e5 for Black. Kt is the knight, x is a capture, ch is check.",
+  "steps": [
+    {
+      "type": "board",
+      "fen": "8/6pk/bp5p/2pPn3/2P5/4N1B1/P6P/K7 b - - 0 1",
+      "diagram": 7,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "A second important case, in which our simple calculation is of no avail, occurs in a position where one of the defending pieces is forced away by a threat, the evasion of which is more important than the capture of the unit it defends."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "8/6pk/bp5p/2pP4/2n5/4N1B1/P6P/K7 w - - 0 2",
+      "diagram": 7,
+      "diagramFen": "8/6pk/bp5p/2pPn3/2P5/4N1B1/P6P/K7 b - - 0 1",
+      "afterDiagramMoves": [
+        "Nxc4"
+      ],
+      "orientation": "white",
+      "moves": [
+        "d5d6"
+      ],
+      "before": [
+        "In Diagram 7, for instance, Black may not play KtxP,"
+      ],
+      "after": [
+        "because White, by playing P-Q6, would force the Bishop to Kt4 or B1, to prevent the pawn from Queening and the Knight would be lost."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "2b1qr1k/4n1pp/pN6/2R1N3/2Q5/8/P5PP/6K1 w - - 0 1",
+      "diagram": 8,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "A further example of the same type is given in Diagram 8. Here a peculiar mating threat, which occurs not",
+        "infrequently in practical play, keeps the Black Queen tied to her KB2 and unavailable for the protection of the B at BI."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "2b1qr1k/4n1pp/pN6/2R1N3/2Q5/8/P5PP/6K1 w - - 0 1",
+      "diagram": 8,
+      "orientation": "white",
+      "moves": [
+        "b6c8",
+        "e7c8",
+        "c5c8",
+        "e8c8",
+        "e5f7",
+        "h8g8",
+        "f7h6",
+        "g8h8",
+        "c4g8",
+        "f8g8",
+        "h6f7"
+      ],
+      "before": [
+        "White wins as follows:"
+      ],
+      "after": [
+        "1. KtxB, KtxKt; 2. RxKt, QxR; 3. Kt-B7ch, K-Kt1; 4. Kt-R6 double ch, K-R1; 5 Q-Kt8ch, RxQ; 6. Kt-B7 mate."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

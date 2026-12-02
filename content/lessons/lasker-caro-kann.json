@@ -1,0 +1,117 @@
+{
+  "id": "lasker-caro-kann",
+  "conceptId": "opening.caro-kann-white",
+  "sourceId": "lasker-chess-strategy-1915",
+  "title": "The Caro-Kann Defence: White plays 3. e5",
+  "locator": "Part I, Chapter IV “The Opening”, A (1. P-K4): the Caro-Kann Defence, Diagram 28",
+  "revision": 1,
+  "estMinutes": 4,
+  "notationNote": "This 1915 translation uses descriptive notation. Files are named after the piece that starts on them and each side counts ranks from its own back rank, so P-K4 is e4 for White and e5 for Black, and B-B4 is Bc4 or Bf4 for White and Bc5 or Bf5 for Black. Kt is the knight, x is a capture, ch is check.",
+  "steps": [
+    {
+      "type": "board",
+      "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq - 0 3",
+      "diagram": 28,
+      "fromMoves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "As early as the third move, White has to take an important decision. Is he to play P-K5 and prevent the opening of",
+        "the K or Q file for a long time to come, or should he proceed to develop his pieces, and leave Black the option of anticipating the blocking of the centre by playing PxP himself?"
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "We will now leave the French defence and turn our attention to the Caro-Kann, of which the initial position was shown in Diagram 28. Here also we find two essentially different systems of development, according to whether White plays P-K5 or gives Black the option of exchanging pawns by 3. Kt-QB3. In the first case a very noticeable difference from the French defence is, that Black can bring out his Queen’s Bishop. Here the process of development may be:"
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "rn1qkbnr/pp2pppp/2p5/3pPb2/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4",
+      "fromMoves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "e5",
+        "Bf5"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "3. P-K5          B-B4 4. B-Q3          BxB"
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "rn1qkbnr/pp2pppp/2p3b1/3pP3/3P4/3B4/PPP2PPP/RNBQK1NR w KQkq - 3 5",
+      "fromMoves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "e5",
+        "Bf5",
+        "Bd3",
+        "Bg6"
+      ],
+      "orientation": "white",
+      "moves": [
+        "e5e6"
+      ],
+      "before": [
+        "Not B-Kt3,"
+      ],
+      "after": [
+        "because White could play P-K6! and paralyse the whole of Black’s game by preventing his playing the King’s Pawn."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "5. QxB          P-K3 6. Kt-K2 or KR3",
+        "Through this the move P-KB4, which fits into this pawn formation, is kept in reserve."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "rn1qkbnr/pp3ppp/2p1p3/3pP3/3P4/3Q4/PPP1NPPP/RNB1K2R b KQkq - 1 6",
+      "fromMoves": [
+        "e4",
+        "c6",
+        "d4",
+        "d5",
+        "e5",
+        "Bf5",
+        "Bd3",
+        "Bxd3",
+        "Qxd3",
+        "e6",
+        "Ne2"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "While White’s development is easy and natural, Black has difficulty in finding good places for his King’s side pieces. The game can proceed generally speaking on the lines of the French defence. Only Black can hardly attack White’s centre with P-B3, since the Pawn at K3 would be weak in the absence of the Queen’s Bishop. On the other hand, Black would be a move behind with an attack on the Queen’s side, since to reach QB4 his pawn would have made two moves instead of one as in the French defence. A certain compensation lies in the fact that White’s attacking King’s Bishop has been exchanged.",
+        "On the whole we can conclude that in the Caro-Kann defence White obtains a good game by 3. P-K5."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

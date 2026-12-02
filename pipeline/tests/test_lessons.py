@@ -191,3 +191,42 @@ def test_moves_as_good_as_the_text_move_are_recorded_and_a_mate_only_equals_a_ma
         assert [a["uci"] for a in sound_alternatives(two, chess.Move.from_uci("a1a8"), engine, 100.0)] == ["e1e8"]
         one = chess.Board("6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1")
         assert sound_alternatives(one, chess.Move.from_uci("e1e8"), engine, 100.0) == []
+
+
+# --- lessons from Chess Strategy (1915): boards captioned "Diag. N", often inside a sentence ---
+
+STRATEGY = [l for l in lessons if l["sourceId"] == "lasker-chess-strategy-1915"]
+
+
+@needs_texts
+def test_the_1915_diagrams_are_read_and_the_1918_captions_still_are():
+    text = source_text(sources["lasker-chess-strategy-1915"])
+    assert lasker_diagram(text, 79) == "2rk4/8/2PK4/8/8/8/2R5/8"
+    # captioned "Diagram 19." in full
+    assert lasker_diagram(text, 19) == "rnbqkbnr/ppp2ppp/8/3p4/3pP3/2P5/PP3PPP/RNBQKBNR"
+    old = source_text(sources["lasker-chess-and-checkers-1918"])
+    # captioned "DIAGRAM  58." with two spaces
+    assert lasker_diagram(old, 58) == "3r2k1/p4pqp/1p4p1/2p1R3/8/P3Q3/1PP1KPPP/8"
+    assert lasker_diagram(old, 15) == "8/4k3/8/5K2/4P3/8/8/8"
+
+
+@needs_texts
+def test_strategy_lessons_exist_and_a_board_that_differs_from_the_diagram_is_rejected():
+    assert STRATEGY
+    bad = copy.deepcopy(by_id["lasker-rook-endings"])
+    step = next(s for s in bad["steps"] if s["type"] == "try" and s.get("diagram") == 79)
+    step["fen"] = step["fen"].replace("2rk4", "1r1k4", 1)
+    with pytest.raises(LessonError, match="source diagram 79"):
+        validate_lesson(bad, sources, engine=None)
+
+
+@needs_texts
+def test_a_sentence_is_never_joined_across_a_diagram():
+    """In the 1915 e-text a board often stands inside a sentence. Its two halves are two runs of
+    the source; put together they are not, and the gate says so."""
+    bad = copy.deepcopy(by_id["lasker-mobility"])
+    step = next(s for s in bad["steps"] if s["type"] == "text" and any(p.startswith("In Diagram 13") for p in s["paragraphs"]))
+    i = next(i for i, p in enumerate(step["paragraphs"]) if p.startswith("In Diagram 13"))
+    step["paragraphs"][i:i + 2] = [step["paragraphs"][i] + " " + step["paragraphs"][i + 1]]
+    with pytest.raises(LessonError, match="not verbatim"):
+        validate_lesson(bad, sources, engine=None)

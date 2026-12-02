@@ -1,0 +1,85 @@
+{
+  "id": "lasker-pawn-weaknesses",
+  "conceptId": "positional.pawn-structure",
+  "sourceId": "lasker-chess-and-checkers-1918",
+  "title": "Pawn moves in the middle game: weak squares and the backward Pawn",
+  "locator": "Part I, section “Special Terms” (Double, Passed, Isolated and Backward Pawn); Part III, section “The Middle Game”, Diagrams 58, 60 and 61",
+  "revision": 1,
+  "estMinutes": 9,
+  "notationNote": "This 1918 text writes Kt for the knight and names the piece and its target square: Kt-d5 is today's Nd5, P-e4 is e4.",
+  "steps": [
+    {
+      "type": "text",
+      "paragraphs": [
+        "Two Pawns of the same player standing in one file are called a double Pawn. Three Pawns in one file are called a triple Pawn.",
+        "A Pawn whose advance to the eighth rank is not blocked by an opposing Pawn in the same file and who does not have to pass one on an adjoining file is called a passed Pawn.",
+        "A Pawn is called isolated if there are no Pawns of the same player on the adjoining files.",
+        "A Pawn is called backward if he cannot advance far enough to be protected by fellow Pawns in an adjoining file."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The most difficult problem in the conduct of the middle-game is the timely maneuvering with the Pawns. Although it is impossible to give a general rule which will apply to all cases it is a good principle to avoid Pawn moves in the middle- game just as carefully as in the opening, at least in the early stages of the middle-game. In the opening the argument against Pawn moves was the time loss connected with them from the point of view of development. In the middle-game it is mainly the weakness created by the Pawn move on the squares which were protected by the Pawn before he advanced. A square may be termed \"weak\" if it can be safely occupied by men which help the opponent in his attack, and this is generally possible if the square in question cannot any longer be defended by a Pawn.",
+        "It is less apparent why a Pawn move should create a weakness if a center-Pawn or a Pawn on the Queen's wing is concerned. In the latter case, the possibility of deriving an advantage during the middle-game is rare, indeed; but the weakness produced by the Pawn moves invariably shows itself in the ending."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "3r2k1/p4pqp/1p4p1/2p1R3/8/P3Q3/1PP1KPPP/8 w - - 0 1",
+      "diagram": 58,
+      "orientation": "white"
+    },
+    {
+      "type": "try",
+      "fen": "3r2k1/p4pqp/1p4p1/2p1R3/8/P3Q3/1PP1KPPP/8 w - - 0 1",
+      "diagram": 58,
+      "orientation": "white",
+      "moves": [
+        "e5e8"
+      ],
+      "before": [
+        "In the position of Diagram 58 for instance, White wins on account of the weakness of the squares a6, c6, d5 and b5 from which his King can attack the Black Pawns as soon as the Queen and the Rook are exchanged."
+      ],
+      "after": [
+        "The following play may ensue: (1) R-e8, Rxe8; (2) Qxe8, Q-f8; (3) Qxf8 , Kxf8; (4) K-d3, K-e7; (5) K-c4, K-d7; (6) K-b5, K-c7; (7) K-a6, K-b8; (8) P-a4, K-a8; (9) P-a5, Pxa5; (10) Kxa5 and wins the c-Pawn. Or: (5) ..., P-a6; (6) K-d5, K-d7."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "For the time being Black has the opposition so that White's King cannot advance any further; but White has so many more Pawn moves at his disposal than Black that the latter is soon forced to move his King allowing White to break in with his King at one or the other side. For instance: (7) P-a4, P-a5; (8) P-f4, P-f6; (9) P-g4, P-h6; (10) P-h3, P-g5; (11) P-f5; King moves, and White wins either the f-Pawn or the b-Pawn.",
+        "This example brings out another reason why it is advantageous to keep the Pawns of the wings back. In the ending positions frequently arise in which it is important to have some moves to spare in order to be able to maintain the opposition of Kings; and the player whose Pawns are farther back naturally has more spare moves."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1bqkbnr/pppp1ppp/8/8/3QP3/8/PPP2PPP/RNB1KB1R b KQkq - 0 1",
+      "diagram": 60,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "A disadvantage due to Pawn moves which up to now has not yet been discussed is the weakness of so-called \"backward Pawns.\" A backward Pawn is one whose adjoining kindred Pawns have advanced while he is unable himself to advance far enough to obtain their protection from a frontal or diagonal attack. In the position of Diagram 60, for instance, Black would make his Queen's Pawn backward if he played P-c5; for if White handles the game right Black will never be able to advance the Queen's Pawn beyond d6, making him an easy mark for an attack in the d-file or in the diagonal h2-b8, and also hampering the mobility of Black's pieces in the center. The correct way for White to arrange his men would be to play P-c4 and after the development of the minor pieces to double the Rooks in the d-file. White's Queen's Bishop will be placed best on f4 from where he helps pressing on d6."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r2q1rk1/pbp2ppp/3b4/2p5/4N3/4B3/PPP1QPPP/R3R1K1 w - - 0 1",
+      "diagram": 61,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Diagram 61 shows a position which occurred in one of the match games played between Emanuel Lasker and S. Tarrasch for the World's Championship in 1908, and which furnishes a good illustration of the difficulties arising from a backward Pawn. The game proceeded as follows: (1) Ktxd6, Pxd6; (2) Ra1-d1, Q-f6; (3) P-c4, Rf8-e8; (4) Q-g4 (threatening Q-d7) B-c6; (5) R-e2; R-e4; (6) Q-g3, Q-e6 (threatening R-g4); (7) P-h3, R-d8. Black cannot protect the Pawn d6 as many times as White can attack him. It looks as if he could have taken the Pawn c4 with his Queen, but he was probably afraid of the weakness White would have provoked with B-h6, (8) Re2-d2, Re4-e5; (9) B-h6 ! Black cannot take the Bishop on account of Qxe5. (9) ..., Q-g6; (10) B-f4 and wins, as the Pawn d6 as well as the Pawn c5 are doomed."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

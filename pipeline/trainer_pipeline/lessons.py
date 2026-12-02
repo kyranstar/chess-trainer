@@ -60,11 +60,14 @@ def source_text(source: dict) -> str:
 
 
 def lasker_diagram(text: str, number: int) -> str:
-    """Board part of the FEN for 'DIAGRAM <n>' in the Gutenberg e-text of Lasker (1918).
+    """Board part of the FEN for diagram <n> in the Gutenberg e-texts of Edward Lasker's two
+    books: 'DIAGRAM <n>' in Chess and Checkers (1918), 'Diag. <n>' in Chess Strategy (1915).
 
-    The e-text draws boards in ASCII with ^ for White and # for Black; the caption follows
-    the board."""
-    m = re.search(rf"^\s*DIAGRAM {number}\.?\s*$", text, re.M)
+    Both e-texts draw boards in ASCII with ^ for White and # for Black; the caption follows
+    the board on a line of its own."""
+    # The 1915 caption is matched only where it stands indented on its own line, so that a line of
+    # running text that happens to end "... Diagram 58." is never taken for a caption.
+    m = re.search(rf"^\s*DIAGRAM +{number}\.?\s*$|^[ \t]{{8,}}(?:Diag\.|Diagram) +{number}\.?[ \t]*\r?$", text, re.M)
     if not m:
         raise LessonError(f"DIAGRAM {number} not found")
     rows = re.findall(r"^\s*([1-8]) \|(.*)\|\s*$", text[: m.start()], re.M)[-8:]

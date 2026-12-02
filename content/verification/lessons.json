@@ -125,6 +125,28 @@
       "tries": []
     },
     {
+      "lesson": "lasker-caro-kann",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 6,
+          "fen": "rn1qkbnr/pp2pppp/2p3b1/3pP3/3P4/3B4/PPP2PPP/RNBQK1NR w KQkq - 3 5",
+          "move": "e5e6",
+          "san": "e6",
+          "engineBest": "e5e6",
+          "bestWinPct": 60.8,
+          "moveWinPct": 61.5,
+          "alternatives": [
+            {
+              "uci": "d3g6",
+              "san": "Bxg6",
+              "winPct": 62.5
+            }
+          ]
+        }
+      ]
+    },
+    {
       "lesson": "lasker-checkmate",
       "revision": 2,
       "tries": [
@@ -203,6 +225,176 @@
       ]
     },
     {
+      "lesson": "lasker-defender-forced-away",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 3,
+          "fen": "8/6pk/bp5p/2pP4/2n5/4N1B1/P6P/K7 w - - 0 2",
+          "move": "d5d6",
+          "san": "d6",
+          "engineBest": "d5d6",
+          "bestWinPct": 76.7,
+          "moveWinPct": 82.2,
+          "alternatives": []
+        },
+        {
+          "step": 6,
+          "fen": "2b1qr1k/4n1pp/pN6/2R1N3/2Q5/8/P5PP/6K1 w - - 0 1",
+          "move": "b6c8",
+          "san": "Nxc8",
+          "engineBest": "b6c8",
+          "bestWinPct": 89.1,
+          "moveWinPct": 89.6,
+          "alternatives": []
+        },
+        {
+          "step": 6,
+          "fen": "2n1qr1k/6pp/p7/2R1N3/2Q5/8/P5PP/6K1 w - - 0 2",
+          "move": "c5c8",
+          "san": "Rxc8",
+          "engineBest": "e5f7",
+          "bestWinPct": 96.6,
+          "moveWinPct": 96.8,
+          "alternatives": [
+            {
+              "uci": "e5f7",
+              "san": "Nf7+",
+              "winPct": 96.8
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "fen": "2q2r1k/6pp/p7/4N3/2Q5/8/P5PP/6K1 w - - 0 3",
+          "move": "e5f7",
+          "san": "Nf7+",
+          "engineBest": "e5f7",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": []
+        },
+        {
+          "step": 6,
+          "fen": "2q2rk1/5Npp/p7/8/2Q5/8/P5PP/6K1 w - - 2 4",
+          "move": "f7h6",
+          "san": "Nh6+",
+          "engineBest": "f7h6",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": []
+        },
+        {
+          "step": 6,
+          "fen": "2q2r1k/6pp/p6N/8/2Q5/8/P5PP/6K1 w - - 4 5",
+          "move": "c4g8",
+          "san": "Qg8+",
+          "engineBest": "c4g8",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": [
+            {
+              "uci": "h6f7",
+              "san": "Nf7+",
+              "winPct": 100.0
+            }
+          ]
+        },
+        {
+          "step": 6,
+          "fen": "2q3rk/6pp/p6N/8/8/8/P5PP/6K1 w - - 0 6",
+          "move": "h6f7",
+          "san": "Nf7#",
+          "engineBest": "h6f7",
+          "bestWinPct": 100.0,
+          "moveWinPct": 100.0,
+          "alternatives": []
+        }
+      ]
+    },
+    {
+      "lesson": "lasker-defender-removed",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 3,
+          "fen": "2r2rk1/p4ppp/1pbR4/2p5/4n3/1BP2N2/1P3PPP/4R1K1 w - - 0 2",
+          "move": "d6c6",
+          "san": "Rxc6",
+          "engineBest": "d6c6",
+          "bestWinPct": 60.3,
+          "moveWinPct": 59.5,
+          "alternatives": []
+        },
+        {
+          "step": 3,
+          "fen": "5rk1/p4ppp/1pr5/2p5/4n3/1BP2N2/1P3PPP/4R1K1 w - - 0 3",
+          "move": "e1e4",
+          "san": "Rxe4",
+          "engineBest": "e1e4",
+          "bestWinPct": 59.1,
+          "moveWinPct": 58.1,
+          "alternatives": [
+            {
+              "uci": "b3d5",
+              "san": "Bd5",
+              "winPct": 55.7
+            }
+          ]
+        },
+        {
+          "step": 4,
+          "fen": "2r2rk1/p4ppp/1p1R1n2/2p5/4b3/1BP2N2/1P3PPP/4R1K1 w - - 0 2",
+          "move": "d6f6",
+          "san": "Rxf6",
+          "engineBest": "d6f6",
+          "bestWinPct": 67.0,
+          "moveWinPct": 67.3,
+          "alternatives": []
+        },
+        {
+          "step": 4,
+          "fen": "2r2rk1/p4ppp/1p3R2/2p5/8/1BP2b2/1P3PPP/4R1K1 w - - 0 3",
+          "move": "f6f3",
+          "san": "Rxf3",
+          "engineBest": "f6f3",
+          "bestWinPct": 88.0,
+          "moveWinPct": 88.1,
+          "alternatives": []
+        },
+        {
+          "step": 7,
+          "fen": "8/pkNn2pp/1p6/8/5B2/P1P2PP1/b6P/6K1 b - - 0 1",
+          "move": "g7g5",
+          "san": "g5",
+          "engineBest": "g7g5",
+          "bestWinPct": 80.4,
+          "moveWinPct": 82.3,
+          "alternatives": []
+        },
+        {
+          "step": 7,
+          "fen": "8/pkNn3p/1p1B4/6p1/8/P1P2PP1/b6P/6K1 b - - 1 2",
+          "move": "b7c6",
+          "san": "Kc6",
+          "engineBest": "b7c6",
+          "bestWinPct": 83.0,
+          "moveWinPct": 83.8,
+          "alternatives": []
+        },
+        {
+          "step": 7,
+          "fen": "4N3/p2n3p/1pkB4/6p1/8/P1P2PP1/b6P/6K1 b - - 3 3",
+          "move": "a2f7",
+          "san": "Bf7",
+          "engineBest": "a2f7",
+          "bestWinPct": 87.3,
+          "moveWinPct": 87.8,
+          "alternatives": []
+        }
+      ]
+    },
+    {
       "lesson": "lasker-double-attack",
       "revision": 2,
       "tries": [
@@ -271,6 +463,11 @@
     {
       "lesson": "lasker-exchange-when-ahead",
       "revision": 2,
+      "tries": []
+    },
+    {
+      "lesson": "lasker-giuoco-piano",
+      "revision": 1,
       "tries": []
     },
     {
@@ -416,6 +613,11 @@
           "alternatives": []
         }
       ]
+    },
+    {
+      "lesson": "lasker-mobility",
+      "revision": 1,
+      "tries": []
     },
     {
       "lesson": "lasker-moves-of-the-men",
@@ -602,6 +804,22 @@
       "tries": []
     },
     {
+      "lesson": "lasker-pawn-weaknesses",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 4,
+          "fen": "3r2k1/p4pqp/1p4p1/2p1R3/8/P3Q3/1PP1KPPP/8 w - - 0 1",
+          "move": "e5e8",
+          "san": "Re8+",
+          "engineBest": "e5e8",
+          "bestWinPct": 81.6,
+          "moveWinPct": 81.7,
+          "alternatives": []
+        }
+      ]
+    },
+    {
       "lesson": "lasker-pin",
       "revision": 2,
       "tries": [
@@ -715,6 +933,58 @@
               "uci": "d7h7",
               "san": "Qh7",
               "winPct": 100.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson": "lasker-rook-endings",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 7,
+          "fen": "2rk4/8/2PK4/8/8/8/2R5/8 b - - 0 1",
+          "move": "c8c7",
+          "san": "Rc7",
+          "engineBest": "c8c7",
+          "bestWinPct": 50.0,
+          "moveWinPct": 50.0,
+          "alternatives": []
+        },
+        {
+          "step": 7,
+          "fen": "3k4/2r5/2PK4/8/8/8/6R1/8 b - - 2 2",
+          "move": "c7d7",
+          "san": "Rd7+",
+          "engineBest": "c7d7",
+          "bestWinPct": 50.0,
+          "moveWinPct": 50.0,
+          "alternatives": []
+        },
+        {
+          "step": 11,
+          "fen": "2K5/3P3R/2k5/3r4/6p1/7p/8/8 b - - 0 1",
+          "move": "d5d7",
+          "san": "Rxd7",
+          "engineBest": "d5d7",
+          "bestWinPct": 76.2,
+          "moveWinPct": 76.0,
+          "alternatives": []
+        },
+        {
+          "step": 11,
+          "fen": "2K5/3R4/2k5/8/6p1/7p/8/8 b - - 0 2",
+          "move": "g4g3",
+          "san": "g3",
+          "engineBest": "h3h2",
+          "bestWinPct": 77.6,
+          "moveWinPct": 73.4,
+          "alternatives": [
+            {
+              "uci": "h3h2",
+              "san": "h2",
+              "winPct": 77.2
             }
           ]
         }
