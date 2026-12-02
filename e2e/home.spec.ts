@@ -137,3 +137,36 @@ test('Course is Learn and Practice in one screen, with three tabs; Progress open
   await page.getByTestId('stats-back').click();
   await expect(page.getByTestId('progress-overview')).toBeVisible();
 });
+
+test('the Practice page is one filled block and groups that fold; All statistics is an index with a number a line (ADR-075)', async ({ page }) => {
+  await openApp(page, '#/practice');
+  const screen = page.viewportSize()!.height;
+  // One filled block with the one button; what is due beside it; everything else folded but the first group.
+  await expect(page.locator('.hero')).toHaveCount(1);
+  await expect(page.locator('.hero').getByTestId('practice-mix')).toHaveText('Just practise');
+  await expect(page.getByTestId('practice-review')).toContainText('0 due now');
+  const groups = page.getByTestId('practice-group');
+  await expect(groups).toHaveCount(4);
+  expect(await groups.evaluateAll((els) => els.map((e) => `${e.getAttribute('data-group')}:${(e as HTMLDetailsElement).open}`))).toEqual(['From your own games:true', 'Tactics by topic:false', 'Openings:false', 'Endgames:false']);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThan(1.5 * screen);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // A folded group opens, and its rows go where they went.
+  await expect(page.getByTestId('practice-mate.in-one')).toBeHidden();
+  await groups.nth(1).locator('summary').click();
+  await page.getByTestId('practice-mate.in-one').click();
+  await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
+  await solvePuzzle(page);
+
+  // All statistics: the measure that now has something in it is one line with its number; its chart is on its own page.
+  await page.goto('./#/progress/all');
+  const card = page.getByTestId('card-unseen');
+  await expect(card).toContainText('New puzzles');
+  await expect(card.locator('.pcard-value')).toHaveText('100%solved');
+  await expect(card.locator('.pcard-sub')).toContainText('1 of 1 new puzzles');
+  await expect(card.locator('svg')).toBeHidden();
+  const box = (await card.boundingBox())!;
+  expect(box.height).toBeLessThan(90);
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await card.click();
+  await expect(page.locator('.page svg').first()).toBeVisible();
+});

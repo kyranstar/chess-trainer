@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { currentRole } from '../account/role';
 import { go, href, type Route } from '../app/router';
 import { type Learner, useDb, useDueReviews, useNow, usePack, usePool } from '../app/store';
@@ -73,66 +73,68 @@ export function PracticeHome({ learner }: { learner: Learner }) {
     return [n === 0 ? '' : `${k} of ${n} solved first try`, left < 50 ? `${left} unseen left` : ''].filter(Boolean).join('; ');
   };
 
+  // The Practice page (ADR-075): one filled block for the one thing to do (a mix the app picks),
+  // what is due as a chip beside it, and everything else in groups that fold like Course's.
+  // It was 28 links down 3.7 screens. Nothing was taken away.
+  const group = (name: string, count: string, open: boolean, body: ReactNode) => (
+    <details className="concept-group" data-testid="practice-group" data-group={name} open={open}>
+      <summary><h2>{name}</h2><span className="group-count">{count}</span></summary>
+      {body}
+    </details>
+  );
+  const ownGames = !(games && games.length === 0);
   return (
-    <div className="page" data-testid="practice-home">
+    <div className="page course practice" data-testid="practice-home">
       <a className="back" href={href('learn')}>Course</a>
       <h1>Practice</h1>
       {pack?.state !== 'installed' && <p className="note">The practice positions are not installed on this device yet. Connect once to download them.</p>}
-      <div className="actions">
-        <a className="button primary big" data-testid="practice-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
-      </div>
-      <p className="muted small">The app picks: what is due again, {games && games.length === 0 ? '' : 'your own games, '}new positions. Or choose below.</p>
+      <section className="hero up-next">
+        <div className="up-next-text">
+          <p className="hero-kicker">The app picks</p>
+          <h2>A mix</h2>
+          <p className="hero-line">What is due again, {ownGames ? 'your own games, ' : ''}new positions.</p>
+        </div>
+        <a className="hero-go" data-testid="practice-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
+      </section>
+      <a className="practice-due" data-testid="practice-review" href={href('practice/run', { mode: 'review' })}>
+        <span className="concept-name">Review what is due</span>
+        <span className="concept-meta"><strong>{due.length}</strong> due now, {learner.reviews.length} in the queue</span>
+      </a>
 
-      {games && games.length === 0 ? (
+      {!ownGames ? (
         // No games on the device: one row saying how they get here, in place of three with nothing behind them (ADR-066).
-        username !== undefined && (
-          <section className="concept-group">
-            <h2>From your own games</h2>
-            <ul className="concept-list">
-              {username ? (
-                <li><span className="concept-row" data-testid="practice-games-wait"><span className="concept-name">Your games are being read</span><span className="concept-meta">Positions from them are asked here once they have been looked at</span></span></li>
-              ) : (
-                <li>
-                  <a href={href(currentRole() === 'local' ? 'progress/more/data' : 'account')} data-testid="practice-link-games">
-                    <span className="concept-name">Practise from your own games</span>
-                    <span className="concept-meta">Link Chess.com and positions from your games are asked here</span>
-                  </a>
-                </li>
-              )}
-            </ul>
-          </section>
-        )
-      ) : (
-      <section className="concept-group">
-        <h2>From your own games</h2>
-        <ul className="concept-list">
-          {row('move', 'Your move', games === undefined ? 'Loading' : `Ordinary positions from your games: play your move, see what it allows. ${moveCount} position${moveCount === 1 ? '' : 's'}`, { mode: 'move' })}
+        username !== undefined && group('From your own games', '', true, (
+          <ul className="course-list">
+            {username ? (
+              <li><span className="concept-row" data-testid="practice-games-wait"><span className="concept-name">Your games are being read</span><span className="concept-meta">Positions from them are asked here once they have been looked at</span></span></li>
+            ) : (
+              <li>
+                <a href={href(currentRole() === 'local' ? 'progress/more/data' : 'account')} data-testid="practice-link-games">
+                  <span className="concept-name">Practise from your own games</span>
+                  <span className="concept-meta">Link Chess.com and positions from your games are asked here</span>
+                </a>
+              </li>
+            )}
+          </ul>
+        ))
+      ) : group('From your own games', '3 kinds', true, (
+        <ul className="course-list">
+          {row('move', 'Your move', games === undefined ? 'Loading' : `Play your move, see what it allows. ${moveCount} position${moveCount === 1 ? '' : 's'}`, { mode: 'move' })}
           {row('sense', 'Is it safe? Is there something to win?', senseLeft === null ? 'Loading' : senseLeft > 0 ? `${senseLeft} unseen with something in them, mixed with as many that have nothing` : 'Appears once your games have been fetched and analysed', { mode: 'sense' })}
           {row('own', 'Find the move you missed', games === undefined ? 'Loading' : games.length > 0 ? `${ownDrills} position${ownDrills === 1 ? '' : 's'} where one move was clearly best` : 'Appears once your games have been fetched and analysed', { mode: 'own' })}
         </ul>
-      </section>
-      )}
+      ))}
 
-      <section className="concept-group">
-        <h2>Missed before</h2>
-        <ul className="concept-list">
-          {row('review', 'Review what is due', `${due.length} due now, ${learner.reviews.length} in the queue`, { mode: 'review' })}
-        </ul>
-      </section>
-
-      <section className="concept-group">
-        <h2>Tactics by topic</h2>
-        <ul className="concept-list">
+      {group('Tactics by topic', `${tactical.length + 1} topics`, false, (
+        <ul className="course-list">
           {tactical.map((s) => row(s.concept.id, s.concept.title, metaFor(s.concept.id, s.evidence.n, s.evidence.successes), { concept: s.concept.id }))}
+          {row('theme-long', 'Three-move solutions', THEMES.long?.description ?? '', { theme: 'long' })}
         </ul>
-      </section>
+      ))}
 
-      <section className="concept-group">
-        <h2>Opening tactics</h2>
-        <ul className="concept-list">
+      {group('Openings', `${openings.length + 1}`, false, (
+        <ul className="course-list">
           {openings.map((s) => row(s.concept.id, `Tactics from the ${OPENING_NAMES[conceptOpenings(s.concept)[0]!] ?? s.concept.title}`, metaFor(s.concept.id, s.evidence.n, s.evidence.successes), { concept: s.concept.id }))}
-        </ul>
-        <ul className="concept-list">
           <li>
             <a href={href('practice/openings')} data-testid="practice-openings">
               <span className="concept-name">Opening repertoire</span>
@@ -140,24 +142,14 @@ export function PracticeHome({ learner }: { learner: Learner }) {
             </a>
           </li>
         </ul>
-      </section>
+      ))}
 
-      <section className="concept-group">
-        <h2>Endgames</h2>
-        <ul className="concept-list">
+      {group('Endgames', `${endgames.length + 1}`, false, (
+        <ul className="course-list">
           {endgames.map((s) => row(s.concept.id, s.concept.title, metaFor(s.concept.id, s.evidence.n, s.evidence.successes), { concept: s.concept.id }))}
-        </ul>
-        <ul className="concept-list">
           {row('kpk', 'King and pawn against king', `Win it or hold it against perfect play. ${KPK_DRILLS.win.length + KPK_DRILLS.hold.length - kpkSeen} unseen starts`, { mode: 'kpk' })}
         </ul>
-      </section>
-
-      <section className="concept-group">
-        <h2>Calculation</h2>
-        <ul className="concept-list">
-          {row('theme-long', 'Three-move solutions', THEMES.long?.description ?? '', { theme: 'long' })}
-        </ul>
-      </section>
+      ))}
     </div>
   );
 }

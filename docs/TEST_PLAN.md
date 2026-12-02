@@ -47,6 +47,7 @@
 - A further question, the mix, and the clock left unused (ADR-072): `src/learn/stepsProgress.test.ts` (the question opens at 8 right of the last 10 for each of the four), `src/games/games.test.ts` (the median clock left over the newest games of one time control), `e2e/steps.spec.ts` (how far the question is; asked and checked once open; the mix after a minute).
 - One clock for several positions, and the steps on "Your move" (ADR-073): `src/schedule/pace.test.ts` (where a run begins, the shared clock, a stale run, stepped answers out of the counts), `e2e/games.spec.ts` (a run of three on one clock; the two looking steps on an untimed position and "Now your move").
 - Missed moves in the day's practice (ADR-074): `e2e/games.spec.ts` (the practice part's own-game turns reach a missed move, which is answered and recorded with the day), `src/schedule/mix.test.ts` (the mix's shares follow its weights).
+- Practice and All statistics in the new layout (ADR-075): `e2e/home.spec.ts` (one filled block, the due line, four folding groups, under 1.5 screens; a measure as one line with its number and no chart, opening its own page).
 
 ## Cost/security
 - Network capture verifies no personal data uploaded in local-only mode. No third-party credential collection, logs sanitized, HTTPS for static hosting.

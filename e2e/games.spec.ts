@@ -33,8 +33,11 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await expect(page.getByTestId('games-count')).toHaveText('6 games on this device, 6 analysed.', { timeout: 120_000 });
 
   // The overview (ADR-061): one thing to do, the latest rated rapid games, cards for the rapid games.
-  await page.goto('./#/progress/all');
+  await page.goto('./#/progress');
   await expect(page.getByTestId('next-up')).toBeVisible();
+  // All statistics is an index (ADR-075): the same measures, one line each; "Next up" is not repeated there.
+  await page.goto('./#/progress/all');
+  await expect(page.getByTestId('next-up')).toHaveCount(0);
   await expect(page.getByTestId('recent-games').getByTestId('game-row')).toHaveCount(3);
   await expect(page.getByTestId('recent-games')).toContainText('All 4 games');
   await expect(page.getByTestId('card-early')).toContainText('of 4');

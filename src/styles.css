@@ -1129,3 +1129,39 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .clock-line span { font-size: 0.9rem; color: var(--muted); }
 /* One clock for several positions (ADR-073): the announcement says how many, or which one this is. */
 .clock-splash-bank { position: relative; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.02em; }
+
+/* All statistics as an index (ADR-075): a measure is one line, its number on the right in the
+   colour of what it is about, its chart on its own page. */
+.progress.is-index { gap: 0.9rem; }
+.progress.is-index .psec { margin-top: 0; gap: 0; background: var(--surface); border-radius: 16px; overflow: hidden; }
+.progress.is-index .psec-title { margin: 0; padding: 0.75rem 1rem 0.55rem; }
+.progress.is-index .psec .pcard:not(.is-list) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; row-gap: 0.1rem; align-items: baseline; padding: 0.6rem 1rem 0.65rem; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
+.progress.is-index .psec .pcard-head { grid-column: 1; grid-row: 1; min-width: 0; }
+.progress.is-index .psec .pcard-head .chev { display: none; }
+.progress.is-index .psec .pcard-title { font-size: 0.95rem; font-weight: 400; color: var(--ink); }
+.progress.is-index .psec .pcard-value { grid-column: 2; grid-row: 1; justify-content: flex-end; text-align: right; max-width: 13rem; gap: 0.3rem; }
+.progress.is-index .psec .pcard-value strong, .progress.is-index .psec .pcard-value strong.pcard-mid { font-size: 1.05rem; line-height: 1.25; }
+.progress.is-index .psec .pcard-unit { font-size: 0.82rem; font-weight: 400; }
+.progress.is-index .psec .pcard-sub, .progress.is-index .psec .deep-hook { grid-column: 1 / -1; font-size: 0.8rem; line-height: 1.35; color: var(--muted); }
+.progress.is-index .deep-hook strong { color: var(--games-ink); font-weight: 700; }
+.progress.is-index .psec .pcard:not(.is-list) > :not(.pcard-head):not(.pcard-value):not(.pcard-sub):not(.deep-hook):not(.pcard-empty) { display: none; }
+.progress.is-index .pcard.is-list { border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: transparent; }
+.progress.is-index .psec .pcard-empty { grid-column: 1 / -1; font-size: 0.85rem; padding: 0; }
+.progress.is-index .deep-tiles { gap: 0; }
+.progress.is-index .psec.is-games .pcard-value strong { color: var(--games-ink); }
+.progress.is-index .psec.is-training .pcard-value strong { color: var(--level-ink); }
+.progress.is-index .psec.is-learning .pcard-value strong { color: var(--course-ink); }
+.progress.is-index .psec .rowlist { border: 0; border-radius: 0; border-top: 1px solid var(--rule); background: transparent; }
+.progress.is-index .rowlist a { font-weight: 400; font-size: 0.95rem; min-height: 2.75rem; padding: 0.5rem 1rem; }
+
+/* The Practice page (ADR-075): Course's folding groups, a chip for what is due. */
+.page.practice .practice-due { display: flex; flex-direction: column; gap: 0.1rem; min-height: 2.9rem; padding: 0.65rem 1rem; border-radius: 16px; background: var(--streak-soft); color: var(--streak-ink); text-decoration: none; }
+.page.practice .practice-due .concept-name { font-weight: 600; font-size: 0.95rem; }
+.page.practice .practice-due .concept-meta { font-size: 0.82rem; color: var(--streak-ink); }
+.page.practice .practice-due strong { font-weight: 700; }
+.page.practice .course-list a, .page.practice .course-list .concept-row { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1rem; }
+.page.practice .course-list .concept-row { display: flex; min-height: 2.9rem; padding: 0.4rem 1rem; }
+.page.practice .course-list .concept-name { flex: none; }
+.page.practice .course-list .concept-meta { font-size: 0.8rem; line-height: 1.35; color: var(--muted); }
+.page.practice .course-list .concept-meta:empty { display: none; }
+.page.practice .group-count { width: auto; white-space: nowrap; }

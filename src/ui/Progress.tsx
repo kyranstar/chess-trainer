@@ -82,9 +82,9 @@ function Card({ id, testid, title, value, sub, range, provisional, children, emp
   );
 }
 
-function Section({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
+function Section({ title, meta, tone, children }: { title: string; meta?: string; /** Whose numbers these are: each kind has its colour (ADR-069). */ tone?: 'games' | 'training' | 'learning'; children: ReactNode }) {
   return (
-    <section className="psec">
+    <section className={`psec${tone ? ` is-${tone}` : ''}`}>
       <h2 className="psec-title">{title}{meta && <span className="psec-meta">{meta}</span>}</h2>
       {children}
     </section>
@@ -214,25 +214,25 @@ export function ProgressAll({ learner }: { learner: Learner }) {
   const { games, rows, tIdx, now, withdrawn } = useProgress(learner);
   const db = useDb();
   const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
-  const due = useDueReviews(learner.reviews, now);
-  const dueFromGames = due.filter((r) => r.itemId.startsWith('pos:') || r.itemId.startsWith('game:')).length;
   // A card is shown once it has something in it (ADR-066): nobody is met by a page of "none yet".
   // A position opened and left unanswered is not practice: it must not swap the starting card for empty headings.
   const answered = learner.attempts.filter((a) => a.outcome !== 'skipped');
   const practised = answered.length > 0 || learner.events.length > 0;
   const trained = answered.some((a) => a.exerciseKind === 'sense' || a.exerciseKind === 'own-move' || a.exerciseKind === 'puzzle');
   return (
-    <div className="page progress" data-testid="progress-home">
+    // An index (ADR-075): each measure is one line with its number, coloured by what it is about;
+    // its chart is on its own page, one tap away. It was eleven cards with a chart each, 6.6
+    // screens long. "Next up" is on the overview and is not repeated here.
+    <div className="page progress is-index" data-testid="progress-home">
       <a className="back" data-testid="stats-back" href={href('progress')}>Progress</a>
       <h1>All statistics</h1>
       {learner.ready && !practised && <StartCard />}
-      {games && games.length > 0 && <NextUp rows={rows} dueFromGames={dueFromGames} />}
       {games && games.length > 0 && <RecentGames rows={rows} />}
       {games && games.length === 0 && (isAdminLike()
         ? <GameCards sinceDate={undefined} periodLabel="all time" period="all" />
         : username !== undefined && <GamesRow linked={!!username} />)}
       {rows.length > 0 && (
-        <Section title="In your games" meta={`${rows.length} rated rapid`}>
+        <Section title="In your games" meta={`${rows.length} rated rapid`} tone="games">
           <EarlyCard rows={rows} tIdx={tIdx} />
           <RatingCard rows={rows} tIdx={tIdx} />
           <MistakesCard rows={rows} tIdx={tIdx} />
@@ -241,12 +241,12 @@ export function ProgressAll({ learner }: { learner: Learner }) {
         </Section>
       )}
       {rows.length > 0 && (
-        <Section title="Deep dive" meta="Openings, tactics, strategy">
+        <Section title="Deep dive" meta="Openings, tactics, strategy" tone="games">
           <DeepSection />
         </Section>
       )}
       {trained && (
-        <Section title="In training" meta="New positions only">
+        <Section title="In training" meta="New positions only" tone="training">
           <SenseCard attempts={learner.attempts} kind="safe-or-not" withdrawn={withdrawn} />
           <OwnMoveCard attempts={learner.attempts} />
           <SenseCard attempts={learner.attempts} kind="chance-or-not" withdrawn={withdrawn} />
@@ -254,7 +254,7 @@ export function ProgressAll({ learner }: { learner: Learner }) {
         </Section>
       )}
       {practised && (
-        <Section title="Learning">
+        <Section title="Learning" tone="learning">
           <ChecksCard learner={learner} now={now} />
           <ActivityCard attempts={learner.attempts} now={now} />
         </Section>
