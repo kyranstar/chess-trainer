@@ -735,6 +735,10 @@ button.danger { background: var(--flag); border-color: var(--flag); color: #fff;
 .hand-ask p { margin: 0; }
 .hand-done { font-weight: 700; color: var(--good); animation: verdict-in 260ms ease both; }
 @media (prefers-reduced-motion: reduce) { .hand-done { animation: none; } }
+.hand-count { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.hand-count p { margin: 0; padding: 0.75rem 0.5rem; border-radius: 14px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-size: 0.85rem; color: var(--muted); }
+.hand-count b { font-size: 1.5rem; color: var(--ink); }
+.hand-count .is-alone b { color: var(--good); }
 .lead-in { font-family: var(--book); font-size: 1rem; line-height: 1.5; color: var(--muted); }
 .up-next h2 { font-size: 1.3rem; }
 .concept-status { font-weight: 600; }

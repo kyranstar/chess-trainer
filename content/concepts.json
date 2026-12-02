@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "revision": 11,
+ "revision": 12,
  "concepts": [
   {
    "id": "rules.board",
@@ -84,6 +84,7 @@
     "hangingPiece"
    ],
    "localLessons": [
+    "first-capture-unprotected",
     "lasker-attack-and-defense"
    ],
    "links": [
@@ -105,7 +106,7 @@
     ]
    },
    "stepsMethod": "Step 1",
-   "revision": 2
+   "revision": 3
   },
   {
    "id": "safety.counting",

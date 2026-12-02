@@ -707,7 +707,7 @@ test('signing in on a device of an account that has a copy merges both', async (
   await signIn(pa);
   await openApp(pa, '#/learn/safety.hanging-pieces');
   await pa.getByTestId('start-lesson').first().click();
-  await expect(pa.getByTestId('lesson')).toBeVisible();
+  await expect(pa.getByTestId('hand-lesson')).toBeVisible();
   await hide(pa);
   await expect.poll(async () => pa.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies).length), { timeout: 20_000 }).toBe(1);
   const server = await pa.evaluate(() => localStorage.getItem('ct.fake')!);
@@ -737,7 +737,7 @@ test('a new device of an account with a copy, signed in from the welcome screen,
   await signIn(pa);
   await openApp(pa, '#/learn/safety.hanging-pieces');
   await pa.getByTestId('start-lesson').first().click();
-  await expect(pa.getByTestId('lesson')).toBeVisible();
+  await expect(pa.getByTestId('hand-lesson')).toBeVisible();
   await hide(pa);
   await expect.poll(async () => pa.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ct.fake')!).copies).length), { timeout: 20_000 }).toBe(1);
   const server = await pa.evaluate(() => localStorage.getItem('ct.fake')!);
@@ -1211,7 +1211,7 @@ test('a lesson says which book it is from, its year, and that the words are the 
   await fakeAccounts(page, SAM);
   await tourToToday(page);
   await openApp(page, '#/learn/safety.hanging-pieces');
-  await page.getByTestId('start-lesson').first().click();
+  await page.getByTestId('start-lesson').nth(1).click();
   await expect(page.getByTestId('lesson')).toContainText('Edward Lasker, 1918, in the book’s words');
 });
 
@@ -1456,7 +1456,7 @@ test('a lesson\'s clock counts up and never says the time is up; inside a traini
   await fakeAccounts(page, SAM);
   await tourToToday(page);
   await page.getByTestId('start-session').click();
-  await expect(page.getByTestId('lesson')).toBeVisible();
+  await expect(page.getByTestId('hand-lesson')).toBeVisible();
   await expect(page.getByTestId('block-clock')).toHaveAttribute('aria-label', 'Time spent in this part');
   await expect(page.getByTestId('block-clock')).toHaveAttribute('data-up', 'false');
   await expect(page.getByTestId('end-block')).toHaveText('Next part');

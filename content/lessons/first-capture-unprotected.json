@@ -1,0 +1,101 @@
+{
+  "id": "first-capture-unprotected",
+  "conceptId": "safety.hanging-pieces",
+  "sourceId": "chess-trainer-positions",
+  "title": "Capture an unprotected piece",
+  "locator": "Six positions from Lichess puzzles",
+  "revision": 1,
+  "estMinutes": 4,
+  "review": {
+    "textCheck": "the app's own fixed sentences about a position (ADR-080); the owner approved them as mockups on 2026-12-02",
+    "moveCheck": "every position held to the criteria of ADR-080 by the rules library in src/learn/byHand.test.ts and by the pipeline gate with the engine",
+    "ownerReview": "approved as mockups 2026-12-02"
+  },
+  "steps": [],
+  "byHand": [
+    {
+      "orientation": "white",
+      "fen": "8/3N4/1b1k3p/8/pp6/5P2/P5P1/5K2 w - - 2 62",
+      "say": [
+        "The black bishop on b6 is unprotected: if it is taken, no black piece can take back."
+      ],
+      "task": "Take the bishop with the knight.",
+      "accept": [
+        "d7b6"
+      ],
+      "rings": [
+        "b6"
+      ],
+      "capture": true,
+      "puzzle": "WiaJA"
+    },
+    {
+      "orientation": "white",
+      "fen": "r5k1/pp3p1p/2p1pn2/2P2p2/3b4/P3BPP1/1P5P/3B1K1R w - - 1 25",
+      "say": [
+        "Capture the unprotected bishop."
+      ],
+      "task": "White to move.",
+      "accept": [
+        "e3d4"
+      ],
+      "rings": [
+        "d4"
+      ],
+      "capture": true,
+      "puzzle": "8nwr9"
+    },
+    {
+      "orientation": "black",
+      "fen": "r2q1r1k/1p3ppp/p1n5/3pBp2/8/2NQ1R1P/PPP2P2/1K1R4 b - - 0 20",
+      "say": [
+        "One white piece is unprotected. Capture it."
+      ],
+      "task": "Black to move.",
+      "accept": [
+        "c6e5"
+      ],
+      "capture": true,
+      "puzzle": "KT8In"
+    },
+    {
+      "orientation": "white",
+      "fen": "rn1b4/5k1p/2b1pp2/8/2P5/1P6/P4PPP/R2R2K1 w - - 0 22",
+      "say": [
+        "One black piece is unprotected. Capture it."
+      ],
+      "task": "White to move.",
+      "accept": [
+        "d1d8"
+      ],
+      "capture": true,
+      "puzzle": "X3gXj"
+    },
+    {
+      "orientation": "black",
+      "fen": "2b2rk1/1p2n1pp/5p2/4p3/2P1P3/3B4/rBP3PP/R4RK1 b - - 1 19",
+      "say": [
+        "Two white pieces can be captured. One of them is unprotected."
+      ],
+      "task": "Black to move.",
+      "accept": [
+        "a2b2"
+      ],
+      "capture": true,
+      "puzzle": "mKTGa"
+    },
+    {
+      "orientation": "white",
+      "fen": "rnb1k2r/pp2ppbp/1q1p2p1/2p5/4nP2/3P1N2/PPP1B1PP/RNBQ1R1K w kq - 0 8",
+      "say": [
+        "Find a move that wins material."
+      ],
+      "task": "White to move.",
+      "accept": [
+        "d3e4"
+      ],
+      "capture": true,
+      "puzzle": "N4HTX"
+    }
+  ]
+}

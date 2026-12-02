@@ -281,6 +281,59 @@ def sound_alternatives(board: chess.Board, move: chess.Move, engine: chess.engin
     return sorted(out, key=lambda a: a["uci"])
 
 
+CAPTURE_DEPTH = 18
+CAPTURE_MARGIN_CP = 200
+_WORTH = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
+
+
+def unprotected_capture_problem(board: chess.Board, move: chess.Move) -> str | None:
+    """Why a position is not a plain "capture the unprotected piece" (ADR-080), or None.
+
+    The criteria, all counted from the board: the solver is not in check; the move takes a
+    piece (not a pawn, not in passing, not by promoting); material is within a pawn of level
+    before it; nothing can take back on that square; it gives no check; afterwards the other
+    side has no check, no promotion and no capture of a piece; no pawn of either side stands
+    within two steps of promoting; and no other capture wins material by the count (each is
+    taken back by the other side, and gives up at least as much as it takes).
+    """
+    def material(color: bool) -> int:
+        return sum(_WORTH[p.piece_type] for p in board.piece_map().values() if p.color == color)
+
+    if board.is_check():
+        return "the solver is in check"
+    if not board.is_capture(move) or board.is_en_passant(move) or move.promotion:
+        return f"{move.uci()} is not a plain capture"
+    victim = board.piece_at(move.to_square)
+    if victim is None or victim.piece_type == chess.PAWN:
+        return f"{move.uci()} takes a pawn, not a piece"
+    if abs(material(chess.WHITE) - material(chess.BLACK)) > 1:
+        return "material is not level before the capture"
+    for square, piece in board.piece_map().items():
+        if piece.piece_type == chess.PAWN and (chess.square_rank(square) >= 5 if piece.color else chess.square_rank(square) <= 2):
+            return f"a pawn on {chess.square_name(square)} is close to promoting"
+    after = board.copy()
+    after.push(move)
+    if after.is_check() or after.is_game_over():
+        return f"{move.uci()} gives check or ends the game"
+    for reply in after.legal_moves:
+        if reply.to_square == move.to_square:
+            return f"{after.san(reply)} takes back"
+        if after.gives_check(reply) or reply.promotion:
+            return f"the reply {after.san(reply)} is a check or a promotion"
+        if after.is_capture(reply) and not after.is_en_passant(reply) and after.piece_at(reply.to_square).piece_type != chess.PAWN:  # type: ignore[union-attr]
+            return f"the reply {after.san(reply)} takes a piece"
+    for other in board.legal_moves:
+        if other == move or not board.is_capture(other):
+            continue
+        taken = chess.PAWN if board.is_en_passant(other) else board.piece_at(other.to_square).piece_type  # type: ignore[union-attr]
+        giver = board.piece_at(other.from_square).piece_type  # type: ignore[union-attr]
+        then = board.copy()
+        then.push(other)
+        if not any(r.to_square == other.to_square for r in then.legal_moves) or _WORTH[giver] < _WORTH[taken]:
+            return f"another capture, {board.san(other)}, also wins material"
+    return None
+
+
 def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine.SimpleEngine | None) -> dict:
     lid = lesson["id"]
     source = sources.get(lesson["sourceId"])
@@ -313,6 +366,24 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
             for uci in asked:
                 if chess.Move.from_uci(uci) not in board.legal_moves:
                     raise LessonError(f"{where}: illegal move {uci} in {board.fen()}")
+            if step.get("capture"):
+                # A position to solve (ADR-080): one unprotected piece to take. The criteria
+                # are counted here from the board, and the engine is asked whether the capture
+                # is the best move by a clear margin.
+                if len(asked) != 1:
+                    raise LessonError(f"{where}: a position to solve asks for one move")
+                problem = unprotected_capture_problem(board, chess.Move.from_uci(asked[0]))
+                if problem:
+                    raise LessonError(f"{where}: {problem}")
+                if engine is not None:
+                    engine.protocol.send_line("ucinewgame")  # type: ignore[attr-defined]
+                    lines = engine.analyse(board, chess.engine.Limit(depth=CAPTURE_DEPTH), multipv=2)
+                    cp = [line["score"].pov(board.turn).score(mate_score=100000) for line in lines]
+                    best = lines[0]["pv"][0].uci()
+                    gap = cp[0] - cp[1] if len(cp) > 1 else None
+                    if best != asked[0] or (gap is not None and gap < CAPTURE_MARGIN_CP):
+                        raise LessonError(f"{where}: the engine does not single out {asked[0]} (best {best}, margin {gap})")
+                    evidence["tries"].append({"step": n + 1, "position": board.fen(), "puzzle": step.get("puzzle"), "moves": [{"uci": asked[0], "verdict": "the capture of an unprotected piece; best by a clear margin", "cp": cp[0], "bestCp": cp[0], "nextCp": cp[1] if len(cp) > 1 else None, "depth": CAPTURE_DEPTH}]})
         return evidence
     text = source_text(source)
     haystack = squash(text)

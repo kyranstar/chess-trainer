@@ -13,7 +13,7 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
 
   // Learn: the lesson stored on the device opens at once, with no page of choices first.
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'learn');
-  await expect(page.getByTestId('lesson')).toBeVisible();
+  await expect(page.getByTestId('hand-lesson')).toBeVisible();
   // Leaving it shows the other ways to study: here a linked course. Opening the link is not completion.
   await page.getByTestId('lesson-exit').click();
   // Opened and left: started, not studied.
@@ -452,7 +452,8 @@ test('a double tap on "Next position" does not act on the position that follows'
 
 test('a lesson says when it asks: reading pages show a captioned figure, questions say Your turn and fit the screen', async ({ page }, info) => {
   await openApp(page, '#/learn/safety.hanging-pieces');
-  await page.getByTestId('start-lesson').first().click();
+  // The book's chapter is the topic's second lesson since ADR-080.
+  await page.getByTestId('start-lesson').nth(1).click();
   const lesson = page.getByTestId('lesson');
   await expect(lesson).toHaveAttribute('data-page', 'read');
   await expect(page.getByTestId('lesson-figure').first()).toContainText('Diagram 5');

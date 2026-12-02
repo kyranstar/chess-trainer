@@ -37,8 +37,12 @@ const dark = (sq: string) => (FILES.indexOf(sq[0]!) + Number(sq[1])) % 2 === 1;
 
 describe('lessons done on the board: every one of them', () => {
   it('there are three, the first lesson of each rules topic, written for the app and said to be', () => {
-    expect(hand.map((l) => l.id).sort()).toEqual(['rules-check-mate-castling', 'rules-king-rook-bishop-queen', 'rules-knight-pawn']);
-    for (const l of hand) {
+    const rules = hand.filter((l) => l.sourceId === 'chess-trainer-rules');
+    expect(rules.map((l) => l.id).sort()).toEqual(['rules-check-mate-castling', 'rules-king-rook-bishop-queen', 'rules-knight-pawn']);
+    // One more is done on the board: the first positions to solve (ADR-080), held to its own criteria in capture.test.ts.
+    expect(hand.filter((l) => l.sourceId !== 'chess-trainer-rules').map((l) => l.id)).toEqual(['first-capture-unprotected']);
+    for (const l of hand) expect(SOURCE_BY_ID.get(l.sourceId)!.permission).toBe('user-authored');
+    for (const l of rules) {
       expect(l.steps).toEqual([]);
       expect(SOURCE_BY_ID.get(l.sourceId)!.permission).toBe('user-authored');
       const concept = CONCEPT_BY_ID.get(l.conceptId)!;

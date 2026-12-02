@@ -112,7 +112,7 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await page.getByTestId('start-session').click();
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'learn');
   // Starting the session opens the lesson itself, not a page of ways to study.
-  await expect(page.getByTestId('lesson')).toBeVisible();
+  await expect(page.getByTestId('hand-lesson')).toBeVisible();
   await page.getByTestId('end-block').click();
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'apply');
   const sense = page.getByTestId('sense-drill');

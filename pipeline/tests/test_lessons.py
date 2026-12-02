@@ -371,7 +371,7 @@ def test_a_passage_the_engine_does_not_bear_out_is_not_in_a_lesson():
 def test_a_lesson_done_on_the_board_is_the_apps_own_text_and_its_moves_are_legal():
     """ADR-079: the rules of the game learned by making the move. No book to compare with;
     the positions and the moves asked for must be legal, and the source must say whose words they are."""
-    hand = [l for l in lessons if "byHand" in l]
+    hand = [l for l in lessons if "byHand" in l and l["sourceId"] == "chess-trainer-rules"]
     assert sorted(l["id"] for l in hand) == ["rules-check-mate-castling", "rules-king-rook-bishop-queen", "rules-knight-pawn"]
     for lesson in hand:
         assert sources[lesson["sourceId"]]["permission"] == "user-authored"
@@ -390,3 +390,39 @@ def test_a_lesson_done_on_the_board_is_the_apps_own_text_and_its_moves_are_legal
     with pytest.raises(LessonError, match="app's own text"):
         validate_lesson(bad, sources, engine=None)
 
+
+def test_the_criteria_for_a_position_with_one_unprotected_piece_to_take():
+    """ADR-080: the criteria are counted from the board, and each one can fail on its own."""
+    import chess
+
+    from trainer_pipeline.lessons import unprotected_capture_problem as problem
+
+    ok = chess.Board("r5k1/pp3p1p/2p1pn2/2P2p2/3b4/P3BPP1/1P5P/3B1K1R w - - 1 25")
+    assert problem(ok, chess.Move.from_uci("e3d4")) is None
+    # A capture that is taken back.
+    two = chess.Board("2b2rk1/1p2n1pp/5p2/4p3/2P1P3/3B4/rBP3PP/R4RK1 b - - 1 19")
+    assert problem(two, chess.Move.from_uci("a2b2")) is None
+    assert "takes back" in problem(two, chess.Move.from_uci("a2a1"))
+    # A pawn is not a piece; a quiet move is not a capture.
+    assert "not a plain capture" in problem(ok, chess.Move.from_uci("h1g1"))
+    assert "pawn" in problem(chess.Board("6k1/5ppp/8/3n4/8/1p6/8/1R4K1 w - - 0 1"), chess.Move.from_uci("b1b3"))
+    # Something loud afterwards: the other side takes a piece in reply.
+    loud = chess.Board("3r3k/1p2q1pp/p7/4pb2/2rN4/7P/PP1Q1PP1/4RRK1 w - - 0 23")
+    assert "takes a piece" in problem(loud, chess.Move.from_uci("d4f5"))
+    # Material not level before.
+    assert "not level" in problem(chess.Board("6k1/5ppp/8/1b6/8/8/5PPP/RR2B1K1 w - - 0 1"), chess.Move.from_uci("b1b5"))
+
+
+def test_every_position_to_solve_in_a_lesson_holds_to_the_criteria():
+    import chess
+
+    from trainer_pipeline.lessons import unprotected_capture_problem as problem
+
+    found = 0
+    for lesson in lessons:
+        for step in lesson.get("byHand", []):
+            if not step.get("capture"):
+                continue
+            found += 1
+            assert problem(chess.Board(step["fen"]), chess.Move.from_uci(step["accept"][0])) is None, (lesson["id"], step["fen"])
+    assert found == 6

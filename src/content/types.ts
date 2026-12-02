@@ -78,6 +78,15 @@ export interface HandStep {
   accept: string[] | 'any';
   /** Squares marked on the board. */
   marks?: string[];
+  /** Pieces to ring: the piece a task names. */
+  rings?: string[];
+  /**
+   * A position with one unprotected piece to take (ADR-080): what the move won, and what a
+   * different move led to, are said in sentences worked out on the position (`learn/capture.ts`).
+   */
+  capture?: boolean;
+  /** The Lichess puzzle the position is from (CC0), for the source line. */
+  puzzle?: string;
   /** The move that led here, shown on the board (the pawn that has just moved two squares). */
   lastMove?: string;
   /** Said once the move is made, when the board has something to name ("Checkmate."). */

@@ -118,6 +118,23 @@
       "accessRequirement": "none",
       "onlineRequired": false,
       "lastReviewedAt": "2026-12-02"
+    },
+    {
+      "id": "chess-trainer-positions",
+      "title": "Positions from Lichess puzzles",
+      "author": "Chess Trainer",
+      "provider": "Chess Trainer",
+      "url": "https://database.lichess.org/#puzzles",
+      "sourceType": "app-text",
+      "permission": "user-authored",
+      "licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "licenseNotes": "The positions are from the Lichess puzzle database (CC0-1.0), each named by its puzzle id, chosen by the fixed criteria of ADR-080 and confirmed by Stockfish. The sentences around them were written for this app on 2026-12-02 with an AI model, shown to the owner as mockups and approved by him that day (ADR-080); they are published under the app's own licence. Each is a fixed sentence about one position (which piece is unprotected, what takes back, what was won) and is held against the rules library by a test (src/learn/byHand.test.ts, src/learn/capture.test.ts). No book or site was copied.",
+      "jurisdiction": "any",
+      "contentVersion": "revision 1, 2026-12-02",
+      "teachingLevel": "knows the moves",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-02"
     }
   ]
 }
