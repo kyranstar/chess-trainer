@@ -5,7 +5,10 @@
  * Since ADR-068 (owner: first-time users "often miss the fact they have to sign in with
  * google, which I want them to do") the ask is in the tour as well, and Today shows it from
  * the first day, as the one next step under the day's buttons: signing in first, then
- * Chess.com ("high value but shouldn't block"). One at a time, each with "Not now".
+ * putting the app on the Home Screen (owner, the same evening: "do we still have the prompt
+ * to save the app as a pwa? i didn't see that but we should have that"; it was shown only to
+ * a signed-in person who was not the admin, once), then Chess.com ("high value but shouldn't
+ * block"). One at a time, each with "Not now".
  */
 import { useEffect, useState } from 'react';
 import { href } from '../app/router';
@@ -68,8 +71,28 @@ export function KeepProgress({ where: _where }: { where: 'summary' | 'account' }
  * once that is done or put off, link Chess.com. Never both at once, never for the admin, and
  * Chess.com is not asked of someone who said they are new to chess.
  */
+/**
+ * Whether the install is offered on Today. Where the installed app keeps its own data (iPhone,
+ * iPad, Safari on the Mac) a guest is not sent there: it would start from nothing; they are
+ * asked to sign in first. On Android it is always offered; on a desktop browser when the browser can install it.
+ */
+function installOffered(account: { guest: boolean } | null): boolean {
+  if (!account || isInstalled()) return false;
+  const p = platform();
+  const separate = p === 'ios' || p === 'mac-safari';
+  if (separate) return !account.guest;
+  // Android: Chrome's own prompt, or its menu where no prompt was offered. A desktop browser: only where it offers one.
+  return p === 'android' || !!installPrompt();
+}
+
 export function NextStep({ chesscom, newToChess }: { chesscom: boolean; newToChess: boolean }) {
   const account = useAccount();
+  const [, bump] = useState(0);
+  useEffect(() => onInstallPromptChange(() => bump((x) => x + 1)), []);
+  const [installLater, setInstallLater] = useState(() => {
+    const at = putAwaySince(INSTALL_LATER_KEY);
+    return at !== null && Date.now() - at < WEEK_MS;
+  });
   const { busy, error, signIn } = useSignIn();
   const [signLater, setSignLater] = useState(() => {
     const at = putAwaySince(LATER_KEY);
@@ -79,7 +102,7 @@ export function NextStep({ chesscom, newToChess }: { chesscom: boolean; newToChe
     const at = putAwaySince(CHESSCOM_LATER_KEY);
     return at !== null && Date.now() - at < WEEK_MS;
   });
-  if (!account || account.admin) return null;
+  if (!account) return null;
   if (account.guest && !signLater) {
     return (
       <div className="next-step" data-testid="keep-progress">
@@ -92,7 +115,10 @@ export function NextStep({ chesscom, newToChess }: { chesscom: boolean; newToChe
       </div>
     );
   }
-  if (!chesscom && !newToChess && !linkLater) {
+  // The Home Screen before Chess.com: an app with its own icon is opened again, and on an iPhone its data is not cleared after a week away.
+  if (installOffered(account) && !installLater) return <InstallCard where="today" onLater={() => { putAway(INSTALL_LATER_KEY); setInstallLater(true); }} />;
+  // The admin's own name is built from his games; he is not asked.
+  if (!account.admin && !chesscom && !newToChess && !linkLater) {
     return (
       <div className="next-step" data-testid="link-chesscom-step">
         <p><strong>Play on Chess.com?</strong> Positions from your own games are added to practice.</p>
@@ -111,23 +137,19 @@ export function NextStep({ chesscom, newToChess }: { chesscom: boolean; newToChe
  * installed app has storage of its own, so it starts empty until the same account signs in
  * there: the card says so, because that is the one thing that surprises.
  */
-export function InstallCard({ where }: { where: 'today' | 'account' }) {
+export function InstallCard({ where, onLater }: { where: 'today' | 'account'; onLater?: () => void }) {
   const account = useAccount();
   const [, bump] = useState(0);
-  const [away, setAway] = useState(() => putAwaySince(INSTALL_LATER_KEY) !== null);
   useEffect(() => onInstallPromptChange(() => bump((x) => x + 1)), []);
   if (isInstalled()) return null;
   const p = platform();
   const prompt = installPrompt();
   const separate = p === 'ios' || p === 'mac-safari';
-  if (where === 'today') {
-    // Offered once, to someone who has just signed in; never to the admin, whose devices are set up.
-    if (!account || account.guest || account.admin || away) return null;
-    if (!separate && !prompt) return null;
-  }
+  // On Today it is one of the next steps (see NextStep, which decides whether it is offered).
   return (
     <section className="card" data-testid={where === 'today' ? 'install-card' : 'account-install'}>
-      <h2>{p === 'mac-safari' ? 'Add it to your Dock' : 'Put it on your Home Screen'}</h2>
+      <h2>{p === 'mac-safari' ? 'Add it to your Dock' : p === 'desktop' ? 'Install the app' : 'Put it on your Home Screen'}</h2>
+      {where === 'today' && <p>It opens from its own icon, full screen, and works with no connection.</p>}
       {separate && (
         <p>{account?.guest
           ? 'Sign in first: the Home Screen app keeps its own data, and without an account it starts from nothing.'
@@ -146,7 +168,7 @@ export function InstallCard({ where }: { where: 'today' | 'account' }) {
                 <p className="muted small">On Android, in Chrome: menu (⋮), then <strong>Install app</strong>.</p>
               </>
             )}
-      {where === 'today' && <button className="link quiet" data-testid="install-later" onClick={() => { putAway(INSTALL_LATER_KEY); setAway(true); }}>Not now</button>}
+      {where === 'today' && onLater && <button className="link quiet" data-testid="install-later" onClick={onLater}>Not now</button>}
     </section>
   );
 }

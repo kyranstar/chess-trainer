@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { go, href } from '../app/router';
 import { useAccount } from '../account/context';
 import { greeting } from '../account/greeting';
-import { InstallCard, KeepProgress, NextStep } from '../account/KeepProgress';
+import { KeepProgress, NextStep } from '../account/KeepProgress';
 import { currentRole } from '../account/role';
 import { bumpTally, sessionFinished } from '../account/usage';
 import { defaultLength, LENGTH_KEY } from '../app/firstDay';
@@ -223,9 +223,8 @@ export function Today({ learner }: { learner: Learner }) {
           {plays && <button className={suggestion.kind === 'play' ? 'primary big' : 'big'} data-testid="start-play" onClick={() => void start('play')}>Play a game</button>}
         </div>
         <p className="muted small" data-testid="suggestion" data-kind={suggestion.kind} hidden={suggestion.kind === 'study'}>{suggestion.reason}</p>
-        {/* The one next step for someone who has not set the app up: sign in, then Chess.com (ADR-068). */}
+        {/* The one next step for someone who has not set the app up: sign in, the Home Screen, then Chess.com (ADR-068). */}
         {username !== undefined && <NextStep chesscom={username !== ''} newToChess={learner.newToChess} />}
-        <InstallCard where="today" />
         {!packReady && (online
           ? <p className="muted small" data-testid="pack-missing">Getting the practice positions ready…</p>
           : <p className="note" data-testid="pack-missing">The practice positions are not on this device yet. Connect once to download them.</p>)}

@@ -420,7 +420,7 @@ test('a blocked account sees only the blocked screen', async ({ page }) => {
   await expect(page.getByTestId('switch-account')).toBeVisible();
 });
 
-test('Today shows a guest one next step from the first day: sign in, then Chess.com; each can be put off (ADR-068)', async ({ page }) => {
+test('Today shows a guest one next step from the first day: sign in, then Chess.com; each can be put off (ADR-068)', async ({ page }, info) => {
   await fakeAccounts(page, SAM);
   await tourToToday(page);
   // The corner says "Sign in", and the step under the day's buttons asks for it, before a single answer.
@@ -452,6 +452,8 @@ test('Today shows a guest one next step from the first day: sign in, then Chess.
   await expect(page.getByTestId('account-link')).toHaveText('S');
   await page.evaluate(() => localStorage.setItem('ct.chesscomLater', String(Date.now() - 8 * 86_400_000)));
   await page.reload();
+  // On an iPhone an account is first shown how to put the app on the Home Screen (see the test of that below).
+  if (info.project.name === 'iphone-webkit') await page.getByTestId('install-later').click();
   await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
   await page.getByTestId('link-chesscom-go').click();
   await expect(page.getByTestId('account-chesscom')).toBeVisible();
@@ -493,7 +495,7 @@ test('signing in from the tour: the account opens, Chess.com is asked once in th
   expect(rating).toBeGreaterThanOrEqual(940);
 });
 
-test('the Chess.com question after a sign-in from the tour survives a reload, can be passed, and is not asked again (ADR-068)', async ({ page }) => {
+test('the Chess.com question after a sign-in from the tour survives a reload, can be passed, and is not asked again (ADR-068)', async ({ page }, info) => {
   await fakeAccounts(page, SAM);
   await page.goto('./');
   await page.getByTestId('tour-try').click();
@@ -512,9 +514,57 @@ test('the Chess.com question after a sign-in from the tour survives a reload, ca
   await page.reload();
   await expect(page.getByTestId('greeting')).toContainText(/sam/i);
   await expect(after).toHaveCount(0);
-  // Not linked: it is the next step on Today, and does not block anything.
+  // Not linked: it is a next step on Today (after the Home Screen, on an iPhone), and does not block anything.
+  if (info.project.name === 'iphone-webkit') await page.getByTestId('install-later').click();
   await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
   await expect(page.getByTestId('start-session')).toBeEnabled({ timeout: 60_000 });
+});
+
+test('putting the app on the Home Screen is one of the next steps on Today: after signing in on an iPhone, and wherever the browser can install it (ADR-068)', async ({ page }, info) => {
+  await fakeAccounts(page, SAM);
+  await tourToToday(page);
+  await page.getByTestId('keep-later').click();
+  await expect(page.getByTestId('install-card')).toHaveCount(0);
+  if (info.project.name === 'iphone-webkit') {
+    // A guest on an iPhone is not sent to the Home Screen: the app there keeps its own data and would start from nothing.
+    await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
+    await page.evaluate(() => localStorage.removeItem('ct.keepLater'));
+    await page.reload();
+    await page.getByTestId('keep-sign-in').click();
+    await expect(page.getByTestId('greeting')).toContainText(/sam/i, { timeout: 30_000 });
+    const card = page.getByTestId('install-card');
+    await expect(card).toContainText('Put it on your Home Screen');
+    await expect(card).toContainText('It opens from its own icon, full screen, and works with no connection.');
+    await expect(card).toContainText('Sign in there with the same Google account');
+    await expect(card).toContainText('Add to Home Screen');
+    await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    // Put off: away for a week, and Chess.com is next.
+    await page.getByTestId('install-later').click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('greeting')).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await page.evaluate(() => localStorage.setItem('ct.installLater', String(Date.now() - 8 * 86_400_000)));
+    await page.reload();
+    await expect(card).toBeVisible();
+    return;
+  }
+  // A desktop browser: only once it offers to install, and then with one button, to a guest too.
+  await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as unknown as { __prompted: number };
+    w.__prompted = 0;
+    window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: async () => { w.__prompted++; }, userChoice: Promise.resolve({ outcome: 'accepted' }) }));
+  });
+  const card = page.getByTestId('install-card');
+  await expect(card).toContainText('Install the app');
+  await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
+  await page.getByTestId('install-now').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __prompted: number }).__prompted)).toBe(1);
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('link-chesscom-step')).toBeVisible();
 });
 
 test('signing in from the tour as someone new to chess: no Chess.com question, and the rules are the day (ADR-068)', async ({ page }) => {

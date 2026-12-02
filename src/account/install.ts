@@ -54,6 +54,8 @@ export function installPrompt(): (() => Promise<boolean>) | null {
     await e.prompt();
     const choice = await e.userChoice;
     deferred = null;
+    // A prompt can be used once: whoever offered it is told that it is gone.
+    promptListeners.forEach((l) => l());
     return choice.outcome === 'accepted';
   };
 }
