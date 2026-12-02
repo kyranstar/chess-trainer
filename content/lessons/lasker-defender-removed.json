@@ -1,0 +1,108 @@
+{
+  "id": "lasker-defender-removed",
+  "conceptId": "tactics.remove-defender",
+  "sourceId": "lasker-chess-strategy-1915",
+  "title": "When a defending piece is exchanged or chased away",
+  "locator": "Part I, Chapter II “Hints for Beginners: Elementary Combinations”, Diagrams 6 and 11",
+  "revision": 1,
+  "estMinutes": 6,
+  "notationNote": "This 1915 translation uses descriptive notation. Files are named after the piece that starts on them and each side counts ranks from its own back rank, so P-K4 is e4 for White and e5 for Black. Kt is the knight, x is a capture, ch is check.",
+  "steps": [
+    {
+      "type": "board",
+      "fen": "2r2rk1/p4ppp/1pbR1n2/2p5/4P3/1BP2N2/1P3PPP/4R1K1 b - - 0 1",
+      "diagram": 6,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Therefore: in any combination which includes a number of exchanges on one square, all you have to do is to count the number of attacking and defending units, and to compare their relative values; the latter must never be forgotten.",
+        "Chess would be an easy game if all combinations could be tested and probed exhaustively by the mathematical process just shown. But we shall find that the complications met with are extremely varied. To give the beginner an idea of this, I will mention a few of the more frequent examples. It will be seen that the calculation may be, and very frequently",
+        "is, upset by one of the pieces involved being exchanged or sacrificed."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "2r2rk1/p4ppp/1pbR4/2p5/4n3/1BP2N2/1P3PPP/4R1K1 w - - 0 2",
+      "diagram": 6,
+      "diagramFen": "2r2rk1/p4ppp/1pbR1n2/2p5/4P3/1BP2N2/1P3PPP/4R1K1 b - - 0 1",
+      "afterDiagramMoves": [
+        "Nxe4"
+      ],
+      "orientation": "white",
+      "moves": [
+        "d6c6",
+        "c8c6",
+        "e1e4"
+      ],
+      "before": [
+        "An example of this is found in Diagram 6; KtxP"
+      ],
+      "after": [
+        "fails on account of R X B; this leaves the Knight unprotected, and White wins two pieces for his Rook."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "2r2rk1/p4ppp/1p1R1n2/2p5/4b3/1BP2N2/1P3PPP/4R1K1 w - - 0 2",
+      "diagram": 6,
+      "diagramFen": "2r2rk1/p4ppp/1pbR1n2/2p5/4P3/1BP2N2/1P3PPP/4R1K1 b - - 0 1",
+      "afterDiagramMoves": [
+        "Bxe4"
+      ],
+      "orientation": "white",
+      "moves": [
+        "d6f6",
+        "e4f3",
+        "f6f3"
+      ],
+      "before": [
+        "Neither can the Bishop capture on K5"
+      ],
+      "after": [
+        "because of R X Kt. leaving the Bishop unprotected, after which BxKt does not retrieve the situation because the Rook recaptures from B6."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/pkpn2pp/1p6/1N6/5B2/P1P2PP1/b6P/6K1 w - - 0 1",
+      "diagram": 11,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Here, too, there is a flaw in the simple calculation, because the defending units are not secure. Beginners should devote special attention to this position, which is in practice of frequent occurrence."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "8/pkNn2pp/1p6/8/5B2/P1P2PP1/b6P/6K1 b - - 0 1",
+      "diagram": 11,
+      "diagramFen": "8/pkpn2pp/1p6/1N6/5B2/P1P2PP1/b6P/6K1 w - - 0 1",
+      "afterDiagramMoves": [
+        "Nxc7"
+      ],
+      "orientation": "black",
+      "moves": [
+        "g7g5",
+        "f4d6",
+        "b7c6",
+        "c7e8",
+        "a2f7"
+      ],
+      "before": [
+        "It can be easily perceived that the Bishop cannot capture the pawn at B7 on account of P-QR3. But to take with the Knight would also be an error, because Black would then keep chasing away the covering Bishop."
+      ],
+      "after": [
+        "1. P-Kt4; 2. B-Q6, K-B3; 3. Kt-K8, B-B2; and wins one of the pieces."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

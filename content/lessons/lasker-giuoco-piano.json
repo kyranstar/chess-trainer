@@ -1,0 +1,167 @@
+{
+  "id": "lasker-giuoco-piano",
+  "conceptId": "opening.italian",
+  "sourceId": "lasker-chess-strategy-1915",
+  "title": "The Giuoco Piano: 4. c3 and 5. d4",
+  "locator": "Part II, Game No. 4 (Tarrasch v. Capablanca), notes to moves 1–9, Diagram 103",
+  "revision": 1,
+  "estMinutes": 4,
+  "notationNote": "This 1915 translation uses descriptive notation. Files are named after the piece that starts on them and each side counts ranks from its own back rank, so P-K4 is e4 for White and e5 for Black, and B-B4 is Bc4 or Bf4 for White and Bc5 or Bf5 for Black. Kt is the knight, x is a capture, ch is check.",
+  "steps": [
+    {
+      "type": "board",
+      "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Giuoco Piano",
+        "1. P-K4         P-K4 2. Kt-KB3       Kt-QB3 3. B-B4         B-B4 4. P-B3",
+        "The beginning of interesting operations in the centre. The steady development with: 4. P-Q3, P-Q3; 5. Kt-B3, Kt-B3; 6. B-KKt5, B-K3 or Castles tends to a draw from the very first, and is thought dull."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R b KQkq - 0 4",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "4. ...        Kt-B3",
+        "Black can avoid the exchange of pawns, which White tries to bring about after P-Q4, by playing his Queen to K2."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1bqk2r/pppp1ppp/2n2n2/8/1bBPP3/5N2/PP3PPP/RNBQK2R w KQkq - 1 7",
+      "diagram": 103,
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nf6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bb4+"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "5. P-Q4          PxP 6. PxP           B-Kt5ch",
+        "7. B-Q2"
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1bqk2r/pppp1ppp/2n2n2/8/1bBPP3/5N2/PP1B1PPP/RN1QK2R b KQkq - 2 7",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nf6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bb4+",
+        "Bd2"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "As played here, Black succeeds in playing P-Q4, and the game is even. Indeed the isolated QP is a weakness in the White position.",
+        "7. ...             BxBch 8. QKtxB           P-Q4!"
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1bqk2r/ppp2ppp/2n2n2/3p4/2BPP3/5N2/PP1N1PPP/R2QK2R w KQkq - 0 9",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nf6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bb4+",
+        "Bd2",
+        "Bxd2+",
+        "Nbxd2",
+        "d5"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "9. PxP             KKtxP"
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r1bqk2r/ppp2ppp/2n5/3n4/2BP4/5N2/PP1N1PPP/R2QK2R w KQkq - 0 10",
+      "fromMoves": [
+        "e4",
+        "e5",
+        "Nf3",
+        "Nc6",
+        "Bc4",
+        "Bc5",
+        "c3",
+        "Nf6",
+        "d4",
+        "exd4",
+        "cxd4",
+        "Bb4+",
+        "Bd2",
+        "Bxd2+",
+        "Nbxd2",
+        "d5",
+        "exd5",
+        "Nxd5"
+      ],
+      "orientation": "white"
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

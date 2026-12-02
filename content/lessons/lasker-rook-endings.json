@@ -1,0 +1,113 @@
+{
+  "id": "lasker-rook-endings",
+  "conceptId": "endgame.rook-basics",
+  "sourceId": "lasker-chess-strategy-1915",
+  "title": "Rook against Rook: the more mobile Rook; a Rook against pawns",
+  "locator": "Part I, Chapter V “The End-game”, Diagrams 78–81",
+  "revision": 1,
+  "estMinutes": 7,
+  "notationNote": "This 1915 translation uses descriptive notation. Files are named after the piece that starts on them and each side counts ranks from its own back rank, so R-B2 is Rc2 or Rf2 for White and Rc7 or Rf7 for Black. Kt is the knight, x is a capture, ch is check.",
+  "steps": [
+    {
+      "type": "board",
+      "fen": "3r4/2R3pk/P6p/8/8/6P1/6KP/8 w - - 0 1",
+      "diagram": 78,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "End-games with Rook against Rook are the most frequent, as well as the most difficult. Here the possession of an extra pawn is seldom sufficient for a win, unless the stronger side has also an advantage in the greater mobility of the Rook.",
+        "1. R-B2, R-Q2; 2. R-R2, R-R2. Now the Black Rook has only one move left, whilst the White Rook has the freedom of the Rook’s file. For instance, the Rook can be posted at R5 and prevent the Black King from attacking White’s King’s side pawns, whilst the White King makes for the R at R7 and effects its capture."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/r5pk/P6p/8/8/6P1/R5KP/8 w - - 4 3",
+      "diagram": 78,
+      "diagramFen": "3r4/2R3pk/P6p/8/8/6P1/6KP/8 w - - 0 1",
+      "afterDiagramMoves": [
+        "Rc2",
+        "Rd7",
+        "Ra2",
+        "Ra7"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "If, on the other hand, the Black King tries to obstruct the way to the Queen’s side, White penetrates into the Black pawn position. Black cannot maintain the opposition because the White Rook has spare moves, the Black Rook none. e.g. 3. K-B3, K-Kt3; 4. R-R5, K-B3; 5. K-K4, K-K3; 6. R-R4, P-Kt3; 7. R-R5, K-Q3; 8. K-Q4, K-B3; 9. K-K5, and wins the pawns."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "2rk4/8/2PK4/8/8/8/2R5/8 b - - 0 1",
+      "diagram": 79,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "When there is only one pawn left in endings of R against R, the weaker side maintains the draw, if the King can command the queening square. Diagram 79 shows a position favourable to the stronger side, and which can mostly be obtained in this end-game."
+      ]
+    },
+    {
+      "type": "try",
+      "fen": "2rk4/8/2PK4/8/8/8/2R5/8 b - - 0 1",
+      "diagram": 79,
+      "orientation": "black",
+      "moves": [
+        "c8c7",
+        "c2g2",
+        "c7d7"
+      ],
+      "before": [
+        "But here, too, Black forces a draw with a pretty manœuvre:"
+      ],
+      "after": [
+        "1. ... R-B2; 2. R-KKt2, R-Q2ch; 3. PXR, and Black is stalemate."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/8/8/K7/1P2r3/8/8/7k w - - 0 1",
+      "diagram": 80,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "In Diagram 80 White can still draw, for in five moves the pawn reaches Kt7, supported by the King at R7, and in that time Black cannot come up with his King, so that he must give up the Rook for the pawn."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "2K5/3P3R/2k5/3r4/6p1/7p/8/8 b - - 0 1",
+      "diagram": 81,
+      "orientation": "white"
+    },
+    {
+      "type": "try",
+      "fen": "2K5/3P3R/2k5/3r4/6p1/7p/8/8 b - - 0 1",
+      "diagram": 81,
+      "orientation": "black",
+      "moves": [
+        "d5d7",
+        "h7d7",
+        "g4g3"
+      ],
+      "before": [
+        "Two passed pawns win, even when the King is away from them, if they have reached their sixth square. In Diagram 81, for instance, White is lost,"
+      ],
+      "after": [
+        "as Black gives up his Rook at Q7 and plays P-Kt6, after which one of the pawns queens."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

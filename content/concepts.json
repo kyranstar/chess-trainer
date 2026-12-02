@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "revision": 7,
+ "revision": 9,
  "concepts": [
   {
    "id": "rules.board",
@@ -760,7 +760,9 @@
    "themes": [
     "capturingDefender"
    ],
-   "localLessons": [],
+   "localLessons": [
+    "lasker-defender-removed"
+   ],
    "links": [
     {
      "sourceId": "lichess-practice",
@@ -789,7 +791,7 @@
     ]
    },
    "stepsMethod": "Step 2-3",
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "opening.italian",
@@ -802,7 +804,9 @@
    ],
    "descriptionTheme": null,
    "themes": [],
-   "localLessons": [],
+   "localLessons": [
+    "lasker-giuoco-piano"
+   ],
    "links": [
     {
      "sourceId": "chessreps",
@@ -840,7 +844,7 @@
     "note": "Tactics arising from Italian Game positions; repertoire recall arrives with M3."
    },
    "stepsMethod": null,
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "tactics.deflection",
@@ -856,7 +860,9 @@
     "deflection",
     "attraction"
    ],
-   "localLessons": [],
+   "localLessons": [
+    "lasker-defender-forced-away"
+   ],
    "links": [
     {
      "sourceId": "lichess-practice",
@@ -905,7 +911,7 @@
     ]
    },
    "stepsMethod": "Step 3-4",
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "tactics.intermezzo",
@@ -1168,7 +1174,9 @@
    "themes": [
     "rookEndgame"
    ],
-   "localLessons": [],
+   "localLessons": [
+    "lasker-rook-endings"
+   ],
    "links": [
     {
      "sourceId": "lichess-practice",
@@ -1197,7 +1205,7 @@
     ]
    },
    "stepsMethod": "Step 4-5",
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "opening.caro-kann-white",
@@ -1210,7 +1218,9 @@
    ],
    "descriptionTheme": null,
    "themes": [],
-   "localLessons": [],
+   "localLessons": [
+    "lasker-caro-kann"
+   ],
    "links": [
     {
      "sourceId": "chessreps",
@@ -1240,7 +1250,7 @@
     "note": "Tactics arising from Caro-Kann positions; repertoire recall arrives with M3."
    },
    "stepsMethod": null,
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "positional.piece-activity",
@@ -1251,7 +1261,9 @@
    "prereqs": [],
    "descriptionTheme": null,
    "themes": [],
-   "localLessons": [],
+   "localLessons": [
+    "lasker-mobility"
+   ],
    "links": [
     {
      "sourceId": "chesscom-lessons",
@@ -1279,7 +1291,7 @@
     "reason": "No objective unseen assessment identified yet for positional judgement."
    },
    "stepsMethod": "Step 4",
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "positional.pawn-structure",
@@ -1290,7 +1302,9 @@
    "prereqs": [],
    "descriptionTheme": null,
    "themes": [],
-   "localLessons": [],
+   "localLessons": [
+    "lasker-pawn-weaknesses"
+   ],
    "links": [
     {
      "sourceId": "chesscom-lessons",
@@ -1308,7 +1322,7 @@
     "reason": "No objective unseen assessment identified yet for positional judgement."
    },
    "stepsMethod": "Step 4-5",
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "time.clock-management",

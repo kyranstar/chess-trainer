@@ -101,7 +101,9 @@ describe('session plan', () => {
   });
 
   it('offline with no local lesson available: no fake lesson, the time goes to practice', () => {
-    const events = [ev('safety.hanging-pieces', 'check-passed'), ...CONCEPTS.filter((c) => c.localLessons.length).map((c) => ev(c.id, 'local-completed'))];
+    // Every lesson on the device is read, and the first topic that only has links has its earlier topics' tests passed.
+    const linkOnly = CONCEPTS.find((c) => c.localLessons.length === 0 && c.links.length > 0)!;
+    const events = [ev('safety.hanging-pieces', 'check-passed'), ...linkOnly.prereqs.map((p) => ev(p, 'check-passed')), ...CONCEPTS.filter((c) => c.localLessons.length).map((c) => ev(c.id, 'local-completed'))];
     const s = plan(events, { online: false });
     const learn = s.blocks[1]!;
     expect(learn.status).toBe('skipped');
