@@ -7,6 +7,7 @@ import { applyUci, positionFromFen, sanOf } from '../chess/rules';
 import { CONCEPT_BY_ID, courseSize, LESSON_BY_ID, THEMES } from '../content';
 import { getMeta } from '../db/db';
 import type { Attempt } from '../db/types';
+import { clockLeft } from '../games/metrics';
 import { withdrawnControls } from '../games/sense';
 import { retention, unseenAccuracy } from '../metrics/metrics';
 import { startRun } from '../puzzles/run';
@@ -119,6 +120,9 @@ function GamesRow({ linked }: { linked: boolean }) {
   );
 }
 
+const mmss = (sec: number) => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
+const clockName = (base: number) => (base % 60 === 0 ? `${base / 60}-minute` : `${base}-second`);
+
 /**
  * Progress (ADR-069). It was one page 6.6 screens long with 170 numbers on it. The overview is
  * now what a person follows: real games as the one filled block (the rating, its line, and one
@@ -147,6 +151,8 @@ export function ProgressHome({ learner }: { learner: Learner }) {
   const four = trained ? lastDays(trained, now, 28) : [];
   const week = learner.level.n > 0 ? learner.level.level - levelBefore(learner.attempts, learner.levelStart, now - 7 * 86_400_000) : 0;
   const learned = learnedCount(learner.statuses);
+  // The same games as the block above: rated rapid.
+  const clock = useMemo(() => clockLeft(rows.map((r) => r.game), 'rapid'), [rows]);
   const days = run?.current ?? 0;
   return (
     <div className="page progress overview" data-testid="progress-overview">
@@ -182,6 +188,18 @@ export function ProgressHome({ learner }: { learner: Learner }) {
             {four.map((d) => <span key={d.date} className={`${d.done ? 'is-done' : ''}${d.today ? ' is-today' : ''}`} />)}
           </div>
         </section>
+      )}
+      {clock && (
+        // The time not used (ADR-072): of one time control, with its count; where the big mistakes fell says why it matters.
+        <a className="pcard clock-card" data-testid="overview-clock" href={href('progress/games')}>
+          <div className="weeks-head"><span className="pcard-title">Your clock in games</span><span className="pcard-sub">last {clock.games} {clockName(clock.base)} games</span></div>
+          <p className="clock-line"><strong data-testid="clock-left">{mmss(clock.left)}</strong><span>left at the end, of {mmss(clock.base)} (median)</span></p>
+          <p className="pcard-sub" data-testid="clock-facts">
+            {clock.perMove < 10 ? clock.perMove.toFixed(1) : Math.round(clock.perMove)} seconds a move.
+            {clock.errors.all > 0 && ` ${clock.errors.overHalf} of ${clock.errors.all} big mistakes came with more than half the time left.`}
+            {clock.before && ` It was ${mmss(clock.before.left)} in the ${clock.before.games} games before.`}
+          </p>
+        </a>
       )}
       {games && games.length > 0 && <NextUp rows={rows} dueFromGames={dueFromGames} />}
       <ul className="rowlist" data-testid="overview-more">

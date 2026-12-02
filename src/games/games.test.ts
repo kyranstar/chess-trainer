@@ -7,7 +7,7 @@ import { deleteDb, openDb, type TrainerDB } from '../db/db';
 import fixture from './fixtures/my-games.fixture.json';
 import { importGames, parseGamesFile } from './fixtures/load';
 import { withMeasure } from './fixtures/measure';
-import { clockPressure, drillPositions, earlyBlunderGames, gameCoverage, majorErrors, missedOpportunities, ratingSeries, timeUse } from './metrics';
+import { clockLeft, clockPressure, drillPositions, earlyBlunderGames, gameCoverage, majorErrors, missedOpportunities, ratingSeries, timeUse } from './metrics';
 import type { GameRecord, GamesFile } from './types';
 
 const FILE = fixture as unknown as GamesFile;
@@ -305,6 +305,35 @@ describe('how the clock is used in real games', () => {
     termination, playerRating: 1, opponentRating: 1, opponent: 'x', moves: [], clocks: [1], analysis: null, importedAt: 0, updatedAt: 0, analysisKey: null, rated: true,
     measure: { decisions, events: [], facts: [] }, measureKey: 'k',
   }) as unknown as GameRecord;
+
+  it('how much of the clock is left unused: the median over the newest games of one time control, seconds a move, and where the big mistakes fell (ADR-072)', () => {
+    const day = (n: number) => `2026-11-${String(n).padStart(2, '0')}`;
+    const at = (id: string, n: number, decisions: [number, number, number | null][], timeControl = '600') => ({ ...g(id, 'win', decisions), date: day(n), endDate: day(n), timeControl }) as unknown as GameRecord;
+    // Fewer than five games of the time control: nothing is said.
+    expect(clockLeft([at('a', 1, [[0, 0, 500]])], 'rapid')).toBeNull();
+    const five = [
+      at('a', 1, [[0, 0, 590], [2, 30, 560], [4, 0, 300]]), // ends on 300; a big mistake begun at 590
+      at('b', 2, [[0, 0, 580], [2, 0, 200], [4, 25, 100]]), // ends on 100; a big mistake begun at 200
+      at('c', 3, [[0, 0, 400]]),
+      at('d', 4, [[0, 0, 280]]),
+      at('e', 5, [[0, 0, 500], [2, 0, null]]), // a clock that is not recorded is passed over: ends on 500
+      at('f', 6, [[0, 0, 60]], '300'), // another time control: not counted with these
+      at('z', 7, [[0, 0, 290]]),
+    ];
+    const c = clockLeft(five, 'rapid')!;
+    expect(c.base).toBe(600);
+    expect(c.games).toBe(6);
+    expect(c.left).toBe(295); // of 100, 280, 290, 300, 400, 500
+    expect(c.errors).toEqual({ all: 2, overHalf: 1 });
+    expect(c.before).toBeNull();
+    // Seconds a move: 10, 30, 260, 20, 380, 100, 200, 320, 100, 310 -> the median of ten values.
+    expect(c.perMove).toBe(150);
+    // With a window of three, the three before them are compared.
+    const w = clockLeft(five, 'rapid', 3)!;
+    expect(w.games).toBe(3);
+    expect(w.left).toBe(290); // d, e, z: 280, 500, 290
+    expect(w.before).toEqual({ games: 3, left: 300 }); // a, b, c: 300, 100, 400
+  });
 
   it('reports the clock after the last completed move of losses, and error rates with over half the clock and with half or less, each with its denominator', () => {
     const t = timeUse([

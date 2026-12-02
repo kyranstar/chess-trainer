@@ -13,6 +13,7 @@ import { OwnGameDrill, useGames } from './Games';
 import { OwnMoveDrill } from './OwnMove';
 import { ladderAim } from '../puzzles/ladder';
 import { conceptPicker, PuzzleStream, ReviewRunner } from './runners';
+import { STEPS_AFTER_MS_MIX } from './PuzzlePlayer';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { KeepLast } from './Stage';
 import { Takeaways } from './Takeaways';
@@ -139,7 +140,7 @@ export function MixRun({ learner, onFinished, looking, onLooked, onCount }: {
         : t.kind === 'missed' ? <OwnGameDrill key={`mix-${n}`} drill={t.drill!} sessionId={null} onDone={next} />
           : (
             <PuzzleStream key={`mix-${n}`} limit={1} pick={conceptPicker(pool.puzzles, t.concept!, ladderAim(learner.level.level, learner.attempts, Date.now()), `mix|${run.current}|${n}`)}
-              context="practice" conceptId={t.concept!.id} sessionId={null} allowHints={false} seen={learner.seen} onFinished={next} />
+              context="practice" conceptId={t.concept!.id} sessionId={null} allowHints={false} stepsAfterMs={STEPS_AFTER_MS_MIX} seen={learner.seen} onFinished={next} />
           );
   const onTurn = body.key !== null;
   return (

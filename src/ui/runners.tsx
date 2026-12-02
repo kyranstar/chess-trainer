@@ -31,6 +31,8 @@ export function PuzzleStream(props: {
   conceptId: string | null | ((p: Puzzle) => string | null);
   sessionId: string | null;
   allowHints: boolean;
+  /** Offer "Step by step" before an answer after this long, where hints are off (the mix; ADR-072). */
+  stepsAfterMs?: number;
   /** A count for the run bar, given the number of positions finished so far. */
   note?: (done: number) => string;
   seen: Set<string>;
@@ -90,6 +92,7 @@ export function PuzzleStream(props: {
       sessionId={props.sessionId}
       packVersion={pool.version}
       allowHints={props.allowHints}
+      stepsAfterMs={props.stepsAfterMs}
       onRecorded={props.onAttempt}
       nextLabel={props.nextLabel}
       onNext={() => {

@@ -93,6 +93,10 @@ test('offered once a position has stood thirty seconds: three steps, each answer
   await expect(reply).toContainText('too.');
   await expect(board).toHaveAttribute('data-arrows', `best:${line[2]}`);
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // How far the further question is: said once, under the reply, with the question furthest from it.
+  await expect(steps).toHaveAttribute('data-further', 'false');
+  await expect(page.getByTestId('steps-next')).toContainText('A further question opens when each of the four above is right 8 of the last 10 times.');
+  await expect(page.getByTestId('steps-next')).toContainText(/Furthest from it: .+, 1 of 1\./);
   await expect(page.getByTestId('steps-play')).toHaveText(`Play ${san}`);
   expect(await attempts(page)).toHaveLength(0); // nothing is recorded until the move is played for real
   await page.getByTestId('steps-play').click();
@@ -153,4 +157,85 @@ test('where no help is given before an answer (a run that measures), the steps a
   await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
   await page.clock.runFor(45_000);
   await expect(page.getByTestId('steps-offer')).toHaveCount(0);
+});
+
+/** Writes the record of step answers as it would stand after `right` right answers out of ten to each first question. */
+async function seedAnswers(page: Page, right: number) {
+  await page.evaluate(async (right) => {
+    const value = ['attack', 'guard', 'checks', 'captures'].flatMap((q) => Array.from({ length: 10 }, (_, i) => [q, i < right ? 1 : 0, 1000 + i]));
+    for (const info of await indexedDB.databases()) {
+      if (!info.name?.startsWith('chess-trainer')) continue;
+      await new Promise<void>((resolve) => {
+        const open = indexedDB.open(info.name!);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('meta')) { db.close(); return resolve(); }
+          const tx = db.transaction('meta', 'readwrite');
+          tx.objectStore('meta').put({ key: 'steps.answers', value });
+          tx.oncomplete = () => { db.close(); resolve(); };
+        };
+        open.onerror = () => resolve();
+      });
+    }
+  }, right);
+}
+
+test('a further question opens once each of the four is right 8 of the last 10 times: what the move chosen leaves unprotected (ADR-072)', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 3, 9, 0, 0) });
+  await openApp(page, '#/today');
+  // Seven of ten is not enough: the steps are as before.
+  await seedAnswers(page, 7);
+  await page.goto('./#/practice/run?concept=mate.in-two');
+  await page.reload();
+  const puzzle = page.getByTestId('puzzle');
+  await expect(puzzle).toHaveAttribute('data-phase', 'solving');
+  await page.clock.runFor(31_000);
+  await page.getByTestId('steps-offer').click();
+  await expect(page.getByTestId('steps')).toHaveAttribute('data-further', 'false');
+  await page.getByTestId('steps-close').click();
+
+  // Eight of ten for each: the next position asks one more question, of the move chosen.
+  await seedAnswers(page, 8);
+  await page.getByTestId('skip').click();
+  await expect(puzzle).toHaveAttribute('data-phase', 'solving');
+  await page.clock.runFor(31_000);
+  const { line, at, change, forcing } = await onScreen(page);
+  await page.getByTestId('steps-offer').click();
+  const steps = page.getByTestId('steps');
+  await expect(steps).toHaveAttribute('data-further', 'true');
+  await page.getByTestId(`steps-say-${change.attacks.length ? 'yes' : 'no'}`).click();
+  await page.getByTestId(`steps-say-${change.unguarded.length ? 'yes' : 'no'}`).click();
+  await page.getByTestId(`steps-say-${count(forcing.checks.length)}`).click();
+  await page.getByTestId(`steps-say-${count(forcing.captures.length)}`).click();
+  await expect(steps).toHaveAttribute('data-step', 'move');
+  const san = sanOf(positionFromFen(at), line[1]!);
+  const left = whatMoveChanged(at, line[1]!).unguarded;
+  await playMove(page, line[1]!);
+  await expect(steps).toHaveAttribute('data-step', 'own');
+  await expect(page.getByTestId('steps-question')).toHaveText(`You chose ${san}. Does it leave something of yours unprotected?`);
+  await expect(steps.locator('.board')).toHaveAttribute('data-movable', 'none');
+  await page.getByTestId(`steps-say-${left.length ? 'yes' : 'no'}`).click();
+  await expect(page.getByTestId('steps-fact-own')).toHaveAttribute('data-ok', 'true');
+  await expect(page.getByTestId('steps-fact-own')).toContainText(left.length ? `${san} no longer protects your ${left[0]!.role} on ${left[0]!.square}` : `${san} leaves nothing of yours unprotected.`);
+  await expect(steps).toHaveAttribute('data-step', 'predict');
+  await playMove(page, line[2]!);
+  await expect(page.getByTestId('steps-reply')).toHaveAttribute('data-ok', 'true');
+  await expect(page.getByTestId('steps-next')).toHaveCount(0);
+  await page.getByTestId('steps-play').click();
+  await solvePuzzle(page);
+  const rows = (await attempts(page)).filter((a) => a.outcome === 'assisted');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.themes).toEqual(expect.arrayContaining(['steps:own:ok', 'steps:reply:ok']));
+});
+
+test('in the mix, where no hint is given, the steps are offered only once a position has stood a full minute (ADR-072)', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 11, 3, 9, 0, 0) });
+  await openApp(page, '#/practice/run?mode=mix');
+  await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
+  await page.clock.runFor(35_000);
+  await expect(page.getByTestId('steps-offer')).toHaveCount(0);
+  await page.clock.runFor(30_000);
+  await expect(page.getByTestId('steps-offer')).toBeVisible();
+  await page.getByTestId('steps-offer').click();
+  await expect(page.getByTestId('steps')).toHaveAttribute('data-step', 'attack');
 });

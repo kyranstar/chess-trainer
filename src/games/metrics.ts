@@ -380,6 +380,66 @@ export interface TimeUse {
   clockUnknown: number;
 }
 
+export interface ClockLeft {
+  /** The starting time of the games counted, in seconds: that of the newest game with a clock. */
+  base: number;
+  /** How many games are counted (the newest ones of that starting time). */
+  games: number;
+  /** Median seconds on the learner's clock after their last completed move. */
+  left: number;
+  /** Median seconds spent on a move (never less than none: an increment can put time back). */
+  perMove: number;
+  /** The same median of time left over the games before these, when there are as many of them. */
+  before: { games: number; left: number } | null;
+  /** Major errors (20+ points) in these games, and how many of them were begun with over half the starting time left. */
+  errors: { all: number; overHalf: number };
+}
+
+/** Too few games say nothing about a habit. */
+export const CLOCK_LEFT_MIN = 5;
+
+/**
+ * How much of the clock is left unused (ADR-072). The owner's ten-minute games ended with a
+ * median of 4:43 on his clock and most of his big mistakes came with over five minutes
+ * left: the time he does not use is where a way to think has room. Facts only, of one time
+ * control (a count over mixed time controls would mean nothing), newest `window` games.
+ * The clock is read after the learner's last completed move, as in `timeUse`.
+ */
+export function clockLeft(games: GameRecord[], timeClass: TimeClass, window = 20): ClockLeft | null {
+  const median = (xs: number[]) => {
+    const v = xs.slice().sort((a, b) => a - b);
+    return v.length % 2 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2;
+  };
+  const baseOf = (g: GameRecord) => Number(g.timeControl.split('+')[0]);
+  const usable = select(games, { timeClass }).filter((g) => g.clocks && g.measure?.decisions?.some((d) => d[2] !== null) && Number.isFinite(baseOf(g)) && baseOf(g) > 0).sort(byDate);
+  const newest = usable[usable.length - 1];
+  if (!newest) return null;
+  const base = baseOf(newest);
+  const same = usable.filter((g) => baseOf(g) === base);
+  const now = same.slice(-window);
+  if (now.length < Math.min(CLOCK_LEFT_MIN, window)) return null;
+  const lastClock = (g: GameRecord) => g.measure!.decisions.reduce<number>((last, d) => (d[2] !== null ? d[2] : last), base);
+  const spent: number[] = [];
+  const errors = { all: 0, overHalf: 0 };
+  for (const g of now) {
+    let before: number | null = base;
+    for (const [, loss, clock] of g.measure!.decisions) {
+      if (before !== null && clock !== null) spent.push(Math.max(0, before - clock));
+      if (loss >= 20 && before !== null) {
+        errors.all++;
+        if (before > base / 2) errors.overHalf++;
+      }
+      before = clock;
+    }
+  }
+  const earlier = same.slice(0, -window).slice(-window);
+  return {
+    base, games: now.length, left: median(now.map(lastClock)), perMove: spent.length ? median(spent) : 0,
+    before: earlier.length >= window ? { games: earlier.length, left: median(earlier.map(lastClock)) } : null,
+    errors,
+  };
+}
+
 /** Chess.com words a loss on time as "<winner> won on time". */
 function lostOnTime(g: GameRecord): boolean {
   return g.result === 'loss' && /\bon time\b/i.test(g.termination ?? '');

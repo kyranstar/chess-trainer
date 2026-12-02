@@ -23,6 +23,8 @@ export interface PuzzlePlayerProps {
   sessionId: string | null;
   packVersion: string;
   allowHints: boolean;
+  /** "Step by step" before an answer: after this long. Left out, it follows the hints (30 seconds where they are allowed, never where they are not). */
+  stepsAfterMs?: number;
   /**
    * How this attempt stands, when that has to be known before answering (a repeat that does
    * not count). Never what the position is about: that is said after the answer (ADR-054).
@@ -38,11 +40,14 @@ type Phase = 'setup' | 'solving' | 'solved' | 'revealed';
 const SETUP_MS = 700;
 /** How long a position stands before "Step by step" is offered (ADR-071): the owner's misses were the positions he sat on, not the ones he rushed. */
 export const STEPS_AFTER_MS = 30_000;
+/** In the mix, where no hint is given: only once a position has stood a full minute (the owner, asked whether to offer it there: "maybe sometimes"; ADR-072). */
+export const STEPS_AFTER_MS_MIX = 60_000;
 /** The beat between a right move and the opponent's answer to it. */
 const ANSWER_MS = 550;
 
 export function PuzzlePlayer(props: PuzzlePlayerProps) {
   const { puzzle, allowHints } = props;
+  const stepsWait = props.stepsAfterMs ?? (allowHints ? STEPS_AFTER_MS : null);
   const db = useDb();
   useFocusMode();
   const stage = useItem(props.onNext);
@@ -93,7 +98,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
       setPhase('solving');
       startedAt.current = Date.now();
     }, SETUP_MS);
-    const long = setTimeout(() => setLongHere(true), SETUP_MS + STEPS_AFTER_MS);
+    const long = stepsWait === null ? undefined : setTimeout(() => setLongHere(true), SETUP_MS + stepsWait);
     startedAt.current = 0;
     return () => { clearTimeout(t); clearTimeout(long); };
   }, [initial]);
@@ -387,7 +392,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
           <>
             {allowHints && !wrongSan && <button onClick={hint} disabled={!armed || busy || marks.length > 0}>Show which piece</button>}
             {/* Help with how to look, not with what to play: offered where hints are, once the position has stood a while. */}
-            {allowHints && !wrongSan && !outcome && (longHere || stepsUsed) && <button data-testid="steps-offer" onClick={startSteps} disabled={!armed || busy}>Step by step</button>}
+            {stepsWait !== null && !wrongSan && !outcome && (longHere || stepsUsed) && <button data-testid="steps-offer" onClick={startSteps} disabled={!armed || busy}>Step by step</button>}
             {(wrongSan || outcome) && <button onClick={reveal} disabled={!armed || busy}>Show the answer</button>}
             {/* A check is a fixed set of positions: skipping one would shrink it. */}
             {!outcome && props.context !== 'check' && <button className="quiet" data-testid="skip" disabled={!armed || busy} onClick={() => void skip()}>Skip</button>}

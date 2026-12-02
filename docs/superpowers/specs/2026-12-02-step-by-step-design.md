@@ -25,7 +25,11 @@ On a puzzle, once it has stood 30 seconds (where hints are allowed), and after a
 - Longer systems (Purdy, Kotov) and positional questions (Aagaard): too long for a ten-minute game, or not checkable by the app.
 - Chosen: three steps, the first with the owner's own second question ("what does their piece no longer protect").
 
+## Added the same day (ADR-072)
+- A further question opens when each of the four first questions is right 8 of its last 10 times: of the move chosen, "Does it leave something of yours unprotected?".
+- In the mix the steps are offered before an answer only after a full minute.
+- No source is named (the owner: "No source needed").
+
 ## Left to later
-- More steps, added to `QUESTIONS` and shown once earlier ones are reliably right (the rule is the owner's to set).
+- Further questions after that one.
 - The steps on "Your move" and on own-game questions.
-- Naming the sources of the method on a page of the app.

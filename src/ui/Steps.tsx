@@ -14,12 +14,20 @@
  * (`steps:<question>:ok|miss`), so that a later step can be added once these are reliably right.
  *
  * The questions are a list (`QUESTIONS`): more can follow these without the screen changing.
+ *
+ * A further question (ADR-072) opens once each of the first four is right 8 of the last 10
+ * times (../learn/stepsProgress.ts): of the move chosen, "does it leave something of yours
+ * unprotected?", the first step's second question turned on oneself.
  */
+import { useLiveQuery } from 'dexie-react-hooks';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { applyUci, type Color, fenOf, isCheckmate, legalDests, positionFromFen, sanOf, type Uci } from '../chess/rules';
 import { type Attacked, checksAndCaptures, namePieces, ROLE_NAME, whatMoveChanged } from '../chess/steps';
 import { bestLineFor } from '../engine/interactive';
+import { useDb } from '../app/store';
 import { useArmed, useScreenChange } from '../app/tapGuard';
+import { getMeta, setMeta } from '../db/db';
+import { addAnswer, type FirstQuestion, furtherOpen, furthest, OPENS_AT, type StepAnswer, STEPS_KEY } from '../learn/stepsProgress';
 import { Board } from './Board';
 
 export interface StepsProps {
@@ -47,6 +55,7 @@ const QUESTIONS: { id: QuestionId; step: 0 | 1 }[] = [
 const STEP_TITLE = ['Their move', 'Your checks and captures', 'Your move, then their reply'];
 const COUNTS = ['0', '1', '2', '3', '4+'];
 const SIDE: Record<Color, string> = { white: 'White', black: 'Black' };
+const QUESTION_NAME: Record<FirstQuestion, string> = { attack: 'what their move attacks', guard: 'what it left unprotected', checks: 'your checks', captures: 'your captures' };
 
 const yours = (xs: Attacked[]) => {
   const names = xs.filter((x) => x.role !== 'king').map((x) => `your ${ROLE_NAME[x.role]} on ${x.square}`);
@@ -55,6 +64,14 @@ const yours = (xs: Attacked[]) => {
 
 export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClose }: StepsProps) {
   const armed = useArmed();
+  const db = useDb();
+  // How the questions have been answered so far; null until read.
+  const log = useLiveQuery(async () => (await getMeta<StepAnswer[]>(db, STEPS_KEY)) ?? [], [db]) ?? null;
+  // Whether the further question is asked is settled when the steps open, not part-way through them.
+  const opened = useRef<boolean | null>(null);
+  if (opened.current === null && log) opened.current = furtherOpen(log);
+  const further = opened.current === true;
+  const keep = (question: string, ok: boolean) => void getMeta<StepAnswer[]>(db, STEPS_KEY).then((cur) => setMeta(db, STEPS_KEY, addAnswer(cur, question, ok, Date.now())));
   const me = useMemo(() => positionFromFen(fen).turn, [fen]);
   const them: Color = me === 'white' ? 'black' : 'white';
   const change = useMemo(() => (last ? whatMoveChanged(last.before, last.uci) : null), [last]);
@@ -65,15 +82,18 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
   const [pending, setPending] = useState<Uci | null>(null);
   const [guess, setGuess] = useState<Uci | null>(null);
   const [reply, setReply] = useState<{ state: 'loading' | 'shown' | 'none' | 'over'; uci?: Uci } | null>(null);
+  /** The further question, of the move chosen: asked again for each move that is chosen. */
+  const [own, setOwn] = useState<boolean | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const asked = useRef(0);
   const current = questions.find((q) => answers[q.id] === undefined) ?? null;
   const step = current ? current.step : 2;
-  useScreenChange(`steps|${current?.id ?? 'move'}|${pending ?? ''}|${reply?.state ?? ''}`);
+  useScreenChange(`steps|${current?.id ?? 'move'}|${pending ?? ''}|${own}|${reply?.state ?? ''}`);
 
   const tags = (): string[] => [
     'steps',
     ...questions.filter((q) => answers[q.id] !== undefined).map((q) => `steps:${q.id}:${answers[q.id] ? 'ok' : 'miss'}`),
+    ...(own !== null ? [`steps:own:${own ? 'ok' : 'miss'}`] : []),
     ...(reply && guess && reply.state === 'shown' ? [`steps:reply:${reply.uci === guess ? 'ok' : 'miss'}`] : []),
   ];
 
@@ -87,21 +107,32 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
     const n = truth[id];
     const ok = id === 'attack' || id === 'guard' ? (said === 'Yes') === n > 0 : said === (n >= 4 ? '4+' : String(n));
     setAnswers((a) => ({ ...a, [id]: ok }));
+    keep(id, ok);
   };
 
   const after = useMemo(() => (pending ? applyUci(positionFromFen(fen), pending) : null), [fen, pending]);
   const pendingSan = useMemo(() => (pending ? sanOf(positionFromFen(fen), pending) : ''), [fen, pending]);
   const over = !!after && (isCheckmate(after) || legalDests(after).size === 0);
+  // What the move chosen leaves behind: pieces of one's own that it protected and that nothing protects now.
+  const mine = useMemo(() => (pending ? whatMoveChanged(fen, pending).unguarded : []), [fen, pending]);
+  const askOwn = further && !!pending && !over && own === null;
+  const answerOwn = (said: string) => {
+    const ok = (said === 'Yes') === mine.length > 0;
+    setOwn(ok);
+    keep('own', ok);
+  };
 
   function choose(uci: Uci) {
     setPending(uci);
     setGuess(null);
     setReply(null);
+    setOwn(null);
   }
   function chooseAgain() {
     setPending(null);
     setGuess(null);
     setReply(null);
+    setOwn(null);
     setResetKey((k) => k + 1);
   }
   function predict(uci: Uci) {
@@ -126,9 +157,9 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
   const replySan = after && reply?.uci ? sanOf(after, reply.uci) : '';
   const board = pending && after
     ? {
-      fen: fenOf(after), lastMove: pending, movable: !guess && !over ? them : null,
+      fen: fenOf(after), lastMove: pending, movable: !guess && !over && !askOwn ? them : null,
       arrows: reply?.state === 'shown' && reply.uci ? [...(guess && guess !== reply.uci ? [{ uci: guess, who: 'you' as const }] : []), { uci: reply.uci, who: 'best' as const }] : [],
-      rings: [], marks: [] as string[], onMove: predict,
+      rings: [], marks: own !== null && !guess ? mine.map((u) => u.square) : ([] as string[]), onMove: predict,
     }
     : {
       fen, lastMove: last?.uci ?? null, movable: step === 2 ? me : null,
@@ -181,8 +212,9 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
 
   const steps = [0, 1, 2].filter((s) => s !== 0 || change) as (0 | 1 | 2)[];
   const ready = !!pending && !!reply && reply.state !== 'loading';
+  const toGo = log ? furthest(log) : null;
   return (
-    <div className="sbs" data-testid="steps" data-step={current?.id ?? (pending ? (reply ? 'reply' : 'predict') : 'move')}>
+    <div className="sbs" data-testid="steps" data-further={further} data-step={current?.id ?? (pending ? (reply ? 'reply' : askOwn ? 'own' : 'predict') : 'move')}>
       <Board fen={board.fen} orientation={orientation} movable={board.movable} lastMove={board.lastMove} arrows={board.arrows} rings={board.rings} marks={board.marks} onMove={board.onMove} resetKey={resetKey} />
       <ol className={`sbs-list${pending ? ' is-brief' : ''}`}>
         {steps.map((s) => {
@@ -206,11 +238,25 @@ export function StepByStep({ fen, last, orientation, knownReply, onCommit, onClo
               {(state === 'now' || state === 'said') && s === 2 && (
                 <div className="sbs-ask">
                   {!pending && <p data-testid="steps-question">Play the move you would choose. It is not played for real yet.</p>}
-                  {pending && !reply && <p data-testid="steps-question">You chose {pendingSan}. Now play {SIDE[them]}’s best reply to it.</p>}
+                  {pending && own !== null && !reply && (
+                    <p className="sbs-fact" data-testid="steps-fact-own" data-ok={own}>{mark(own)}<span>{said(own)}{mine.length ? `${pendingSan} no longer protects ${namePieces(mine).replace(/the /g, 'your ')}, and nothing else does.` : `${pendingSan} leaves nothing of yours unprotected.`}</span></p>
+                  )}
+                  {askOwn && (
+                    <>
+                      <p data-testid="steps-question">You chose {pendingSan}. Does it leave something of yours unprotected?</p>
+                      <div className="sbs-answers" role="group" aria-label="Does it leave something of yours unprotected?">
+                        {['No', 'Yes'].map((c) => <button key={c} data-testid={`steps-say-${c.toLowerCase()}`} disabled={!armed} onClick={() => answerOwn(c)}>{c}</button>)}
+                      </div>
+                    </>
+                  )}
+                  {pending && !askOwn && !reply && <p data-testid="steps-question">{own === null ? `You chose ${pendingSan}. ` : ''}Now play {SIDE[them]}’s best reply to it.</p>}
                   {pending && reply?.state === 'over' && <p data-testid="steps-reply">{pendingSan} {after && isCheckmate(after) ? 'is checkmate: there is no reply.' : 'leaves no legal move: stalemate.'}</p>}
                   {pending && reply?.state === 'loading' && <p className="sbs-wait">You chose {pendingSan}. Asking the engine for its reply</p>}
                   {pending && reply?.state === 'none' && <p data-testid="steps-reply">You chose {pendingSan}. The engine did not answer on this device.</p>}
                   {pending && reply?.state === 'shown' && <p data-testid="steps-reply" data-ok={reply.uci === guess}>You chose {pendingSan}. The engine plays {replySan}{reply.uci === guess ? ' too' : ''}.</p>}
+                  {ready && !further && log && toGo && (
+                    <p className="sbs-next" data-testid="steps-next">A further question opens when each of the four above is right {OPENS_AT.right} of the last {OPENS_AT.window} times. Furthest from it: {QUESTION_NAME[toGo.question]}, {toGo.ok} of {toGo.n}.</p>
+                  )}
                 </div>
               )}
             </li>

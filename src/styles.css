@@ -1121,3 +1121,9 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .sbs-item.is-said .sbs-title { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .sbs-item.is-said .sbs-dot { display: none; }
 .sbs-item.is-said .sbs-ask p { color: var(--ink); }
+.sbs-next { margin: 0.35rem 0 0 !important; font-size: 0.8rem !important; font-weight: 400 !important; line-height: 1.35; color: var(--muted) !important; }
+/* The clock in real games, on the Progress overview (ADR-072): the one number in the games' colour. */
+.clock-card { gap: 0.3rem; }
+.clock-line { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
+.clock-line strong { font-size: 1.7rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; color: var(--games-ink); font-variant-numeric: tabular-nums; }
+.clock-line span { font-size: 0.9rem; color: var(--muted); }
