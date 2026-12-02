@@ -17,6 +17,16 @@ describe('the three looks', () => {
     }
   });
 
+  it.each(modes)('%s (dark %s): the four meaning colours read on their own grounds (ADR-069)', (id, dark) => {
+    const t = resolveTokens(id, dark);
+    for (const [fg, bg] of [['streak-ink', 'streak-soft'], ['level-ink', 'level-soft'], ['course-ink', 'course-soft'], ['games-ink', 'games-soft'], ['games-on', 'games'], ['streak-mark', 'streak']] as const) {
+      expect(contrast(t[fg]!, t[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // A number in a meaning colour on a white card, and the filled day against the card.
+    for (const fg of ['streak-ink', 'level-ink', 'course-ink', 'games-ink'] as const) expect(contrast(t[fg]!, t.surface!), `${fg} on surface`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.streak!, t.surface!), 'streak on surface').toBeGreaterThanOrEqual(1.9);
+  });
+
   it.each(modes)('%s (dark %s): the move chips and the main colour stay apart', (id, dark) => {
     const t = resolveTokens(id, dark);
     const keys = ['you', 'game', 'best', 'other', 'felt'];

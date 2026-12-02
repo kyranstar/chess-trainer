@@ -8,6 +8,12 @@ import { currentRole } from '../account/role';
 import { bumpTally, sessionFinished } from '../account/usage';
 import { defaultLength, LENGTH_KEY } from '../app/firstDay';
 import { ShareButton } from './Share';
+import { daysInARow, HomeTiles, StreakRow, Tick, useTrainedDays, WeekRow } from './Home';
+import { dayLine } from '../schedule/dayLine';
+import { streakOf } from '../progress/streak';
+import { levelBefore } from '../metrics/metrics';
+import { learnedCount } from '../learn/labels';
+import { COURSE_SIZE } from '../content';
 import { type Learner, useDb, useDueReviews, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
@@ -96,9 +102,17 @@ function PlaySummary({ session, entry }: { session: SessionRecord; entry: GameJo
   );
 }
 
-function Summary({ session, learner }: { session: SessionRecord; learner: Learner }) {
+/**
+ * The day's training is done (ADR-069). It was a table of eight rows headed "Session finished:
+ * 10 of 10 minutes"; the owner did not read it. Now: that it is done, what it did to the three
+ * things a person follows (the run of days, the level, the course), this week, and one line for
+ * each thing learned or coming back. Every number that was in the table is under "See all
+ * answers".
+ */
+function Summary({ session, learner, trained, now }: { session: SessionRecord; learner: Learner; trained: Set<string> | undefined; now: number }) {
   const ids = new Set(session.blocks.flatMap((b) => b.attemptUuids));
   const mine = learner.attempts.filter((a) => ids.has(a.uuid) || a.sessionId === session.id);
+  const answered = mine.filter((a) => a.outcome !== 'skipped');
   const fresh = mine.filter((a) => a.exerciseKind === 'puzzle' && a.fresh && a.outcome !== 'skipped');
   const reviews = mine.filter((a) => a.scheduledReview && a.outcome !== 'skipped');
   const learn = session.blocks.find((b) => b.kind === 'learn');
@@ -106,32 +120,69 @@ function Summary({ session, learner }: { session: SessionRecord; learner: Learne
   const checks = learner.events.filter((e) => (e.type === 'check-passed' || e.type === 'check-failed') && e.ts >= session.createdAt);
   const missed = mine.filter((a) => a.exerciseKind === 'puzzle' && a.outcome !== 'success' && a.outcome !== 'skipped').length;
   const total = session.blocks.reduce((t, b) => t + b.spentSec, 0);
+  const minutes = Math.max(1, Math.round(total / 60));
+  const run = trained ? streakOf(trained, now).current : 0;
+  const gained = learner.level.n > 0 ? learner.level.level - levelBefore(learner.attempts, learner.levelStart, session.createdAt) : 0;
+  const levelMoved = mine.some((a) => a.exerciseKind === 'puzzle' && a.fresh && a.rating !== null && (a.outcome === 'success' || a.outcome === 'fail'));
+  const passedNow = checks.filter((c) => c.type === 'check-passed').length;
+  const learned = learnedCount(learner.statuses);
+  const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
   return (
-    <section className="summary" data-testid="summary">
-      <h2>Session finished: {Math.round(total / 60)} of {session.budgetMin} minutes</h2>
-      <dl className="facts">
-        <dt>New concept</dt>
-        <dd>{concept ? `${concept.concept.title}: ${concept.stage === 'demonstrated' ? 'demonstrated' : concept.stage === 'taught' ? (concept.again ? 'its test was not passed; the lesson is still to read again' : concept.assessable ? 'studied; its test comes on a later day' : 'studied') : 'started'}` : (learn?.notice ?? 'None today')}</dd>
-        {checks.length > 0 && (
-          <>
-            <dt>Tests</dt>
-            <dd>{checks.map((c) => `${CONCEPT_BY_ID.get(c.conceptId)?.title}: ${c.type === 'check-passed' ? 'passed' : 'not passed'}`).join('; ')}</dd>
-          </>
+    <>
+      <section className="done-card" data-testid="summary">
+        <span className="done-check" aria-hidden="true"><Tick size={30} /></span>
+        <div className="done-title">
+          <h2>Done for today</h2>
+          <p className="muted" data-testid="summary-time">{minutes} minute{minutes === 1 ? '' : 's'}{answered.length ? `, ${answered.length} position${answered.length === 1 ? '' : 's'}` : ''}</p>
+        </div>
+        <div className="done-stats">
+          {run > 0 && <div className="done-stat is-streak" data-testid="done-streak"><strong>{run}</strong><span>{daysInARow(run).replace(/^\d+ /, '')}</span></div>}
+          {/* A level that went up is said as what was gained; one that did not is said as where it stands. */}
+          {levelMoved && <div className="done-stat is-level" data-testid="done-level"><strong>{gained > 0 ? signed(gained) : learner.level.level}</strong><span>{gained > 0 ? `level, now ${learner.level.level}` : 'puzzle level'}</span></div>}
+          <div className="done-stat is-course" data-testid="done-course"><strong>{passedNow > 0 ? signed(passedNow) : learned}</strong><span>{passedNow > 0 ? `topic${passedNow === 1 ? '' : 's'}, now ${learned}` : `of ${COURSE_SIZE} topics`}</span></div>
+        </div>
+        {trained && <WeekRow days={trained} now={now} big />}
+      </section>
+      <ul className="done-rows" data-testid="done-rows">
+        {checks.map((c) => (
+          <li key={c.uuid} className={c.type === 'check-passed' ? 'is-good' : 'is-back'}>
+            <span className="done-mark" aria-hidden="true">{c.type === 'check-passed' ? <Tick size={15} /> : '↺'}</span>
+            <p><strong>{CONCEPT_BY_ID.get(c.conceptId)?.title}</strong> {c.type === 'check-passed' ? 'learned: test passed' : 'test missed: it comes back'}</p>
+          </li>
+        ))}
+        {concept && concept.stage === 'taught' && !concept.again && (
+          <li className="is-read"><span className="done-mark" aria-hidden="true"><Tick size={15} /></span><p><strong>{concept.concept.title}</strong> {concept.assessable ? 'read: its test comes on a later day' : 'read'}</p></li>
         )}
-        <RunSummaryRows attempts={mine} omit={['puzzles', 'reviews']} />
-        <dt>New puzzles</dt>
-        <dd data-testid="summary-unseen">{fresh.length === 0 ? 'None in this session' : `${fresh.filter((a) => a.outcome === 'success').length} of ${fresh.length} solved first try`}</dd>
-        <dt>Reviews</dt>
-        <dd>{reviews.length === 0 ? 'None due' : `${reviews.filter((a) => a.outcome === 'success').length} of ${reviews.length} recalled`}</dd>
-        {missed > 0 && (<><dt>Added to review</dt><dd>{missed} position{missed === 1 ? '' : 's'}, first due tomorrow</dd></>)}
-      </dl>
+        {missed > 0 && <li className="is-back"><span className="done-mark" aria-hidden="true">↺</span><p><strong>{missed} position{missed === 1 ? '' : 's'}</strong> to see again, from tomorrow</p></li>}
+      </ul>
       <div className="actions">
-        <a className="button primary" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
-        <a className="button" href={href('progress')}>See progress</a>
+        <a className="button big" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
       </div>
+      <details className="done-details" data-testid="summary-details">
+        <summary>{answered.length > 1 ? `See all ${answered.length} answers` : answered.length === 1 ? 'See the answer' : 'See the details'}</summary>
+        <dl className="facts">
+          <dt>Time</dt>
+          <dd>{Math.round(total / 60)} of {session.budgetMin} minutes</dd>
+          <dt>New concept</dt>
+          <dd>{concept ? `${concept.concept.title}: ${concept.stage === 'demonstrated' ? 'demonstrated' : concept.stage === 'taught' ? (concept.again ? 'its test was not passed; the lesson is still to read again' : concept.assessable ? 'studied; its test comes on a later day' : 'studied') : 'started'}` : (learn?.notice ?? 'None today')}</dd>
+          {checks.length > 0 && (
+            <>
+              <dt>Tests</dt>
+              <dd>{checks.map((c) => `${CONCEPT_BY_ID.get(c.conceptId)?.title}: ${c.type === 'check-passed' ? 'passed' : 'not passed'}`).join('; ')}</dd>
+            </>
+          )}
+          <RunSummaryRows attempts={mine} omit={['puzzles', 'reviews']} />
+          <dt>New puzzles</dt>
+          <dd data-testid="summary-unseen">{fresh.length === 0 ? 'None in this session' : `${fresh.filter((a) => a.outcome === 'success').length} of ${fresh.length} solved first try`}</dd>
+          <dt>Reviews</dt>
+          <dd>{reviews.length === 0 ? 'None due' : `${reviews.filter((a) => a.outcome === 'success').length} of ${reviews.length} recalled`}</dd>
+          {missed > 0 && (<><dt>Added to review</dt><dd>{missed} position{missed === 1 ? '' : 's'}, first due tomorrow</dd></>)}
+        </dl>
+        <p><a href={href('progress')}>See progress</a></p>
+      </details>
       <KeepProgress where="summary" />
       <p className="summary-share"><ShareButton quiet /></p>
-    </section>
+    </>
   );
 }
 
@@ -181,6 +232,13 @@ export function Today({ learner }: { learner: Learner }) {
     [now, length, learner.statuses, due.length, online, ownGames],
   );
 
+  const trained = useTrainedDays(learner);
+  // The day as the home screen says it: a play day is the game; otherwise the plan's own topic and parts.
+  const day = useMemo(
+    () => (suggestion.kind === 'play' ? dayLine(planPlaySession({ id: 'preview-play', now, dueCount: due.length }), ownGames) : dayLine(preview, ownGames)),
+    [suggestion.kind, preview, ownGames, now, due.length],
+  );
+
   if (session === undefined || !learner.ready || chosen === undefined || finished === undefined || username === undefined) return <div className="page"><p className="muted">Loading</p></div>;
 
   async function start(kind: 'study' | 'play') {
@@ -203,24 +261,44 @@ export function Today({ learner }: { learner: Learner }) {
 
   if (!session) {
     return (
-      <div className="page" data-testid="today" data-state="unplanned">
-        <div className="page-head"><p className="kicker">{dateLabel}</p>{account && <AccountLink name={account.name} guest={account.guest} />}</div>
-        {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
-        {/* One card: the day's plan is the reason for its one main button (ADR-064). The buttons keep
-            their places and sizes when the suggestion changes a moment after launch (a game fetched
-            from Chess.com counts as a play day); only which one is filled changes (ADR-051). */}
-        <section className="card today-card" data-testid="today-card">
-          <div className="today-card-head">
-            {/* The heading says a play day in the same line, so nothing below it moves when the suggestion changes. */}
-            <h2>{suggestion.kind === 'play' ? 'Today is a play day' : 'Today’s training'}</h2>
-            <span className="muted" data-testid="today-length">{length} min</span>
+      <div className="page home" data-testid="today" data-state="unplanned">
+        <div className="page-head home-head">
+          <div>
+            <p className="kicker">{dateLabel}</p>
+            {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
           </div>
-          <Scoresheet session={preview} activeIndex={-1} ownGames={ownGames} />
-          <button className={suggestion.kind === 'study' ? 'primary big' : 'big'} data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>Start training</button>
+          {account && <AccountLink name={account.name} guest={account.guest} />}
+        </div>
+        {trained && <StreakRow days={trained} now={now} />}
+        {/* The one filled block on the screen is the one thing to do (ADR-069): the day in a title
+            and a sentence, its parts as a strip, and the button. The plan with its reasons is one
+            tap away. On a play day the block is the game, and training is the link under it. */}
+        <section className="hero" data-testid="today-card" data-kind={suggestion.kind}>
+          <div className="hero-head">
+            <p className="hero-kicker">{suggestion.kind === 'play' ? 'Today is a play day' : 'Today’s training'}</p>
+            <span data-testid="today-length">{suggestion.kind === 'play' ? '' : `${length} min`}</span>
+          </div>
+          <h2>{day.title}</h2>
+          <p className="hero-line" data-testid="today-line">{day.line}</p>
+          {suggestion.kind === 'study' && (
+            <div className="hero-parts" role="img" aria-label={day.parts.map((p) => `${p.label} ${p.minutes} min`).join(', ')}>
+              {day.parts.map((p) => <span key={p.kind} style={{ flex: `${p.minutes} 1 0` }}><i />{p.label}</span>)}
+            </div>
+          )}
+          {suggestion.kind === 'play'
+            ? <button className="hero-go" data-testid="start-play" onClick={() => void start('play')}>Play a game</button>
+            : <button className="hero-go" data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>Start training</button>}
+          <details className="hero-plan" data-testid="plan">
+            <summary>{suggestion.kind === 'play' ? 'The training instead' : 'What is in it'}</summary>
+            <Scoresheet session={preview} activeIndex={-1} why ownGames={ownGames} />
+          </details>
         </section>
-        <div className="today-secondary">
-          <a className="button big" data-testid="start-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
-          {plays && <button className={suggestion.kind === 'play' ? 'primary big' : 'big'} data-testid="start-play" onClick={() => void start('play')}>Play a game</button>}
+        <HomeTiles learner={learner} games={myGames} now={now} />
+        <div className="home-links">
+          <a data-testid="start-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
+          {suggestion.kind === 'play'
+            ? <button className="link" data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>Start training</button>
+            : plays && <button className="link" data-testid="start-play" onClick={() => void start('play')}>Play a game</button>}
         </div>
         <p className="muted small" data-testid="suggestion" data-kind={suggestion.kind} hidden={suggestion.kind === 'study'}>{suggestion.reason}</p>
         {/* The one next step for someone who has not set the app up: sign in, the Home Screen, then Chess.com (ADR-068). */}
@@ -262,11 +340,16 @@ export function Today({ learner }: { learner: Learner }) {
 
   const idx = activeBlockIndex(session);
   return (
-    <div className="page" data-testid="today" data-state={session.status}>
-      <div className="page-head"><p className="kicker">{dateLabel}</p>{account && <AccountLink name={account.name} guest={account.guest} />}</div>
-      {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
+    <div className="page home" data-testid="today" data-state={session.status}>
+      <div className="page-head home-head">
+        <div>
+          <p className="kicker">{dateLabel}</p>
+          {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
+        </div>
+        {account && <AccountLink name={account.name} guest={account.guest} />}
+      </div>
       {session.status === 'done' ? (
-        session.kind === 'play' ? <PlaySummary session={session} entry={journal.find((j) => j.sessionId === session.id)} /> : <Summary session={session} learner={learner} />
+        session.kind === 'play' ? <PlaySummary session={session} entry={journal.find((j) => j.sessionId === session.id)} /> : <Summary session={session} learner={learner} trained={trained} now={now} />
       ) : (
         <div className="actions">
           <a className="button primary big" data-testid="resume-session" href={href('today/run')}>
@@ -274,7 +357,9 @@ export function Today({ learner }: { learner: Learner }) {
           </a>
         </div>
       )}
-      <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />
+      {session.status === 'done'
+        ? <details className="done-plan" data-testid="plan"><summary>The day’s parts</summary><Scoresheet session={session} activeIndex={idx} ownGames={ownGames} /></details>
+        : <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />}
     </div>
   );
 }

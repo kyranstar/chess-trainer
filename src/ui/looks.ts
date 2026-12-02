@@ -38,13 +38,33 @@ const MARKS_DARK: Tokens = {
   you: '#e8b23c', 'you-soft': '#3a3115', game: '#aab5bf', 'game-soft': '#262f37', best: '#8ab8ef', 'best-soft': '#1b2c40', other: '#c0a5ee', 'other-soft': '#2c2440',
 };
 
+/**
+ * Four colours that each mean one thing wherever they appear (ADR-069; the owner on the first
+ * mockups: "the black is really aggressive", "more visual variety", "I should be directed"):
+ * amber is the run of days, blue the puzzle level, green the course, violet real games. Each
+ * has a soft ground and an ink that reads on it; `games` is also used as a filled block with
+ * `games-on` text. They are the same in every look, like the verdict marks above.
+ */
+const ACCENTS_LIGHT: Tokens = {
+  streak: '#F59E0B', 'streak-ink': '#92400E', 'streak-soft': '#FEF3C7', 'streak-mark': '#5F3A00',
+  'level-ink': '#1B3FA8', 'level-soft': '#E8EEFC',
+  course: '#16A34A', 'course-ink': '#166534', 'course-soft': '#DCFCE7',
+  games: '#5B21B6', 'games-ink': '#5B21B6', 'games-soft': '#EDE9FE', 'games-on': '#FFFFFF',
+};
+const ACCENTS_DARK: Tokens = {
+  streak: '#F5B041', 'streak-ink': '#F7C873', 'streak-soft': '#3A2E12', 'streak-mark': '#3A2600',
+  'level-ink': '#A9BEFF', 'level-soft': '#1B2540',
+  course: '#4ADE80', 'course-ink': '#86E3A8', 'course-soft': '#143222',
+  games: '#5B21B6', 'games-ink': '#C9B2FF', 'games-soft': '#2A1F45', 'games-on': '#FFFFFF',
+};
+
 const clubroomLight: Tokens = {
   paper: '#F3F1EA', surface: '#FFFFFF', ink: '#1B241E', muted: '#5B665E', rule: '#E2DED2',
   felt: '#1F4D36', 'felt-ink': '#F3EFDD', 'secondary-bg': '#FFFFFF', 'secondary-ink': '#1B241E', 'secondary-border': '#D6D1C3',
   'tab-bg': '#FFFFFF', 'shadow-card': 'none', 'radius-card': '14px', 'radius-button': '12px',
   'board-light': '#ECE6CF', 'board-dark': '#6F9468',
   ui: UI_ATKINSON, display: UI_ATKINSON, book: BOOK,
-  ...MARKS_LIGHT, ...CHARTS_LIGHT,
+  ...MARKS_LIGHT, ...CHARTS_LIGHT, ...ACCENTS_LIGHT,
 };
 
 export const LOOKS: Record<LookId, { name: string; blurb: string; light: Tokens; dark: Tokens | null }> = {
@@ -57,7 +77,7 @@ export const LOOKS: Record<LookId, { name: string; blurb: string; light: Tokens;
       paper: '#0f1713', surface: '#18231c', ink: '#e7ece5', muted: '#a3b3a8', rule: '#2e3d33',
       felt: '#9fd0a6', 'felt-ink': '#0f1713', 'secondary-bg': '#18231c', 'secondary-ink': '#e7ece5', 'secondary-border': '#34463a',
       'tab-bg': '#121c16',
-      ...MARKS_DARK, ...CHARTS_DARK,
+      ...MARKS_DARK, ...CHARTS_DARK, ...ACCENTS_DARK,
     },
   },
   studio: {
@@ -65,7 +85,7 @@ export const LOOKS: Record<LookId, { name: string; blurb: string; light: Tokens;
     blurb: 'Light and modern',
     light: {
       ...clubroomLight,
-      paper: '#F7F8FA', surface: '#FFFFFF', ink: '#0F172A', muted: '#5A6475', rule: '#E6E9EF',
+      paper: '#F7F8FA', surface: '#FFFFFF', ink: '#1E293B', muted: '#5A6475', rule: '#E6E9EF',
       felt: '#2453D8', 'felt-ink': '#FFFFFF', 'secondary-bg': '#E3E9F7', 'secondary-ink': '#1B3FA8', 'secondary-border': '#E3E9F7',
       'tab-bg': '#FFFFFF', 'shadow-card': '0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06)', 'radius-card': '18px', 'radius-button': '14px',
       'board-light': '#E3E9F2', 'board-dark': '#8AA0BF',
@@ -80,7 +100,7 @@ export const LOOKS: Record<LookId, { name: string; blurb: string; light: Tokens;
       'tab-bg': '#12161C', 'shadow-card': 'none', 'radius-card': '18px', 'radius-button': '14px',
       'board-light': '#E3E9F2', 'board-dark': '#8AA0BF',
       ui: UI_INTER, display: UI_INTER,
-      ...MARKS_DARK, ...CHARTS_DARK,
+      ...MARKS_DARK, ...CHARTS_DARK, ...ACCENTS_DARK,
       best: '#4FC3C9', 'best-soft': '#12302F',
     },
   },
@@ -94,7 +114,7 @@ export const LOOKS: Record<LookId, { name: string; blurb: string; light: Tokens;
       'tab-bg': '#15171A', 'shadow-card': 'none', 'radius-card': '18px', 'radius-button': '14px',
       'board-light': '#F0D9B5', 'board-dark': '#B58863',
       ui: UI_INTER, display: DISPLAY_GROTESK,
-      ...MARKS_DARK, ...CHARTS_DARK,
+      ...MARKS_DARK, ...CHARTS_DARK, ...ACCENTS_DARK,
       // You is pink here: amber is this look's main colour.
       you: '#EE8FC8', 'you-soft': '#3A1D30', pencil: '#F0B44C',
     },

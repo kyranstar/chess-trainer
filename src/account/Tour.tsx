@@ -46,12 +46,19 @@ export function Welcome({ service, error, onTry, onAbout }: { service: AccountSe
   }, []);
   return (
     <Screen testid="welcome" className="welcome">
-      <AppMark />
-      <h1>Chess Trainer</h1>
-      <p className="lede">Ten minutes a day. A short lesson, positions to solve, and a check on what stuck.</p>
+      <p className="welcome-name"><AppMark />Chess Trainer</p>
+      {/* What the app does for a person, in one sentence and three words (ADR-069): the owner wanted the
+          first screen to say why, not what is inside. The part that is the promise is in the look's colour. */}
+      <h1 className="welcome-head">Get better at chess in <span>ten minutes a day.</span></h1>
+      <p className="lede">One idea a day, positions at your level, and practice built from your own games.</p>
       <div className="welcome-board" aria-hidden>
         <Board fen={TOUR_POSITION.fen} orientation="white" movable={null} label="A position from the practice" />
       </div>
+      <ul className="welcome-three">
+        <li className="is-learn"><span aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z" /><path d="M12 6v14" /></svg></span><strong>Learn</strong>a short lesson</li>
+        <li className="is-practise"><span aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg></span><strong>Practise</strong>at your level</li>
+        <li className="is-improve"><span aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 18l5-6 4 3 7-9" /><path d="M15 6h5v5" /></svg></span><strong>Improve</strong>in your real games</li>
+      </ul>
       {(failed ?? error) && <p className="note is-error" role="alert" data-testid="sign-in-error">{failed ?? error}</p>}
       {storage === 'page' && <p className="note" data-testid="storage-warning">This browser is not keeping data (a private window, or site data blocked). You can try the app, but your progress will not be kept.</p>}
       {storage === 'none' && <p className="note is-error" data-testid="storage-none">This browser cannot keep anything for the app (site data is blocked), so it cannot run here. Open it in an ordinary window, or allow site data for this page.</p>}

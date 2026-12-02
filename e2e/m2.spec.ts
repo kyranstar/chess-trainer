@@ -82,7 +82,16 @@ test('Today has one thing to do, and Progress is one page of cards with every ot
   await expect(page.getByTestId('start-mix')).toBeVisible();
   // The day's plan is in the card, as the reason for its one main button (ADR-064); the other
   // lengths and the optional baseline are folded away until asked for.
+  // The day is said in a title and a sentence with its parts as a strip (ADR-069); the plan with its
+  // reasons is one tap away, inside the same block.
+  await expect(page.getByTestId('today-card').locator('h2')).toHaveText('Hanging pieces');
+  await expect(page.getByTestId('today-line')).toHaveText('A lesson, then positions to solve.');
+  await expect(page.locator('.hero-parts span')).toHaveText(['Lesson', 'Practice', 'Test']);
+  await expect(page.getByTestId('today-card').getByTestId('scoresheet')).toBeHidden();
+  await page.getByTestId('plan').locator('summary').click();
   await expect(page.getByTestId('today-card').getByTestId('scoresheet')).toBeVisible();
+  await expect(page.getByTestId('block-learn')).toContainText('Next new concept in the curriculum');
+  await page.getByTestId('plan').locator('summary').click();
   await expect(page.getByTestId('baseline-card')).toBeHidden();
   await page.getByTestId('today-options').locator('summary').click();
   await page.getByRole('button', { name: '20 min' }).click();

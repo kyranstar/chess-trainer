@@ -175,6 +175,11 @@ export function estimateLevel(attempts: Attempt[], start: number = LEVEL_PRIOR):
   return { level: Math.round(level), n: rows.length };
 }
 
+/** The level as it stood before `ts`: for "+12 this week" and for what a session changed (ADR-069). */
+export function levelBefore(attempts: Attempt[], start: number, ts: number): number {
+  return estimateLevel(attempts.filter((a) => a.ts < ts), start).level;
+}
+
 export function formatPct(x: number | null): string {
   return x === null ? '—' : `${Math.round(x * 100)}%`;
 }

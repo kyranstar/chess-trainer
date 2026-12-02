@@ -88,6 +88,9 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   await fakeAccounts(page, SAM);
   await page.goto('./');
   await expect(page.getByTestId('welcome')).toContainText('Chess Trainer');
+  // What the app does for a person, before what is in it (ADR-069).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Get better at chess in ten minutes a day.');
+  await expect(page.locator('.welcome-three li')).toHaveText(['Learna short lesson', 'Practiseat your level', 'Improvein your real games']);
   await expect(page.getByTestId('welcome')).toContainText('No account needed');
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
   // Tap one: the position. Tap two and three are the move itself.
@@ -1266,7 +1269,9 @@ test('someone with no Chess.com name is never told it is a play day and has no "
   await expect(page.getByTestId('today-card')).toContainText('Today’s training');
   await expect(page.getByTestId('today-card')).not.toContainText('play day');
   await expect(page.getByTestId('start-play')).toHaveCount(0);
-  await expect(page.getByTestId('start-session')).toHaveClass(/primary/);
+  // The filled block is the training, with its button in it.
+  await expect(page.getByTestId('today-card')).toHaveAttribute('data-kind', 'study');
+  await expect(page.getByTestId('today-card').getByTestId('start-session')).toHaveText('Start training');
   // The length stays ten minutes on a later day, until the person chooses another.
   await expect(page.getByTestId('today-length')).toHaveText('10 min');
   // With a Chess.com name the play day is offered as before.

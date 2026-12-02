@@ -26,6 +26,8 @@ export interface Learner {
   reviews: ReviewState[];
   statuses: ConceptStatus[];
   level: { level: number; n: number };
+  /** Where the level started from (see startLevel): needed to say what the level was at an earlier time. */
+  levelStart: number;
   /** The person said on the way in that they are new to chess (ADR-067): the rules are taught first. */
   newToChess: boolean;
   /** Puzzle ids the learner has ever been shown. */
@@ -49,6 +51,7 @@ export function useLearner(): Learner {
       reviews: reviews ?? [],
       statuses: conceptStatuses(CONCEPTS, e, a),
       level: estimateLevel(a, startLevel(a, chosenStart)),
+      levelStart: startLevel(a, chosenStart),
       newToChess: chosenStart === LEVEL_STARTS.new,
       seen: new Set(a.filter((x) => x.exerciseKind === 'puzzle').map((x) => x.exerciseId.replace(/^lichess:/, ''))),
     };

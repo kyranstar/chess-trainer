@@ -20,6 +20,8 @@ export const PLANNER_VERSION = 'planner-v3';
 export const BLOCK_MINUTES: Record<StudyBlockKind, number> = { review: 4, learn: 6, apply: 16, test: 4 };
 export const PLAY_MINUTES = { review: 5, play: 25, reflect: 5 };
 export const SESSION_LENGTHS = [10, 20, 30, 45, 60] as const;
+/** Said in the plan and over the lesson when a lesson is back after a test that was not passed. */
+export const LESSON_AGAIN = 'Its test was not passed: the lesson once more, then the test on a later day.';
 /** Why a day of the rules has no practice and no test. */
 export const RULES_FIRST = 'Positions to solve begin once the rules are read.';
 const ORDER: StudyBlockKind[] = ['review', 'learn', 'apply', 'test'];
@@ -97,7 +99,7 @@ export function planSession(input: PlanInput): SessionRecord {
       conceptId: pick.concept.id,
       reason: again ? 'Its test was not passed. The lesson once more; the test comes on a later day.' : `Next new concept in the curriculum (${why}).`,
       // Said in the plan and over the lesson, folded or not: the person should know why a lesson they have read is back.
-      notice: again ? 'Its test was not passed: the lesson once more, then the test on a later day.' : deferredNote,
+      notice: again ? LESSON_AGAIN : deferredNote,
     });
   } else {
     b.apply += b.learn;

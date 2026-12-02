@@ -112,7 +112,8 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   // Summary derives from the recorded attempts; the concept is studied, not yet demonstrated.
   await expect(page.getByTestId('summary')).toBeVisible();
   await expect(page.getByTestId('summary-unseen')).toHaveText('1 of 2 solved first try');
-  await expect(page.getByTestId('summary')).toContainText('its test comes on a later day');
+  await expect(page.getByTestId('summary')).toContainText('Done for today');
+  await expect(page.getByTestId('done-rows')).toContainText('Hanging pieces read: its test comes on a later day');
 
   // The learner may still take the check at any time from the concept's own page
   // (5 unseen, no hints, not skippable, and it does not name its theme while running).

@@ -1,7 +1,7 @@
 # Permanent engineering and educational quality standards
 
 ## Product decisions
-- The objective is improvement in *real games* through a systematic course, practice and feedback loop; the objective is not maximizing streaks, puzzle counts or time spent.
+- The objective is improvement in *real games* through a systematic course, practice and feedback loop; the objective is not maximizing streaks, puzzle counts or time spent. Since ADR-069 (owner, 2026-12-01) the app does show a person how they are doing, as four signals with one colour each: the run of days trained, the puzzle level, the course, and results in real games. They are there to make progress visible, not to be the goal: a day counts only when training was done, nothing is awarded for time spent, and no signal is invented (each is read from recorded answers, tests passed or games played).
 - Product must teach new concepts regularly and test retention on unfamiliar positions, not just replay solved exercises.
 - For the user's current ratings (Daily 772, Rapid 457, Blitz 423, Chess.com Puzzles 1617), begin with a diagnostic, not assumptions about proficiency. Puzzle and game ratings are not interchangeable.
 - Treat Rapid and Daily as distinct cohorts; Blitz performance is valuable but noisy and not the sole optimization target.
@@ -28,7 +28,7 @@
 ## Measurement
 - Immutable practice attempt and game-analysis records; separate observed values, inferred labels and unsupported hypotheses.
 - Cohort filters, sample-size/uncertainty badges, analysis coverage, definitions and drill-down provenance for every game-quality metric.
-- Avoid scalar 'overall mastery' and unexplained percentages. Repeated-item success is not generalizable to unseen-item skill.
+- Avoid scalar 'overall mastery' and unexplained percentages. Repeated-item success is not generalizable to unseen-item skill. The puzzle level shown since ADR-069 is the existing estimate from unseen puzzles, always called a puzzle level and never a playing strength.
 - Review policies are versioned. A change to scheduling algorithm must never retroactively corrupt history.
 
 ## Security and cost
