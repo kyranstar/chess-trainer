@@ -106,7 +106,7 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   // One question, three answers, each with what follows from it (ADR-067).
   await expect(step).toHaveAttribute('data-asking', 'true');
   await expect(step).toContainText('How much chess have you played?');
-  await expect(page.getByTestId('tour-played-new')).toContainText('The rules come first');
+  await expect(page.getByTestId('tour-played-new')).toHaveText('None, or almost none');
   await expect(page.getByTestId('tour-played-often')).toBeVisible();
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
   await page.getByTestId('tour-played-rules').click();
@@ -166,7 +166,7 @@ test('someone new to chess: the tour asks once, the rules are the first lessons 
 
   // The day: the rules, each learned by making the move on the board (ADR-079).
   await page.goto('./#/today');
-  await expect(page.getByTestId('today-card')).toContainText('you learn them by moving the pieces');
+  await expect(page.getByTestId('today-line')).toHaveCount(0);
   await page.getByTestId('start-session').click();
   const run = page.getByTestId('session-run');
   await expect(run).toHaveAttribute('data-block', 'learn');
@@ -196,7 +196,7 @@ test('someone new to chess: the tour asks once, the rules are the first lessons 
   // The rook: a move the rules allow but the task did not ask for is put back and called legal, not wrong.
   await expect(page.getByTestId('hand-task')).toHaveText('Move the rook to the marked square.');
   await playMove(lesson, 'a1a2');
-  await expect(page.getByTestId('hand-other')).toHaveText('A legal move, but not the one asked for.');
+  await expect(page.getByTestId('hand-other')).toHaveText('Not the move asked for.');
   await expect(lesson.locator('.board')).toHaveAttribute('data-fen', '6k1/8/8/8/8/8/8/R6K w - - 0 1');
   // "Show me" makes the move for someone who is stuck.
   await page.getByTestId('hand-show').click();
@@ -581,7 +581,6 @@ test('putting the app on the Home Screen is one of the next steps on Today: afte
     await expect(page.getByTestId('greeting')).toContainText(/sam/i, { timeout: 30_000 });
     const card = page.getByTestId('install-card');
     await expect(card).toContainText('Put it on your Home Screen');
-    await expect(card).toContainText('It opens from its own icon, full screen, and works with no connection.');
     await expect(card).toContainText('Sign in there with the same Google account');
     await expect(card).toContainText('Add to Home Screen');
     await expect(page.getByTestId('link-chesscom-step')).toHaveCount(0);
@@ -1186,7 +1185,7 @@ test('a new person\'s Progress is one card with a way to start; cards appear onc
   await tourToToday(page);
   await openApp(page, '#/progress/all');
   const home = page.getByTestId('progress-home');
-  await expect(page.getByTestId('progress-start')).toContainText('Results appear here after your first training');
+  await expect(page.getByTestId('progress-start')).toContainText('Nothing to show yet');
   await expect(home).not.toContainText(/No .* yet/);
   for (const id of ['card-danger', 'card-ownmove', 'card-spot-chances', 'card-unseen', 'card-coverage', 'card-activity', 'card-ratings']) await expect(page.getByTestId(id)).toHaveCount(0);
   await expect(page.getByTestId('progress-link-games')).toContainText('Link Chess.com');

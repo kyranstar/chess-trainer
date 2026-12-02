@@ -117,14 +117,14 @@ test('a test that was not passed: what was missed is shown, it can be tried agai
       await expect(drill).toHaveAttribute('data-fen', fen);
       await expect(drill.locator('.board')).toHaveAttribute('data-arrows', '');
       await playMove(page, wrong);
-      await expect(page.getByTestId('kpk-retry-note')).toContainText('not recorded');
+      await expect(page.getByTestId('kpk-verdict')).toHaveAttribute('data-ok', 'false');
     }
     await page.getByTestId('kpk-next').click();
   }
   const result = page.getByTestId('check-result');
   await expect(result).toHaveAttribute('data-passed', 'false');
   await expect(result).toContainText('0 of 5');
-  await expect(result).toContainText('The lesson comes back first');
+  await expect(result).toContainText('It needs 4 of 5.');
   await page.getByTestId('check-done').click();
 
   // The topic says so, with the lesson as the thing to do.

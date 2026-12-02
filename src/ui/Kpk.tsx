@@ -106,7 +106,7 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
     setFen(fenOf(applyUci(pos, move)));
     setLastMove(move);
     setResetKey((k) => k + 1);
-    void finish(false, true, `${sanOf(pos, move)} keeps the ${goal === 'win' ? 'win' : 'draw'}.`, 'Shown: counts as assisted.');
+    void finish(false, true, `${sanOf(pos, move)} keeps the ${goal === 'win' ? 'win' : 'draw'}.`, 'Shown.');
   }
 
   const dist = goal === 'win' && !end ? distanceKpk(fen) : null;
@@ -119,14 +119,13 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
         {!end && (
           <Ask
             title={goal === 'win' ? `${me === 'white' ? 'White' : 'Black'} to play and win` : `${me === 'white' ? 'White' : 'Black'} to play and hold the draw`}
-            meta={retrying ? 'Second go: not recorded.' : goal === 'win' ? `Queen the pawn against the best defence.${dist ? ` Best play needs ${Math.ceil(dist / 2)} moves.` : ''}` : `Keep the draw for ${HOLD_MOVES} moves.`}
+            meta={retrying ? 'Second go.' : goal === 'win' ? `Queen the pawn against the best defence.${dist ? ` Best play needs ${Math.ceil(dist / 2)} moves.` : ''}` : `Keep the draw for ${HOLD_MOVES} moves.`}
           />
         )}
         {end && (
           <div className={`verdict ${end.ok ? 'right' : 'neutral'}`} data-testid="kpk-verdict" data-ok={end.ok}>
             <strong>{end.text}</strong>
             {end.detail && <p>{end.detail}</p>}
-            {retrying && <p data-testid="kpk-retry-note">Second go: not recorded.</p>}
           </div>
         )}
       </div>

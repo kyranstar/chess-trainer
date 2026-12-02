@@ -99,7 +99,7 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await expect(missed.locator('.board')).toHaveAttribute('data-fen', start!);
   await solvePuzzle(page);
   await expect(page.getByTestId('next')).toBeVisible();
-  await expect(page.getByTestId('replay-note')).toHaveText('The first attempt stays a miss.');
+  await expect(page.getByTestId('verdict-solved')).toContainText('Solved on the second go.');
   await expect(missed).toHaveAttribute('data-outcome', 'fail');
 
   // Ending the day asks once.
@@ -113,7 +113,7 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
   await expect(page.getByTestId('summary')).toBeVisible();
   await expect(page.getByTestId('summary-unseen')).toHaveText('1 of 2 solved first try');
   await expect(page.getByTestId('summary')).toContainText('Done for today');
-  await expect(page.getByTestId('done-rows')).toContainText('Hanging pieces read: its test comes on a later day');
+  await expect(page.getByTestId('done-rows')).toContainText('Hanging pieces read');
 
   // The learner may still take the check at any time from the concept's own page
   // (5 unseen, no hints, not skippable, and it does not name its theme while running).
@@ -200,7 +200,7 @@ test('a hint makes the attempt assisted and keeps it out of first-try successes'
   await page.getByRole('button', { name: 'Show which piece' }).click();
   await expect(page.getByTestId('puzzle')).toHaveAttribute('data-outcome', 'assisted');
   await solvePuzzle(page);
-  await expect(page.getByTestId('verdict-solved')).toContainText('assisted');
+  await expect(page.getByTestId('verdict-solved')).toContainText('Solved with a hint.');
   await page.goto('./#/progress/all');
   await expect(page.getByTestId('card-unseen')).toContainText('0 of 1');
 });
@@ -278,7 +278,7 @@ test('the test for a studied concept leads a later day’s session, named and be
   await page.reload();
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByTestId('today-length')).toHaveText('15 min');
-  await expect(page.getByTestId('today-line')).toHaveText('First the test on “Hanging pieces”. Then a lesson and positions to solve.');
+  await expect(page.getByTestId('today-line')).toHaveText('First the test on “Hanging pieces”.');
   await expect(page.locator('.hero-parts span')).toHaveText(['Test', 'Lesson', 'Practice']);
   const lesson = (await page.getByTestId('today-card').locator('h2').textContent())!;
   expect(lesson).not.toBe('Hanging pieces');
@@ -315,14 +315,14 @@ test('the test for a studied concept leads a later day’s session, named and be
   await expect(page.getByTestId('between-what')).toHaveText('Hanging pieces');
   await expect(between).toContainText('1of 29 topics learned');
   await expect(between.locator('.hero h2')).toHaveText(`Lesson: ${lesson}`);
-  await expect(page.getByTestId('enough-line')).toHaveText('The day counts already. The lesson is first next time.');
+  await expect(page.getByTestId('enough-line')).toHaveText('The day counts already.');
   await expect(page.getByTestId('puzzle')).toHaveCount(0); // nothing is asked behind the card
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-  // Left there and opened again: Today says what is done and what is left, with "Continue".
+  // Left there and opened again: the parts show what is done, with "Continue" and the time left.
   await page.goto('./#/today');
   await expect(page.getByTestId('today')).toHaveAttribute('data-state', 'active');
-  await expect(page.getByTestId('today-line')).toHaveText('The test is done. The lesson and the practice are left.');
+  await expect(page.getByTestId('today-line')).toHaveCount(0);
   await expect(page.getByTestId('today-left')).toHaveText('13 min left');
   await expect(page.locator('.hero-parts span.is-done')).toHaveText(['Test']);
   await expect(page.getByTestId('today-counts')).toHaveAttribute('data-counts', 'true');
@@ -343,14 +343,14 @@ test('the test for a studied concept leads a later day’s session, named and be
   await expect(page.getByTestId('done-streak')).toHaveText('1day in a row');
   await expect(page.getByTestId('done-course')).toHaveText('+1topic, now 1');
   await expect(page.getByTestId('done-rows')).toContainText('Hanging pieces learned: test passed');
-  await expect(page.getByTestId('done-left').locator('p')).toHaveText(`${lesson} the lesson is first next time`);
+  await expect(page.getByTestId('done-left').locator('p')).toHaveText(`${lesson} lesson not read`);
   await expect(page.getByTestId('scoresheet')).toHaveCount(0);
   // The next day plans the lesson that was left.
   await page.clock.setSystemTime(new Date(2026, 10, 12, 9, 0, 0));
   await page.reload();
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByTestId('today-card').locator('h2')).toHaveText(lesson);
-  await expect(page.getByTestId('today-line')).toHaveText('A lesson, then positions to solve.');
+  await expect(page.getByTestId('today-line')).toHaveCount(0);
   await page.goto('./#/learn');
   await expect(page.getByTestId('concept-safety.hanging-pieces')).toHaveAttribute('data-stage', 'demonstrated');
 });
@@ -383,7 +383,7 @@ test('a lesson example does not fault a sound move that is not the text’s: no 
   await playMove(page, alt.uci);
   const other = page.getByTestId('lesson-other');
   await expect(other).toContainText(`${alt.san} is sound, but not the text’s move.`);
-  await expect(other).toContainText('Not a miss.');
+  await expect(other).not.toContainText('miss');
   await expect(example.locator('.verdict.wrong')).toHaveCount(0);
   // A move that throws the position away is still told apart (checked by the engine on the device).
   await playMove(page, 'h6f8');

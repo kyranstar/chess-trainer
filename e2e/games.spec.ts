@@ -808,7 +808,7 @@ test('your move on the clock: it is announced over a covered board and starts wh
   const clock = page.getByTestId('own-move-clock');
   await expect(clock).toHaveAttribute('data-state', 'up', { timeout: 20_000 });
   await expect(clock).toHaveText('0:00');
-  await expect(page.getByTestId('own-move-flag')).toHaveText('Flag fell. Take your time: the move is still rated.');
+  await expect(page.getByTestId('own-move-flag')).toHaveText('Flag fell. The move is still rated.');
   const seen = await page.evaluate(() => (window as unknown as { __seen: Seen[] }).__seen);
   // Announced first (ADR-057): the board is covered and cannot be moved on, and there is no clock yet.
   const announced = seen.filter((x) => x.phase === 'ready');
@@ -933,7 +933,7 @@ test('one clock for three positions (ADR-073): time not used on one is there for
   // It is overspent: the flag falls, nothing is forced, and the move is still rated.
   await page.clock.runFor(80_000);
   await expect(clock).toHaveAttribute('data-state', 'up');
-  await expect(page.getByTestId('own-move-flag')).toHaveText('Flag fell. Take your time: the move is still rated.');
+  await expect(page.getByTestId('own-move-flag')).toHaveText('Flag fell. The move is still rated.');
   await answer();
   await expect(page.getByTestId('own-move-grade')).toContainText('Flag fell at 90 s.');
 
@@ -961,7 +961,7 @@ test('one clock for three positions (ADR-073): time not used on one is there for
   await expect(page.getByTestId('ownmove-pace')).toContainText('Counted from 2 December, when the clock became one for several positions.');
 });
 
-test('"Step by step" on "Your move" (ADR-073): offered on an untimed position that has stood thirty seconds; the two steps of looking, then the move; the answer is kept out of the first-look counts', async ({ page }) => {
+test('"Try a move" on "Your move" (ADR-081): offered on an untimed position that has stood thirty seconds; the move tried is answered on the board, then played without the reply being asked for; the answer is kept out of the first-look counts', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 3, 9, 0, 0) });
   await oneLongGame(page);
   await page.goto('./#/practice/run?mode=move&pace=0');
@@ -969,25 +969,19 @@ test('"Step by step" on "Your move" (ADR-073): offered on an untimed position th
   await expect(drill).toHaveAttribute('data-phase', 'move', { timeout: 20_000 });
   await expect(page.getByTestId('steps-offer')).toHaveCount(0);
   await page.clock.runFor(31_000);
+  await expect(page.getByTestId('steps-offer')).toHaveText('Try a move');
   await page.getByTestId('steps-offer').click();
   const steps = page.getByTestId('steps');
   await expect(drill).toHaveAttribute('data-steps', 'on');
-  // Two steps here: the move and the reply are the exercise's own.
-  await expect(page.locator('.sbs-item')).toHaveText([/Their move/, 'Your checks and captures']);
-  await expect(steps).toHaveAttribute('data-step', 'attack');
-  await expect(page.getByTestId('steps-question')).toContainText('Black played');
-  await page.getByTestId('steps-say-no').click();
-  await page.getByTestId('steps-say-no').click();
-  await expect(steps).toHaveAttribute('data-step', 'checks');
-  await page.getByTestId('steps-say-0').click();
-  await page.getByTestId('steps-say-0').click();
-  await expect(page.getByTestId('steps-close')).toHaveCount(0);
-  await page.getByTestId('steps-done').click();
-  // Back on the position, which says how the answer will stand; the move and the reply follow as always.
+  await expect(steps).toHaveAttribute('data-state', 'open');
+  await playMove(steps, 'a2a3');
+  await expect(steps).toHaveAttribute('data-state', /line|none/, { timeout: 30_000 });
+  await expect(page.getByTestId('steps-tried')).toHaveText('a3');
+  await expect(page.getByTestId('steps-play')).toHaveText('Play a3');
+  await page.getByTestId('steps-play').click();
+  // The reply has been shown: it is not asked for, and the move is rated as always.
   await expect(drill).not.toHaveAttribute('data-steps', 'on');
-  await expect(page.getByTestId('own-move-steps-note')).toHaveText('Step by step: not counted with your first looks.');
-  await playMove(page, 'a2a3');
-  await page.getByTestId('own-move-no-reply').click();
+  await expect(page.getByTestId('own-move-no-reply')).toHaveCount(0);
   await expect(drill).toHaveAttribute('data-phase', 'done', { timeout: 30_000 });
   const themes = await page.evaluate(() => new Promise<string[]>((resolve, reject) => {
     const open = indexedDB.open('chess-trainer');
@@ -997,8 +991,7 @@ test('"Step by step" on "Your move" (ADR-073): offered on an untimed position th
       all.onsuccess = () => { open.result.close(); resolve((all.result as { exerciseKind: string; themes: string[] }[]).filter((a) => a.exerciseKind === 'own-move' && !a.themes.includes('left'))[0]!.themes); };
     };
   }));
-  expect(themes).toEqual(expect.arrayContaining(['steps', 'pace:0', 'clock:3']));
-  expect(themes.filter((t) => /^steps:(attack|guard|checks|captures):(ok|miss)$/.test(t))).toHaveLength(4);
+  expect(themes).toEqual(expect.arrayContaining(['steps', 'steps:tried:1', 'no-reply-named', 'pace:0', 'clock:3']));
   // It is practice: Progress counts no first look from it.
   await page.goto('./#/progress/all');
   await expect(page.getByTestId('progress-home')).toBeVisible();

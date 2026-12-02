@@ -164,7 +164,7 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
           : miss
             ? <p className="prompt" data-testid="hand-miss">{miss.text}</p>
             : <p className="prompt" data-testid="hand-task">{step.task}</p>}
-        {other && !done && <p className="muted" data-testid="hand-other">A legal move, but not the one asked for.</p>}
+        {other && !done && <p className="muted" data-testid="hand-other">Not the move asked for.</p>}
       </div>
       <div className="actions dock split">
         {index > 0 && <button data-testid="lesson-back" onClick={() => { void setMeta(db, key, index - 1); show(index - 1); }}>Back</button>}

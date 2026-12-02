@@ -131,7 +131,6 @@ export function Restoring() {
     <Screen testid="restoring">
       <AppMark />
       <h1>Getting your progress</h1>
-      <p className="lede">One moment.</p>
     </Screen>
   );
 }

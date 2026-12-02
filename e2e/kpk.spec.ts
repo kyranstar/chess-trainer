@@ -73,7 +73,7 @@ test('king and pawn ending: win against best defence, hold a draw, and a result-
   await expect(drill).toHaveAttribute('data-done', 'false');
   await expect(drill).toHaveAttribute('data-fen', fen);
   await playMove(page, wrong);
-  await expect(page.getByTestId('kpk-retry-note')).toContainText('not recorded');
+  await expect(page.getByTestId('kpk-verdict')).toHaveAttribute('data-ok', 'false');
 
   // Progress reports the three play-outs with their split, separately from puzzles.
   await page.goto('./#/progress/more/endgames');

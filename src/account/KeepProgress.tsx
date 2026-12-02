@@ -149,7 +149,6 @@ export function InstallCard({ where, onLater }: { where: 'today' | 'account'; on
   return (
     <section className="card" data-testid={where === 'today' ? 'install-card' : 'account-install'}>
       <h2>{p === 'mac-safari' ? 'Add it to your Dock' : p === 'desktop' ? 'Install the app' : 'Put it on your Home Screen'}</h2>
-      {where === 'today' && <p>It opens from its own icon, full screen, and works with no connection.</p>}
       {separate && (
         <p>{account?.guest
           ? 'Sign in first: the Home Screen app keeps its own data, and without an account it starts from nothing.'

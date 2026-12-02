@@ -115,11 +115,11 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
 
   return (
     <div className="app" data-testid="app" data-pack={pack?.state ?? 'checking'} data-ready={learner.ready}>
-      {!online && <p className="status-strip" data-testid="offline-strip">Offline. Installed lessons, practice and progress all work.</p>}
+      {!online && <p className="status-strip" data-testid="offline-strip">Offline.</p>}
       {packError && <p className="status-strip is-error" data-testid="pack-error">{packError}</p>}
       {updateReady && (
         <p className="status-strip">
-          A new version is ready. <button className="link" onClick={applyUpdate}>Update now</button> Your progress is kept.
+          A new version is ready. <button className="link" onClick={applyUpdate}>Update now</button>
         </p>
       )}
       <main><ScreenBoundary resetKey={window.location.hash}>{page}</ScreenBoundary></main>

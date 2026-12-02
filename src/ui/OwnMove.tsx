@@ -16,7 +16,7 @@ import { StepByStep } from './Steps';
 
 /** 'ready': a timed position, still covered while it is announced; the clock has not started. */
 type Phase = 'ready' | 'move' | 'predict' | 'checking' | 'done';
-/** How long an untimed position stands before "Step by step" is offered (as on a puzzle, ADR-071). */
+/** How long an untimed position stands before "Try a move" is offered (as on a puzzle, ADR-071). */
 const STEPS_AFTER_MS = 30_000;
 /** Both searches behind a rating use the same budget as the game analysis on this device. */
 const RATE_NODES = DEVICE_NODES;
@@ -52,8 +52,8 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
   const [retrying, setRetrying] = useState(false);
   const [left, setLeft] = useState(pace);
   const timedOut = useRef(false);
-  // "Step by step" (ADR-073): the two steps of looking, offered on an untimed position that has
-  // stood a while. The move and the reply are the exercise's own. An answer given after them
+  // "Try a move" (ADR-081): offered on an untimed position that has
+  // stood a while. An answer given after it
   // is practice: it carries the tags and is in none of the counts of first looks.
   const [longHere, setLongHere] = useState(false);
   const [stepsOn, setStepsOn] = useState(false);
@@ -235,7 +235,8 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
     onRecorded?.(a);
   }
 
-  function onMove(uci: string) {
+  /** `seen`: the reply has been shown already ("Try a move"), so it is not asked for. */
+  function onMove(uci: string, seen = false) {
     if (phase === 'move') {
       const my = { uci, san: sanOf(positionFromFen(item.fen), uci) };
       const f = movePicture(item.fen, uci);
@@ -248,7 +249,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
       setFen(f.afterFen);
       setLastMove(uci);
       // The move is committed at once. If it ended the game there is no reply to name.
-      if (positionFromFen(f.afterFen).isEnd()) void conclude(f, my, null);
+      if (seen || positionFromFen(f.afterFen).isEnd()) void conclude(f, my, null);
       else setPhase('predict');
     } else if (phase === 'predict' && facts && mine) {
       replyMs.current = elapsedInPhase();
@@ -307,7 +308,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
   if (stepsOn && phase === 'move') {
     return (
       <section className="puzzle" data-testid="own-move" data-phase={phase} data-steps="on" data-verdict="" data-fen={fen} data-loose="">
-        <StepByStep look fen={item.fen} last={item.last ?? null} orientation={item.color} onCommit={() => {}} onClose={(tags) => { if (!recorded.current) stepTags.current = tags; setStepsOn(false); }} />
+        <StepByStep fen={item.fen} last={item.last ?? null} orientation={item.color} onCommit={(uci, tags) => { if (!recorded.current) stepTags.current = tags; setStepsOn(false); onMove(uci, true); }} onClose={(tags) => { if (!recorded.current) stepTags.current = tags; setStepsOn(false); }} />
       </section>
     );
   }
@@ -336,7 +337,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
         {phase === 'move' && (
           <Ask
             title={clocked ? <>{me} to move<span className={`move-clock is-${clockState}`} data-testid="own-move-clock" data-left={Math.ceil(left)} data-state={clockState} role="timer" aria-label={bank ? 'Time left for these positions' : 'Time left for this move'}>{clockFace(left)}</span></> : `${me} to move`}
-            meta={retrying ? <span data-testid="own-move-retry-note">Second try: not recorded.</span> : stepTags.current.length ? <span data-testid="own-move-steps-note">Step by step: not counted with your first looks.</span> : clocked && left === 0 ? <span className="move-clock-fell" data-testid="own-move-flag">Flag fell. Take your time: the move is still rated.</span> : clocked && bank ? <span data-testid="own-move-bank">Position {bank.index} of {bank.of} on this clock.</span> : undefined}
+            meta={retrying ? <span data-testid="own-move-retry-note">Second try.</span> : clocked && left === 0 ? <span className="move-clock-fell" data-testid="own-move-flag">Flag fell. The move is still rated.</span> : clocked && bank ? <span data-testid="own-move-bank">Position {bank.index} of {bank.of} on this clock.</span> : undefined}
           />
         )}
         {(phase === 'predict' || phase === 'checking') && (
@@ -361,7 +362,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
         )}
       </div>
       <div className="actions dock">
-        {phase === 'move' && !timed && !retrying && (longHere || stepTags.current.length > 0) && <button data-testid="steps-offer" disabled={!armed} onClick={() => { stepTags.current = ['steps']; setStepsOn(true); }}>Step by step</button>}
+        {phase === 'move' && !timed && !retrying && (longHere || stepTags.current.length > 0) && <button data-testid="steps-offer" disabled={!armed} onClick={() => { stepTags.current = ['steps']; setStepsOn(true); }}>Try a move</button>}
         {phase === 'predict' && facts && mine && <button data-testid="own-move-no-reply" disabled={!armed} onClick={() => void conclude(facts, mine, null)}>No particular reply</button>}
         {phase === 'done' && <button className="primary" data-testid="own-move-next" disabled={!armed} onClick={stage.next}>{stage.nextLabel ?? 'Next'}</button>}
       </div>
@@ -399,7 +400,7 @@ export function OwnMoveRun({ items, owed, fresh, pace, onFinished }: {
     <KeepLast>
       {item ? <OwnMoveDrill key={item.id} item={item} sessionId={null} context="practice" pace={latch.current!.pace} bank={latch.current!.bank} onDone={() => setN((x) => x + 1)} /> : (
         <div className="empty" data-testid="own-move-done">
-          <p>{items.length === 0 ? 'These positions come from your own games at moves 10 to 19, once the games have been fetched and analysed on this device. There are none yet.' : 'No untried positions are left for now; more appear as you play.'}</p>
+          <p>{items.length === 0 ? 'No positions from your games yet.' : 'No untried positions are left.'}</p>
           <div className="actions"><button className="primary" onClick={onFinished}>Done</button></div>
         </div>
       )}

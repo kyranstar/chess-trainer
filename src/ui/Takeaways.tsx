@@ -73,7 +73,7 @@ export function Takeaways({ attempts }: { attempts: Attempt[] }) {
               return <li key={a.uuid}><a href={href(`progress/position/${a.uuid}`)}>{theme ?? 'A puzzle'}{a.rating ? <small>rated {a.rating}</small> : null}<span className="chev" aria-hidden>›</span></a></li>;
             })}
           </ul>
-          {fromGames > 0 && <p className="muted small">{fromGames} position{fromGames === 1 ? '' : 's'} from your games come{fromGames === 1 ? 's' : ''} back in review.</p>}
+          {fromGames > 0 && <p className="muted small">{fromGames} position{fromGames === 1 ? '' : 's'} from your games.</p>}
         </div>
       )}
     </div>

@@ -53,7 +53,7 @@ describe('which positions are played on the clock (series 3: one clock for sever
 });
 
 describe('what is counted for "Your move"', () => {
-  it('an answer given after "Step by step" is practice: in no count of first looks (ADR-073)', () => {
+  it('an answer given after "Try a move" is practice: in no count of first looks (ADR-073)', () => {
     const s = ownMoveSummary([
       a(['own-move', 'best', 'none', 'no-reply-named', 'pace:0'], 'success'),
       a(['own-move', 'best', 'none', 'no-reply-named', 'pace:0', 'steps', 'steps:attack:ok'], 'success'),

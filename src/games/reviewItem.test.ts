@@ -46,7 +46,7 @@ describe('a "Your move" position that was asked can be asked again (owner report
   });
 
   it('is built from the game itself: the position before the move, his colour, the move he played', () => {
-    // With the move that led to it and the position that move was played in, for "Step by step" (ADR-073).
+    // With the move that led to it and the position that move was played in, for "Try a move" (ADR-073).
     const found = moveItemById(games, 'move:w:26')!;
     expect(found).toEqual({ id: 'move:w:26', gameId: 'w', ply: 26, fen: fenAt(26), color: 'white', date: '2026-11-01', played: 'f3g1', bestWp: 50, last: { before: fenAt(25), uci: found.last!.uci } });
     expect(fenAfter(fenAt(25), [found.last!.uci])).toBe(fenAt(26));

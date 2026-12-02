@@ -33,7 +33,7 @@ test('the first positions to solve: the task is said, another move is answered o
 
   // A move that takes nothing is answered with that fact, and the position comes back on "Try again".
   await playMove(lesson, 'f1e2');
-  await expect(page.getByTestId('hand-miss')).toHaveText('That move takes nothing. One black piece is unprotected.');
+  await expect(page.getByTestId('hand-miss')).toHaveText('That move takes nothing.');
   await expect(page.getByTestId('hand-show')).toHaveCount(0);
   await page.getByTestId('hand-again').click();
   await expect(lesson).toHaveAttribute('data-miss', 'false');
@@ -60,7 +60,7 @@ test('the first positions to solve: the task is said, another move is answered o
   await expect(lesson).toHaveAttribute('data-step', '5');
   await expect(lesson).toContainText('Two white pieces can be captured. One of them is unprotected.');
   await playMove(lesson, 'a2a1');
-  await expect(page.getByTestId('hand-miss')).toHaveText('The bishop takes back. A rook for a rook: nothing is won. Another white piece is unprotected.');
+  await expect(page.getByTestId('hand-miss')).toHaveText('The bishop takes back. A rook for a rook: nothing is won.');
   await expect(board).toHaveAttribute('data-fen', /^2b2rk1\/1p2n1pp\/5p2\/4p3\/2P1P3\/3B4\/2P3PP\/B4RK1 b/);
   await expect(board).toHaveAttribute('data-movable', 'none');
   await page.getByTestId('hand-again').click();
@@ -87,7 +87,7 @@ test('the first positions to solve: the task is said, another move is answered o
   await expect(summary).toContainText('3 solved without help');
   await expect(summary).toContainText('3 solved with help');
   await page.getByTestId('lesson-next').click();
-  await expect(page.getByTestId('learn-complete')).toContainText('Lesson studied. Its test comes on a later day.');
+  await expect(page.getByTestId('learn-complete')).toContainText('Lesson studied.');
   // Positions inside a lesson are not answers that are scored.
   expect(await attemptsOnDevice(page)).toBe(0);
 

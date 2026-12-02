@@ -68,15 +68,13 @@ export interface Miss {
 /** After another legal move, in a position where one piece of the other side is unprotected. */
 export function missOf(fen: string, uci: Uci): Miss {
   const f = captureFacts(fen, uci);
-  const them = other(f.mover);
-  const still = `One ${them} piece is unprotected.`;
-  if (!f.taken) return { text: `That move takes nothing. ${still}`, reply: null, fen: f.after };
+  if (!f.taken) return { text: 'That move takes nothing.', reply: null, fen: f.after };
   const first = f.back[0];
-  if (!first) return { text: `That wins a ${f.taken}. A piece worth more can be taken for nothing.`, reply: null, fen: f.after };
+  if (!first) return { text: `That wins a ${f.taken}. A piece can be won.`, reply: null, fen: f.after };
   const trade = `A ${f.by} for a ${f.taken}`;
   const count = WORTH[f.by] === WORTH[f.taken] ? `${trade}: nothing is won.` : WORTH[f.by] > WORTH[f.taken] ? `${trade}: ${SIDE[f.mover]} has lost material.` : `${trade}.`;
   return {
-    text: `The ${first.role} takes back. ${count} Another ${them} piece is unprotected.`,
+    text: `The ${first.role} takes back. ${count}`,
     reply: first.uci,
     fen: fenOf(applyUci(positionFromFen(f.after), first.uci)),
   };

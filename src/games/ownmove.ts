@@ -287,7 +287,7 @@ export interface MoveItem {
   played: string;
   /** Expected score of the best move here, from the game's measurement record; null when the game is not measured at that move. */
   bestWp: number | null;
-  /** The opponent's move that led here and the position it was played in, for "Step by step" (ADR-073); absent when not built. */
+  /** The opponent's move that led here and the position it was played in, for "Try a move" (ADR-073); absent when not built. */
   last?: { before: string; uci: string };
 }
 

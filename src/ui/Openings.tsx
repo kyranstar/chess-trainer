@@ -144,7 +144,7 @@ export function OpeningDrill({ entry, book, band, sessionId, onDone }: {
             {result.playedSan && result.ev?.verdict === 'sound' && <p>{result.playedSan} is also sound ({Math.round(result.ev.wp!)} against {Math.round(result.ev.bestWp!)} for the engine’s first choice).</p>}
             {result.playedSan && result.ev?.verdict === 'weaker' && <p>{result.playedSan} is weaker ({Math.round(result.ev.wp!)} against {Math.round(result.ev.bestWp!)} for the engine’s first choice).</p>}
             {result.playedSan && (!result.ev || result.ev.verdict === 'unknown') && <p>No evaluation is stored for {result.playedSan} here.</p>}
-            {result.shown && <p>Shown: counts as assisted.</p>}
+            {result.shown && <p>Shown.</p>}
             {adopted && <p data-testid="drill-adopted">{adopted} is now your move here.</p>}
           </div>
         )}
@@ -467,7 +467,7 @@ export function OpeningRecallRun({ learner, side, onFinished }: { learner: Learn
   if (!entry) {
     return (
       <div className="empty" data-testid="recall-done">
-        <p>{queue.current.length === 0 ? 'Nothing to recall right now.' : `Recalled ${queue.current.length} position${queue.current.length === 1 ? '' : 's'}. Each comes back when it is due.`}</p>
+        <p>{queue.current.length === 0 ? 'Nothing to recall right now.' : `Recalled ${queue.current.length} position${queue.current.length === 1 ? '' : 's'}.`}</p>
         <div className="actions"><button className="primary" onClick={onFinished}>Done</button></div>
       </div>
     );

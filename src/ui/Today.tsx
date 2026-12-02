@@ -19,7 +19,7 @@ import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
 import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db';
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
-import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn, REFRESH_AFTER_DAYS } from '../learn/curriculum';
+import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
 import { activeBlockIndex, addAttempt, completeBlock, endEarly, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
@@ -67,7 +67,6 @@ function Focus() {
 }
 
 const PART: Record<BlockKind, string> = { review: 'review', learn: 'the lesson', apply: 'the practice', test: 'the test', play: 'the game', reflect: 'the notes' };
-const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** `ownGames`: whether the device holds games of the learner's own to ask about; without them the plan does not name any (ADR-066). */
@@ -92,7 +91,7 @@ function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { se
             <p className="sheet-title">
               {BLOCK_NAME[b.kind]} <span className="sheet-subject">{blockSubject(b, ownGames)}</span>
             </p>
-            {why && <p className="sheet-why">{b.reason}</p>}
+            {why && b.reason && <p className="sheet-why">{b.reason}</p>}
             {b.notice && <p className="sheet-notice" data-testid={`notice-${b.kind}`}>{b.notice}</p>}
           </div>
           <span className="sheet-time">
@@ -119,7 +118,6 @@ function PlaySummary({ session, entry }: { session: SessionRecord; entry: GameJo
         {entry?.turningPoint && (<><dt>Turning point</dt><dd>{entry.turningPoint}</dd></>)}
         {entry?.nextTime && (<><dt>Next time</dt><dd>{entry.nextTime}</dd></>)}
       </dl>
-      <p className="muted">These are your own notes. Once the game is fetched from Chess.com and analysed, its turning points appear under Progress, in “Your games”.</p>
       <div className="actions"><a className="button primary" href={href('progress')}>See progress</a></div>
     </section>
   );
@@ -170,16 +168,16 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
         {checks.map((c) => (
           <li key={c.uuid} className={c.type === 'check-passed' ? 'is-good' : 'is-back'}>
             <span className="done-mark" aria-hidden="true">{c.type === 'check-passed' ? <Tick size={15} /> : '↺'}</span>
-            <p><strong>{CONCEPT_BY_ID.get(c.conceptId)?.title}</strong> {c.type === 'check-passed' ? 'learned: test passed' : 'test missed: it comes back'}</p>
+            <p><strong>{CONCEPT_BY_ID.get(c.conceptId)?.title}</strong> {c.type === 'check-passed' ? 'learned: test passed' : 'test missed'}</p>
           </li>
         ))}
         {concept && concept.stage === 'taught' && !concept.again && (
-          <li className="is-read"><span className="done-mark" aria-hidden="true"><Tick size={15} /></span><p><strong>{concept.concept.title}</strong> {concept.assessable ? 'read: its test comes on a later day' : 'read'}</p></li>
+          <li className="is-read"><span className="done-mark" aria-hidden="true"><Tick size={15} /></span><p><strong>{concept.concept.title}</strong> read</p></li>
         )}
         {left.map((b) => (
-          <li key={b.kind} className="is-read" data-testid="done-left"><span className="done-mark" aria-hidden="true">→</span><p><strong>{CONCEPT_BY_ID.get(b.conceptId!)?.title}</strong> {b.kind === 'learn' ? 'the lesson is first next time' : 'its test is first next time'}</p></li>
+          <li key={b.kind} className="is-read" data-testid="done-left"><span className="done-mark" aria-hidden="true">→</span><p><strong>{CONCEPT_BY_ID.get(b.conceptId!)?.title}</strong> {b.kind === 'learn' ? 'lesson not read' : 'test not taken'}</p></li>
         ))}
-        {missed > 0 && <li className="is-back"><span className="done-mark" aria-hidden="true">↺</span><p><strong>{missed} position{missed === 1 ? '' : 's'}</strong> to see again, from tomorrow</p></li>}
+        {missed > 0 && <li className="is-back"><span className="done-mark" aria-hidden="true">↺</span><p><strong>{missed} position{missed === 1 ? '' : 's'}</strong> missed</p></li>}
       </ul>
       <div className="actions">
         <a className="button big" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
@@ -245,8 +243,8 @@ export function Today({ learner }: { learner: Learner }) {
   const trained = useTrainedDays(learner);
   // The day as the home screen says it: a play day is the game; otherwise the plan's own topic and parts.
   const day = useMemo(
-    () => (suggestion.kind === 'play' ? dayLine(planPlaySession({ id: 'preview-play', now, dueCount: due.length }), ownGames) : dayLine(preview, ownGames)),
-    [suggestion.kind, preview, ownGames, now, due.length],
+    () => (suggestion.kind === 'play' ? dayLine(planPlaySession({ id: 'preview-play', now, dueCount: due.length })) : dayLine(preview)),
+    [suggestion.kind, preview, now, due.length],
   );
 
   if (session === undefined || !learner.ready || chosen === undefined || finished === undefined || username === undefined) return <div className="page"><p className="muted">Loading</p></div>;
@@ -289,7 +287,7 @@ export function Today({ learner }: { learner: Learner }) {
             <span data-testid="today-length">{suggestion.kind === 'play' ? '' : `${length} min`}</span>
           </div>
           <h2>{day.title}</h2>
-          <p className="hero-line" data-testid="today-line">{day.line}</p>
+          {day.line && <p className="hero-line" data-testid="today-line">{day.line}</p>}
           {suggestion.kind === 'study' && (
             <div className="hero-parts" role="img" aria-label={day.parts.map((p) => `${p.label} ${p.minutes} min`).join(', ')}>
               {day.parts.map((p) => <span key={p.kind} style={{ flex: `${p.minutes} 1 0` }}><i />{p.label}</span>)}
@@ -369,11 +367,10 @@ export function Today({ learner }: { learner: Learner }) {
   // A day begun and left (ADR-070; it was a button and the list of parts): the same filled block
   // as before starting, saying what is done and what is left, with "Continue". A day can be
   // closed from here too, and the line beside it says whether it counts yet.
-  const open = dayLine(session, ownGames);
+  const open = dayLine(session);
   const begun = session.blocks.some((b) => b.spentSec > 0 || b.status === 'done');
   const leftMin = Math.max(1, Math.round(session.blocks.filter((b) => b.status === 'pending' || b.status === 'active').reduce((t, b) => t + Math.max(0, b.budgetSec - b.spentSec), 0) / 60));
   const doneParts = session.blocks.filter((b) => b.status === 'done').map((b) => PART[b.kind]);
-  const leftParts = session.blocks.filter((b) => b.status === 'pending' || b.status === 'active').map((b) => PART[b.kind]);
   const answeredNow = answeredToday(learner.attempts, now);
   const study = (session.kind ?? 'study') === 'study';
   return (
@@ -386,11 +383,7 @@ export function Today({ learner }: { learner: Learner }) {
           <span data-testid="today-left">{study ? `${leftMin} min left` : ''}</span>
         </div>
         <h2>{open.title}</h2>
-        <p className="hero-line" data-testid="today-line">
-          {begun && doneParts.length > 0
-            ? `${cap(listed(doneParts))} ${doneParts.length === 1 ? 'is' : 'are'} done. ${cap(listed(leftParts))} ${leftParts.length === 1 ? 'is' : 'are'} left.`
-            : open.line}
-        </p>
+        {!begun && open.line && <p className="hero-line" data-testid="today-line">{open.line}</p>}
         {study && (
           <div className="hero-parts" role="img" aria-label={open.parts.map((p) => `${p.label}${p.done ? ', done' : ` ${p.minutes} min`}`).join('; ')}>
             {open.parts.map((p) => <span key={p.kind} className={p.done ? 'is-done' : undefined} style={{ flex: `${p.minutes} 1 0` }}><i />{p.label}</span>)}
@@ -630,13 +623,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
       ? learner.events.filter((e) => e.conceptId === prev.conceptId && (e.type === 'check-passed' || e.type === 'check-failed') && e.ts >= session.createdAt).pop() ?? null
       : null;
     const answeredNow = answeredToday(learner.attempts, now);
-    const after = session.blocks.slice(idx + 1).find((b) => b.status === 'pending');
-    const lessonLeft = session.blocks.slice(idx).some((b) => b.kind === 'learn' && b.status === 'pending' && b.conceptId);
     const nextTitle = block.kind === 'learn' ? `Lesson: ${concept?.title ?? ''}` : block.kind === 'test' ? (concept ? `Test: ${concept.title}` : 'Test') : block.kind === 'apply' ? 'Practice' : BLOCK_NAME[block.kind];
-    const nextLine = block.kind === 'learn'
-      ? (after ? `Read at your own pace. Then ${Math.max(1, Math.round(after.budgetSec / 60))} minutes of ${after.kind === 'apply' ? 'positions' : PART[after.kind].replace('the ', '')}.` : 'Read at your own pace.')
-      : block.kind === 'apply' ? `Positions to solve${games && games.some((g) => g.analysis !== null) ? ', some from your own games' : ''}.`
-        : block.kind === 'test' ? 'Positions you have not seen, no hints.' : '';
+    const nextLine = block.kind === 'test' ? 'Positions you have not seen, no hints.' : '';
     const go2 = () => { pausedAt.current = null; setBetween(null); };
     return (
       <RunFrame testid="session-run" attrs={{ 'data-block': 'between' }} back={{ href: href('today'), label: 'Today' }} title={`${cap(PART[prev.kind].replace('the ', ''))} done`}>
@@ -648,7 +636,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
               <h2>{result?.type === 'check-passed' ? 'Test passed' : `${cap(PART[prev.kind].replace('the ', ''))} done`}</h2>
               <p className="muted" data-testid="between-what">
                 {result
-                  ? `${CONCEPT_BY_ID.get(prev.conceptId!)?.title ?? ''}${result.type === 'check-failed' ? ': not passed this time. Its lesson comes back.' : ''}`
+                  ? `${CONCEPT_BY_ID.get(prev.conceptId!)?.title ?? ''}${result.type === 'check-failed' ? ': not passed.' : ''}`
                   : prev.attemptUuids.length > 0 ? `${prev.attemptUuids.length} position${prev.attemptUuids.length === 1 ? '' : 's'}` : prev.kind === 'learn' && prev.conceptId ? CONCEPT_BY_ID.get(prev.conceptId)?.title : ''}
               </p>
             </div>
@@ -662,7 +650,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
           </section>
           <div className="between-end">
             <button className="link" data-testid="enough" disabled={!armed} onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>
-            <p className="muted small" data-testid="enough-line">{countsLine(answeredNow)}{lessonLeft ? ' The lesson is first next time.' : ''}</p>
+            <p className="muted small" data-testid="enough-line">{countsLine(answeredNow)}</p>
           </div>
         </div>
       </RunFrame>
@@ -693,7 +681,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
           {learnStatus && learnStatus.stage === 'taught' && concept.audience && (
             // A rules lesson is done (ADR-067, on the board since ADR-079): the next one can follow at once, or the day ends here. No practice follows on a day of the rules.
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
-              <p><strong>Lesson done.</strong>{nextRules ? '' : ' That is all of the rules. Positions to solve begin with the next training.'}</p>
+              <p><strong>Lesson done.</strong></p>
               <div className="actions">
                 {nextRules && <button data-testid="learn-enough" disabled={!armed} onClick={() => void finish()}>Enough for today</button>}
                 {nextRules
@@ -704,7 +692,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
           )}
           {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && !learnStatus.again && !concept.audience && (
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
-              <p><strong>{learnStatus.stage === 'demonstrated' ? 'Already demonstrated.' : 'Lesson studied.'}</strong>{learnStatus.assessable && learnStatus.stage === 'taught' ? ' Its test comes on a later day.' : ''}</p>
+              <p><strong>{learnStatus.stage === 'demonstrated' ? 'Already demonstrated.' : 'Lesson studied.'}</strong></p>
               <div className="actions">
                 {!last && <button data-testid="enough" disabled={!armed} onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
                 <button className="primary" data-testid="learn-continue" disabled={!armed} onClick={() => void finish()}>{last ? 'Finish' : session.blocks.slice(idx + 1).find((b) => b.status === 'pending')?.kind === 'apply' ? 'Continue to practice' : 'Continue'}</button>
@@ -736,7 +724,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
             />
           ) : null) : (
             <div className="empty" data-testid="practice-empty">
-              <p>{games && games.length > 0 ? 'No unseen questions from your games are left for now. More appear as new games are fetched and analysed.' : block.reason}</p>
+              <p>{games && games.length > 0 ? 'No unseen questions from your games are left.' : block.reason}</p>
               <div className="actions"><button className="primary" onClick={() => void finish()}>Continue</button></div>
             </div>
           )}
@@ -808,7 +796,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
 /** When the lesson behind a test was read, or when the test was last passed: one plain line under the test's name. */
 function testWhen(s: ConceptStatus): string {
   const day = (ts: number) => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
-  if (s.stage === 'demonstrated' && s.lastCheck) return s.lastCheck.passed ? `Passed on ${day(s.lastCheck.ts)}. A passed test is asked again after ${REFRESH_AFTER_DAYS} days.` : `Asked again: not passed on ${day(s.lastCheck.ts)}.`;
+  if (s.stage === 'demonstrated' && s.lastCheck) return s.lastCheck.passed ? `Passed on ${day(s.lastCheck.ts)}.` : `Asked again: not passed on ${day(s.lastCheck.ts)}.`;
   if (s.lastTaughtAt === null) return '';
   return s.taughtVia === 'self-reported-link' ? `You marked the lesson done on ${day(s.lastTaughtAt)}.` : `You read the lesson on ${day(s.lastTaughtAt)}.`;
 }

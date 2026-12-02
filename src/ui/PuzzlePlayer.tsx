@@ -23,7 +23,7 @@ export interface PuzzlePlayerProps {
   sessionId: string | null;
   packVersion: string;
   allowHints: boolean;
-  /** "Step by step" before an answer: after this long. Left out, it follows the hints (30 seconds where they are allowed, never where they are not). */
+  /** "Try a move" before an answer: after this long. Left out, it follows the hints (30 seconds where they are allowed, never where they are not). */
   stepsAfterMs?: number;
   /**
    * How this attempt stands, when that has to be known before answering (a repeat that does
@@ -38,7 +38,7 @@ export interface PuzzlePlayerProps {
 type Phase = 'setup' | 'solving' | 'solved' | 'revealed';
 /** How long the position stands before the opponent's move is played into it: long enough to take the position in. */
 const SETUP_MS = 700;
-/** How long a position stands before "Step by step" is offered (ADR-071): the owner's misses were the positions he sat on, not the ones he rushed. */
+/** How long a position stands before "Try a move" is offered (ADR-071): the owner's misses were the positions he sat on, not the ones he rushed. */
 export const STEPS_AFTER_MS = 30_000;
 /** In the mix, where no hint is given: only once a position has stood a full minute (the owner, asked whether to offer it there: "maybe sometimes"; ADR-072). */
 export const STEPS_AFTER_MS_MIX = 60_000;
@@ -65,7 +65,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
   const [reply, setReply] = useState<{ after: string; from: string; uci: string; state: 'loading' | 'none' | 'shown'; line?: string; pv?: string[]; wp?: number } | null>(null);
   /** Playing the position again after seeing the solution: practice, never recorded a second time. */
   const [replaying, setReplaying] = useState(false);
-  // "Step by step" (ADR-071): offered once the position has stood a while, and after a miss.
+  // "Try a move" (ADR-071): offered once the position has stood a while, and after a miss.
   const [longHere, setLongHere] = useState(false);
   const [stepsOn, setStepsOn] = useState(false);
   const [stepsUsed, setStepsUsed] = useState(false);
@@ -301,7 +301,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
   useEffect(() => {
     if (aboutOpen) aboutPanel.current?.scrollIntoView({ block: 'nearest' });
   }, [aboutOpen]);
-  const solvedHow = outcome === 'success' ? 'Solved first try.' : replaying ? 'Solved on the second go.' : outcome === 'assisted' ? (stepsUsed ? 'Solved step by step: assisted.' : 'Solved with a hint: assisted.') : 'Solved after a wrong move: a miss.';
+  const solvedHow = outcome === 'success' ? 'Solved first try.' : replaying ? 'Solved on the second go.' : outcome === 'assisted' ? (stepsUsed ? 'Solved after trying moves.' : 'Solved with a hint.') : 'Solved after a wrong move.';
   const board = shown.board;
   if (stepsOn && phase === 'solving') {
     // The other side's last move and the position it was played in: the setup move at first, later its reply in the line.
@@ -329,7 +329,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
 
       <div className="say" aria-live="polite">
         {(phase === 'setup' || (phase === 'solving' && !wrongSan)) && (
-          <Ask title={`${side} to move`} meta={outcome === 'assisted' ? 'Hint used: counts as assisted.' : stepsUsed && !outcome ? 'Step by step: counts as assisted.' : replaying ? 'Second go: not recorded.' : props.heading ? `${props.heading}.` : undefined} />
+          <Ask title={`${side} to move`} meta={outcome === 'assisted' ? 'Hint used.' : replaying ? 'Second go.' : props.heading ? `${props.heading}.` : undefined} />
         )}
         {phase === 'solving' && wrongSan && (
           <>
@@ -357,7 +357,6 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
               <ResultTitle about={about} onAbout={() => setAboutOpen((o) => !o)} open={aboutOpen}><strong>{solvedHow}</strong></ResultTitle>
             </div>
             {run.acceptedAlternative && <p>Your checkmate also counts.</p>}
-            {replaying && <p data-testid="replay-note">The first attempt stays {outcome === 'assisted' ? 'assisted' : 'a miss'}.</p>}
             {shown.chips}
             {shown.ribbon}
             {shown.note}
@@ -392,11 +391,11 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
           <>
             {allowHints && !wrongSan && <button onClick={hint} disabled={!armed || busy || marks.length > 0}>Show which piece</button>}
             {/* Help with how to look, not with what to play: offered where hints are, once the position has stood a while. */}
-            {stepsWait !== null && !wrongSan && !outcome && (longHere || stepsUsed) && <button data-testid="steps-offer" onClick={startSteps} disabled={!armed || busy}>Step by step</button>}
+            {stepsWait !== null && !wrongSan && !outcome && (longHere || stepsUsed) && <button data-testid="steps-offer" onClick={startSteps} disabled={!armed || busy}>Try a move</button>}
             {(wrongSan || outcome) && <button onClick={reveal} disabled={!armed || busy}>Show the answer</button>}
             {/* A check is a fixed set of positions: skipping one would shrink it. */}
             {!outcome && props.context !== 'check' && <button className="quiet" data-testid="skip" disabled={!armed || busy} onClick={() => void skip()}>Skip</button>}
-            {wrongSan && <button data-testid="steps-after" disabled={!armed} onClick={stepsAfterMiss}>Step by step</button>}
+            {wrongSan && <button data-testid="steps-after" disabled={!armed} onClick={stepsAfterMiss}>Try a move</button>}
             {wrongSan && <button className="primary" data-testid="try-again" disabled={!armed} onClick={tryAgain}>Try again</button>}
           </>
         )}

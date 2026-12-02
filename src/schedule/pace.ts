@@ -181,7 +181,7 @@ export interface OwnMoveSummary {
 
 /** "Your move" answers that were a first look at the position (not review, not left unanswered). */
 export function ownMoveFirstLooks(attempts: Attempt[], since?: number): Attempt[] {
-  // An answer given after "Step by step" is practice, not a first look (ADR-073).
+  // An answer given after "Try a move" is practice, not a first look (ADR-073).
   return attempts.filter((a) => a.exerciseKind === 'own-move' && a.context !== 'review' && !a.themes.includes('left') && !a.themes.includes('steps') && (since === undefined || a.ts >= since));
 }
 

@@ -42,7 +42,7 @@ test('play day: suggested after two study sessions, game logged by hand, shown o
 
   // Nothing is due on a fresh profile, so the warm-up is skipped and the game block opens.
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'play');
-  await expect(page.getByTestId('play-block')).toContainText('cannot see the result');
+  await expect(page.getByTestId('play-block')).toContainText('Play on your own account as usual.');
   await page.getByTestId('game-finished').click();
 
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'reflect');
@@ -86,12 +86,12 @@ test('Today has one thing to do, and Progress is one page of cards with every ot
   // The day is said in a title and a sentence with its parts as a strip (ADR-069); the plan with its
   // reasons is one tap away, inside the same block.
   await expect(page.getByTestId('today-card').locator('h2')).toHaveText('Hanging pieces');
-  await expect(page.getByTestId('today-line')).toHaveText('A lesson, then positions to solve.');
+  await expect(page.getByTestId('today-line')).toHaveCount(0);
   await expect(page.locator('.hero-parts span')).toHaveText(['Lesson', 'Practice', 'Test']);
   await expect(page.getByTestId('today-card').getByTestId('scoresheet')).toBeHidden();
   await page.getByTestId('plan').locator('summary').click();
   await expect(page.getByTestId('today-card').getByTestId('scoresheet')).toBeVisible();
-  await expect(page.getByTestId('block-learn')).toContainText('Next new concept in the curriculum');
+  await expect(page.getByTestId('block-apply')).toContainText('New positions on today’s lesson');
   await page.getByTestId('plan').locator('summary').click();
   await expect(page.getByTestId('baseline-card')).toBeHidden();
   await page.getByTestId('today-options').locator('summary').click();

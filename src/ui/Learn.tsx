@@ -269,7 +269,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
           ))}
           {((opened || openedBefore) && status.stage !== 'taught' && status.stage !== 'demonstrated' || (status.again && (!!opened || openedSince))) && (
             <div className="return-card" data-testid="return-card">
-              <p><strong>Back from the lesson?</strong> Opening a link is not counted as studying.</p>
+              <p><strong>Back from the lesson?</strong></p>
               <div className="actions"><button className="primary" data-testid="mark-done" onClick={() => void markDone()}>I finished the lesson</button></div>
             </div>
           )}
@@ -285,7 +285,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
           <dt>Test</dt>
           <dd>{status.assessable
             ? concept.assessment.kind === 'kpk-playout' ? `${KPK_CHECK.size} unseen endings against perfect play, no help; ${KPK_CHECK.pass} correct pass.` : `${CHECK.size} unseen positions, no hints; ${CHECK.pass} first-try solves pass.`
-            : 'No test exists for this yet, so it is never reported as learned.'}</dd>
+            : 'No test yet.'}</dd>
           {local.map((l) => {
             const src = SOURCE_BY_ID.get(l.sourceId)!;
             return (<div key={l.id} className="facts-row"><dt>Lesson</dt><dd>{l.title}: {src.author}, <cite>{src.title}</cite>. About {l.estMinutes} minutes.</dd></div>);

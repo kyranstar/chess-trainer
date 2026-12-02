@@ -96,7 +96,6 @@ function StartCard() {
   return (
     <section className="pcard is-static" data-testid="progress-start">
       <span className="pcard-title">Nothing to show yet</span>
-      <span className="pcard-empty">Results appear here after your first training.</span>
       <a className="button primary" href={href('today')}>Start today’s training</a>
     </section>
   );
@@ -108,7 +107,7 @@ function GamesRow({ linked }: { linked: boolean }) {
     return (
       <section className="pcard is-static" data-testid="progress-games-wait">
         <span className="pcard-title">Your games</span>
-        <span className="pcard-empty">Your games are being read. How you play in them appears here once they have been looked at.</span>
+        <span className="pcard-empty">Your games are being read.</span>
       </section>
     );
   }

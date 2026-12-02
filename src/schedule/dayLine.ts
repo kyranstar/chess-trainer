@@ -5,7 +5,7 @@
  */
 import { CONCEPT_BY_ID } from '../content';
 import type { BlockKind, SessionRecord } from '../db/types';
-import { isRulesFirst, LESSON_AGAIN, testFirst } from './session';
+import { isLessonAgain, isRulesFirst, testFirst } from './session';
 
 export interface DayLine {
   title: string;
@@ -16,23 +16,22 @@ export interface DayLine {
 
 const LABEL: Record<BlockKind, string> = { review: 'Review', learn: 'Lesson', apply: 'Practice', test: 'Test', play: 'Game', reflect: 'Notes' };
 
-export function dayLine(session: SessionRecord, ownGames: boolean): DayLine {
+export function dayLine(session: SessionRecord): DayLine {
   const parts = session.blocks
     .filter((b) => b.status !== 'skipped' && b.budgetSec > 0)
     .map((b) => ({ kind: b.kind, label: LABEL[b.kind], minutes: Math.max(1, Math.round(b.budgetSec / 60)), done: b.status === 'done' }));
-  if (session.kind === 'play') return { title: 'A rapid game', line: 'One game with full attention, then a note on where it turned.', parts };
+  if (session.kind === 'play') return { title: 'A rapid game', line: 'One game, then a note on where it turned.', parts };
   const block = (k: BlockKind) => session.blocks.find((b) => b.kind === k && b.status !== 'skipped');
   const learn = block('learn');
   const apply = session.blocks.find((b) => b.kind === 'apply');
   const topic = (id: string | null | undefined) => (id ? CONCEPT_BY_ID.get(id)?.title ?? null : null);
-  const games = ownGames ? ', some from your own games' : '';
   // A test that is due leads the day (planner v4) and is named, so the day's first thing is no surprise.
-  const first = testFirst(session) ? `First the test on “${topic(block('test')?.conceptId) ?? 'an earlier topic'}”. ` : '';
+  const first = testFirst(session) ? `First the test on “${topic(block('test')?.conceptId) ?? 'an earlier topic'}”.` : '';
   if (learn?.conceptId) {
     const title = topic(learn.conceptId) ?? 'A lesson';
-    if (isRulesFirst(apply?.reason)) return { title, line: 'The rules come first: you learn them by moving the pieces.', parts };
-    if (learn.notice === LESSON_AGAIN) return { title, line: first ? `${first}Then this lesson again, since its own test was missed, and positions to solve${games}.` : `You missed its test, so the lesson is back. Then positions to solve${games}.`, parts };
-    return { title, line: first ? `${first}Then a lesson and positions to solve${games}.` : `A lesson, then positions to solve${games}.`, parts };
+    if (isRulesFirst(apply?.reason)) return { title, line: '', parts };
+    if (isLessonAgain(learn.notice)) return { title, line: first ? `${first} Then this lesson again.` : 'Its test was missed: the lesson again.', parts };
+    return { title, line: first, parts };
   }
-  return { title: topic(apply?.conceptId) ?? 'Practice', line: first ? `${first}Then positions to solve${games}.` : `Positions to solve${games}.`, parts };
+  return { title: topic(apply?.conceptId) ?? 'Practice', line: first, parts };
 }

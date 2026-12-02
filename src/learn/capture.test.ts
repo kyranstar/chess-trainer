@@ -32,14 +32,14 @@ describe('what a capture wins, said from the position (ADR-080)', () => {
 
   it('another move is answered by what happens on the board', () => {
     const traded = missOf('2b2rk1/1p2n1pp/5p2/4p3/2P1P3/3B4/rBP3PP/R4RK1 b - - 1 19', 'a2a1');
-    expect(traded.text).toBe('The bishop takes back. A rook for a rook: nothing is won. Another white piece is unprotected.');
+    expect(traded.text).toBe('The bishop takes back. A rook for a rook: nothing is won.');
     expect(traded.reply).toBe('b2a1');
     expect(traded.fen.startsWith('2b2rk1/1p2n1pp/5p2/4p3/2P1P3/3B4/2P3PP/B4RK1 b')).toBe(true);
     const quiet = missOf('8/3N4/1b1k3p/8/pp6/5P2/P5P1/5K2 w - - 2 62', 'f1e2');
-    expect(quiet).toMatchObject({ text: 'That move takes nothing. One black piece is unprotected.', reply: null });
+    expect(quiet).toMatchObject({ text: 'That move takes nothing.', reply: null });
     // A piece given for a cheaper one that is taken back: said as the count it is.
-    expect(missOf('6k1/5ppp/8/3n4/8/1p6/8/1R4K1 w - - 0 1', 'b1b3').text).toBe('That wins a pawn. A piece worth more can be taken for nothing.');
-    expect(missOf('6k1/2p2ppp/1n6/8/8/8/1R6/6K1 w - - 0 1', 'b2b6').text).toBe('The pawn takes back. A rook for a knight: White has lost material. Another black piece is unprotected.');
+    expect(missOf('6k1/5ppp/8/3n4/8/1p6/8/1R4K1 w - - 0 1', 'b1b3').text).toBe('That wins a pawn. A piece can be won.');
+    expect(missOf('6k1/2p2ppp/1n6/8/8/8/1R6/6K1 w - - 0 1', 'b2b6').text).toBe('The pawn takes back. A rook for a knight: White has lost material.');
   });
 });
 

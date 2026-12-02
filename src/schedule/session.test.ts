@@ -3,7 +3,7 @@ import { CONCEPTS, COURSE } from '../content';
 import type { LessonEvent } from '../db/types';
 import { conceptStatuses } from '../learn/curriculum';
 import type { SessionRecord } from '../db/types';
-import { activeBlock, addAttempt, BLOCK_MINUTES, completeBlock, currentSession, endEarly, LEFT_FOR_LATER, localDate, planPlaySession, planSession, PLANNER_VERSION, pickTestConcept, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind, testFirst } from './session';
+import { activeBlock, addAttempt, BLOCK_MINUTES, completeBlock, currentSession, endEarly, isLessonAgain, LEFT_FOR_LATER, localDate, planPlaySession, planSession, PLANNER_VERSION, pickTestConcept, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind, testFirst } from './session';
 
 const T0 = new Date(2026, 10, 10, 9, 0, 0).getTime();
 let k = 0;
@@ -21,7 +21,8 @@ describe('session plan', () => {
     expect(BLOCK_MINUTES).toEqual({ review: 4, learn: 6, apply: 16, test: 4 });
     expect(s.date).toBe(localDate(T0));
     expect(s.plannerVersion).toBe(PLANNER_VERSION);
-    expect(s.blocks.every((b) => b.reason.length > 0)).toBe(true);
+    // The lesson's row needs no reason: its name is the topic.
+    expect(s.blocks.map((b) => b.reason.length > 0)).toEqual([true, false, true, true]);
   });
 
   it('scales budgets for 10, 20, 45 and 60 minute sessions', () => {
@@ -82,8 +83,8 @@ describe('session plan', () => {
     const s = plan([at('local-completed', T0 - 10 * 86_400_000), at('check-failed', T0 - 86_400_000)]);
     const learn = s.blocks[1]!;
     expect(learn.conceptId).toBe(id);
-    expect(learn.reason).toMatch(/test was not passed/);
-    expect(learn.notice).toBe('Its test was not passed: the lesson once more, then the test on a later day.');
+    expect(learn.notice).toBe('Its test was not passed.');
+    expect(isLessonAgain('Its test was not passed: the lesson once more, then the test on a later day.')).toBe(true); // a day planned before the wording changed
     // Practice follows the topic of the day's lesson only where it has puzzles; the opposition is played out, so practice is on something else.
     expect(s.blocks[2]!.conceptId).not.toBe(id);
   });
@@ -329,7 +330,7 @@ describe('a learner with no games of their own on the device (ADR-066)', () => {
     const without = plan([], { ownGames: false }).blocks.find((b) => b.kind === 'apply')!;
     expect(withGames.reason).toContain('your own games');
     expect(without.reason).not.toContain('own games');
-    expect(without.reason).toContain('New positions on the concept you just studied');
+    expect(without.reason).toContain('New positions on today’s lesson');
     expect(without.conceptId).toBe(withGames.conceptId);
     expect(without.budgetSec).toBe(withGames.budgetSec);
   });

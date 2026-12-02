@@ -424,7 +424,7 @@ export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'r
     : result.ok ? { text: 'Correct.', mark: '★', tone: 'good' }
       : result.shown ? { text: 'Shown.', mark: null, tone: 'mid' }
         : other === 'worse' ? { text: 'Missed.', mark: worseBy !== null && worseBy < 20 ? '?' : '??', tone: 'bad' }
-          : other === 'not-faulted' ? { text: 'About as good: not scored.', mark: '✓', tone: 'good' }
+          : other === 'not-faulted' ? { text: 'About as good.', mark: '✓', tone: 'good' }
             : { text: 'Could not be checked: not scored.', mark: null, tone: 'mid' };
   const onMine = !!shown.selected?.who.includes('you') && shown.step === 1;
   // The best move, once it has been shown (asked for, or after a move that was worse), is
@@ -446,7 +446,7 @@ export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'r
         {!result && (
           <Ask
             title={`${game.color === 'white' ? 'White' : 'Black'} to move`}
-            meta={checking ? 'Checking your move with the engine' : retrying ? <span data-testid="own-retry-note">Second go: not recorded.</span> : undefined}
+            meta={checking ? 'Checking your move with the engine' : retrying ? <span data-testid="own-retry-note">Second go.</span> : undefined}
           />
         )}
         {result && head && (
@@ -493,7 +493,7 @@ export function OwnGameRun({ learner, onFinished }: { learner: Learner; onFinish
     <KeepLast>
       {drill ? <OwnGameDrill key={drill.id} drill={drill} sessionId={null} onDone={() => setI(i + 1)} /> : (
         <div className="empty" data-testid="own-done">
-          <p>{queue.current.length === 0 ? 'No positions from your games are waiting. They appear after analysed games are imported.' : `Worked through ${queue.current.length} position${queue.current.length === 1 ? '' : 's'} from your games.`}</p>
+          <p>{queue.current.length === 0 ? 'No positions from your games are waiting.' : `Worked through ${queue.current.length} position${queue.current.length === 1 ? '' : 's'} from your games.`}</p>
           <div className="actions"><button className="primary" onClick={onFinished}>Done</button></div>
         </div>
       )}
@@ -552,7 +552,7 @@ export function GamesImport() {
       </div>
       <p className="definition-small" data-testid="sync-status" role="status">
         {!saved
-          ? 'With a username, the app fetches your ratings and new games by itself every time it is opened and analyses them on this device. Nothing to do by hand.'
+          ? 'With a username, the app fetches your ratings and new games by itself every time it is opened and analyses them on this device.'
           : sync.syncing
             ? 'Checking Chess.com'
             : lastSync

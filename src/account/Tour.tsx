@@ -50,7 +50,6 @@ export function Welcome({ service, error, onTry, onAbout }: { service: AccountSe
       {/* What the app does for a person, in one sentence and three words (ADR-069): the owner wanted the
           first screen to say why, not what is inside. The part that is the promise is in the look's colour. */}
       <h1 className="welcome-head">Get better at chess in <span>ten minutes a day.</span></h1>
-      <p className="lede">One idea a day, positions at your level, and practice built from your own games.</p>
       <div className="welcome-board" aria-hidden>
         <Board fen={TOUR_POSITION.fen} orientation="white" movable={null} label="A position from the practice" />
       </div>
@@ -81,11 +80,11 @@ function Dots({ at, of }: { at: number; of: number }) {
   );
 }
 
-/** The three answers to "How much chess have you played?", each with what follows from it. */
+/** The three answers to "How much chess have you played?". */
 const PLAYED = [
-  { id: 'new', start: LEVEL_STARTS.new, name: 'None, or almost none', what: 'The rules come first: you learn them by moving the pieces.' },
-  { id: 'rules', start: LEVEL_STARTS.rules, name: 'I know how the pieces move', what: 'The first positions are easy ones.' },
-  { id: 'often', start: LEVEL_STARTS.often, name: 'I play often', what: 'The first positions are harder.' },
+  { id: 'new', start: LEVEL_STARTS.new, name: 'None, or almost none' },
+  { id: 'rules', start: LEVEL_STARTS.rules, name: 'I know how the pieces move' },
+  { id: 'often', start: LEVEL_STARTS.often, name: 'I play often' },
 ] as const;
 
 const PIECE_NAME: Record<string, string> = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
@@ -177,8 +176,8 @@ function Position({ onNext }: { onNext: () => void }) {
 
 const DAY = [
   { name: 'Learn', what: 'A short lesson' },
-  { name: 'Practise', what: 'Positions to solve, harder as you get them right' },
-  { name: 'Test', what: 'A few new ones, to see what stuck' },
+  { name: 'Practise', what: 'Positions to solve' },
+  { name: 'Test', what: 'New positions, no hints' },
 ];
 
 /** Screens two to four. `onDone` is called when the tour is finished or left. */
@@ -252,7 +251,7 @@ export function Tour({ db, service, onDone }: { db: TrainerDB; service: AccountS
             <div className="tour-choices">
               {PLAYED.map((p) => (
                 <button key={p.id} className="tour-choice" data-testid={`tour-played-${p.id}`} onClick={() => choose(p)}>
-                  <strong>{p.name}</strong><span className="muted">{p.what}</span>
+                  <strong>{p.name}</strong>
                 </button>
               ))}
             </div>
@@ -266,7 +265,6 @@ export function Tour({ db, service, onDone }: { db: TrainerDB; service: AccountS
                 <li key={d.name}><span className="tour-num" aria-hidden>{i + 1}</span><span><strong>{d.name}</strong><span className="muted">{d.what}</span></span></li>
               ))}
             </ol>
-            <p className="lede">What you miss comes back until it sticks.</p>
             <div className="tour-actions"><button className="primary big" data-testid="tour-continue" onClick={() => setStep(4)}>Continue</button></div>
           </>
         )}

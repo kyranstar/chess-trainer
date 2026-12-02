@@ -29,7 +29,9 @@ export const SESSION_LENGTHS = [10, 15, 20, 30, 45, 60] as const;
 /** Why a part was not done on a day that was ended early (ADR-070). */
 export const LEFT_FOR_LATER = 'Left for another day.';
 /** Said in the plan and over the lesson when a lesson is back after a test that was not passed. */
-export const LESSON_AGAIN = 'Its test was not passed: the lesson once more, then the test on a later day.';
+export const LESSON_AGAIN = 'Its test was not passed.';
+/** Also the wording stored in days planned before 2 December 2026. */
+export const isLessonAgain = (notice: string | null | undefined): boolean => notice === LESSON_AGAIN || notice === 'Its test was not passed: the lesson once more, then the test on a later day.';
 /** Why a day of the rules has no practice and no test. */
 export const RULES_FIRST = 'Positions to solve begin after the rules.';
 /** True for a part left out on a day of the rules, also in a day planned before ADR-079 changed the sentence. */
@@ -92,22 +94,21 @@ export function planSession(input: PlanInput): SessionRecord {
   // Review
   let review: SessionBlock;
   if (dueCount > 0) {
-    review = block('review', { reason: `${dueCount} position${dueCount === 1 ? '' : 's'} you missed before ${dueCount === 1 ? 'is' : 'are'} due again. Capped at ${Math.round(b.review / 60)} minutes.` });
+    review = block('review', { reason: `${dueCount} position${dueCount === 1 ? '' : 's'} you missed before ${dueCount === 1 ? 'is' : 'are'} due again.` });
   } else {
     b.apply += b.review;
     b.review = 0;
-    review = block('review', { budgetSec: 0, status: 'skipped', reason: 'Nothing is due for review today; the time moves to practice.' });
+    review = block('review', { budgetSec: 0, status: 'skipped', reason: '' });
   }
 
   // Learn
   const { pick, deferred, again } = nextToLearn(statuses, { online, newToChess: input.newToChess, now });
-  const deferredNote = deferred ? `“${deferred.concept.title}” comes earlier in the order, but it only has linked lessons, which need a connection. Open it from Learn when you have one; lessons stored on the phone come first here.` : null;
+  const deferredNote = deferred ? `“${deferred.concept.title}” needs a connection. Open it from Course when you have one.` : null;
   let learn: SessionBlock;
   if (pick) {
-    const why = pick.concept.prereqs.length ? 'its prerequisites are demonstrated' : 'it has no prerequisites';
     learn = block('learn', {
       conceptId: pick.concept.id,
-      reason: again ? 'Its test was not passed. The lesson once more; the test comes on a later day.' : `Next new concept in the curriculum (${why}).`,
+      reason: '',
       // Said in the plan and over the lesson, folded or not: the person should know why a lesson they have read is back.
       notice: again ? LESSON_AGAIN : deferredNote,
     });
@@ -118,7 +119,7 @@ export function planSession(input: PlanInput): SessionRecord {
       budgetSec: 0,
       status: 'skipped',
       reason: deferred ? 'New learning is deferred today.' : 'No new concept is ready: every concept with a lesson is studied or waiting on an earlier topic\u2019s test.',
-      notice: deferred ? `${deferredNote} The minutes go to practice instead.` : null,
+      notice: deferredNote,
     });
   }
 
@@ -131,7 +132,7 @@ export function planSession(input: PlanInput): SessionRecord {
     reason: !applyTarget
       ? 'No concept with practice positions is available yet.'
       : applyTarget === pick
-        ? `New positions on the concept you just studied${input.ownGames === false ? '' : ', mixed with questions from your own games'}. Hints allowed on the puzzles; hinted solves are recorded as assisted.`
+        ? `New positions on today’s lesson${input.ownGames === false ? '' : ', and questions from your own games'}.`
         : applyTarget.stage === 'taught'
           ? `“${applyTarget.concept.title}” was studied but not yet shown on unseen positions.`
           : `“${applyTarget.concept.title}” has the least evidence so far (${applyTarget.evidence.n} unseen positions).`,
@@ -143,8 +144,8 @@ export function planSession(input: PlanInput): SessionRecord {
     budgetSec: b.test,
     conceptId: due?.id ?? null,
     reason: due
-      ? `The test on “${due.title}”: positions you have not seen, no hints. It comes before the lesson because passing it is what moves the course on.`
-      : 'Unseen positions across concepts, no hints. This is what the accuracy numbers on Progress are built from.',
+      ? `The test on “${due.title}”: positions you have not seen, no hints.`
+      : 'Unseen positions across concepts, no hints.',
   });
   apply.budgetSec = b.apply;
 
@@ -257,9 +258,9 @@ export function planPlaySession(input: { id: string; now: number; dueCount: numb
     blocks: [
       dueCount > 0
         ? block('review', PLAY_MINUTES.review, `Warm up on ${dueCount} due position${dueCount === 1 ? '' : 's'} before playing.`)
-        : block('review', 0, 'Nothing is due, so go straight to the game.', { status: 'skipped' }),
-      block('play', PLAY_MINUTES.play, 'One rapid game at 10 minutes plus 5 seconds a move, played with full attention. The session stretches if the game runs long.'),
-      block('reflect', PLAY_MINUTES.reflect, 'Write down the result and the moment the game turned, in your own words, while it is fresh.'),
+        : block('review', 0, 'Nothing is due.', { status: 'skipped' }),
+      block('play', PLAY_MINUTES.play, 'One rapid game, 10 minutes plus 5 seconds a move.'),
+      block('reflect', PLAY_MINUTES.reflect, 'Write down the result and the moment the game turned.'),
     ],
   };
 }
@@ -324,7 +325,7 @@ export function suggestSessionKind(history: SessionRecord[], now: number, played
   });
   const studySince = past.slice(lastPlay + 1).length;
   if (studySince >= STUDY_SESSIONS_BETWEEN_PLAY) {
-    return { kind: 'play', reason: `${studySince} study sessions since your last game day: time to use it in a real game.` };
+    return { kind: 'play', reason: `${studySince} study sessions since your last game day.` };
   }
   const need = STUDY_SESSIONS_BETWEEN_PLAY - studySince;
   return { kind: 'study', reason: `Study today; a play day is suggested after ${need} more study session${need === 1 ? '' : 's'}.` };

@@ -157,14 +157,13 @@ export function LessonTry({ lesson, stepIndex, step, sessionId, context, onDone,
       <div className="lesson-board">
         <Board fen={fen} orientation={solver} movable={finished || checking ? null : solver} lastMove={lastMove} onMove={(u) => void onMove(u)} resetKey={resetKey} />
       </div>
-      <p className="prompt">{finished ? 'The book’s move is on the board.' : `${side} to move. Find the book’s move.`}</p>
+      {!finished && <p className="prompt">{side} to move. Find the book’s move.</p>}
       <div aria-live="polite">
         {wrong && !finished && <div className="verdict wrong"><strong>{wrong} is not the move the text plays.</strong></div>}
         {checking && <p className="muted">Checking your move with the engine</p>}
         {other && !finished && (
           <div className="verdict neutral" data-testid="lesson-other" data-kind={other.kind}>
             <strong>{other.kind === 'sound' ? `${other.san} is sound, but not the text’s move.` : `${other.san} could not be checked.`}</strong>
-            <p>Not a miss.</p>
           </div>
         )}
       </div>

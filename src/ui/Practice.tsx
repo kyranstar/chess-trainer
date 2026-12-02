@@ -106,7 +106,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
         username !== undefined && group('From your own games', '', true, (
           <ul className="course-list">
             {username ? (
-              <li><span className="concept-row" data-testid="practice-games-wait"><span className="concept-name">Your games are being read</span><span className="concept-meta">Positions from them are asked here once they have been looked at</span></span></li>
+              <li><span className="concept-row" data-testid="practice-games-wait"><span className="concept-name">Your games are being read</span></span></li>
             ) : (
               <li>
                 <a href={href(currentRole() === 'local' ? 'progress/more/data' : 'account')} data-testid="practice-link-games">
@@ -120,7 +120,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
       ) : group('From your own games', '3 kinds', true, (
         <ul className="course-list">
           {row('move', 'Your move', games === undefined ? 'Loading' : `Play your move, see what it allows. ${moveCount} position${moveCount === 1 ? '' : 's'}`, { mode: 'move' })}
-          {row('sense', 'Is it safe? Is there something to win?', senseLeft === null ? 'Loading' : senseLeft > 0 ? `${senseLeft} unseen with something in them, mixed with as many that have nothing` : 'Appears once your games have been fetched and analysed', { mode: 'sense' })}
+          {row('sense', 'Is it safe? Is there something to win?', senseLeft === null ? 'Loading' : senseLeft > 0 ? `${senseLeft} unseen` : 'Appears once your games have been fetched and analysed', { mode: 'sense' })}
           {row('own', 'Find the move you missed', games === undefined ? 'Loading' : games.length > 0 ? `${ownDrills} position${ownDrills === 1 ? '' : 's'} where one move was clearly best` : 'Appears once your games have been fetched and analysed', { mode: 'own' })}
         </ul>
       ))}

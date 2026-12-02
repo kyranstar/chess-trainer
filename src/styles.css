@@ -735,6 +735,11 @@ button.danger { background: var(--flag); border-color: var(--flag); color: #fff;
 .hand-ask p { margin: 0; }
 .hand-done { font-weight: 700; color: var(--good); animation: verdict-in 260ms ease both; }
 @media (prefers-reduced-motion: reduce) { .hand-done { animation: none; } }
+.try { display: flex; flex-direction: column; gap: 0.6rem; }
+.try-say { display: flex; flex-direction: column; gap: 0.15rem; min-height: 4.4rem; }
+.try-say p { margin: 0; }
+.try-cost { font-weight: 700; }
+.try-line { align-self: flex-start; padding-left: 0; }
 .hand-count { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .hand-count p { margin: 0; padding: 0.75rem 0.5rem; border-radius: 14px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 0.1rem; font-size: 0.85rem; color: var(--muted); }
 .hand-count b { font-size: 1.5rem; color: var(--ink); }
@@ -1103,37 +1108,7 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .between .hero h2 { font-size: 1.35rem; }
 .between-end { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; text-align: center; }
 
-/* "Step by step" (ADR-071): three steps under the board; the one in hand is the screen's one filled block. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.sbs { display: flex; flex-direction: column; gap: 0.5rem; }
-.sbs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
-.sbs-item { display: flex; flex-direction: column; align-items: stretch; padding: 0.1rem 0.25rem; }
-.sbs-title { display: flex; align-items: center; gap: 0.55rem; margin: 0; font-size: 0.92rem; line-height: 1.3; color: var(--muted); }
-.sbs-dot { flex: none; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 0.65rem; font-weight: 700; }
-.sbs-item.is-done .sbs-title { color: var(--ink); }
-.sbs-item.is-done .sbs-dot { background: var(--course); border-color: var(--course); color: var(--course-soft); }
-.sbs-sum { display: flex; flex-wrap: wrap; column-gap: 0.75rem; margin: 0 0 0 1.7rem; font-size: 0.85rem; line-height: 1.35; color: var(--muted); }
-.sbs-sum > span { display: inline-flex; gap: 0.3rem; }
-.sbs-item.is-now { padding: 0.65rem 0.85rem 0.8rem; border-radius: 16px; background: var(--felt); color: var(--felt-ink); box-shadow: 0 10px 22px -14px var(--felt); }
-.sbs-item.is-now .sbs-title { color: inherit; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
-.sbs-item.is-now .sbs-dot { display: none; }
-.sbs-fact { display: flex; gap: 0.4rem; margin: 0.3rem 0 0; font-size: 0.9rem; line-height: 1.35; opacity: 0.9; }
-.sbs-mark { flex: none; width: 0.9rem; text-align: center; font-weight: 700; }
-.sbs-item.is-done .sbs-mark.is-ok { color: var(--course-ink); }
-.sbs-ask { margin: 0.3rem 0 0; }
-.sbs-ask p { margin: 0; font-size: 1.02rem; line-height: 1.35; font-weight: 600; }
-.sbs-answers { display: flex; gap: 0.45rem; margin-top: 0.55rem; }
-.sbs-answers button { flex: 1 1 0; max-width: 6rem; min-height: 2.75rem; padding: 0 0.5rem; border: 0; border-radius: 12px; background: var(--felt-ink); color: var(--felt); font-size: 1rem; font-weight: 700; }
-.sbs-answers button:disabled { opacity: 0.6; }
-.sbs-wait::after { content: '…'; }
-.sbs-dock { align-items: center; }
-.sbs-dock .quiet { margin-right: auto; }
-.sbs-list.is-brief .sbs-sum { display: none; }
-.sbs-item.is-said { padding: 0.6rem 0.85rem 0.7rem; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--level-soft); }
-.sbs-item.is-said .sbs-title { color: var(--muted); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.sbs-item.is-said .sbs-dot { display: none; }
-.sbs-item.is-said .sbs-ask p { color: var(--ink); }
-.sbs-next { margin: 0.35rem 0 0 !important; font-size: 0.8rem !important; font-weight: 400 !important; line-height: 1.35; color: var(--muted) !important; }
 /* The clock in real games, on the Progress overview (ADR-072): the one number in the games' colour. */
 .clock-card { gap: 0.3rem; }
 .clock-line { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin: 0; }

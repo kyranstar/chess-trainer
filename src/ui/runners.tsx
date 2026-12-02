@@ -31,7 +31,7 @@ export function PuzzleStream(props: {
   conceptId: string | null | ((p: Puzzle) => string | null);
   sessionId: string | null;
   allowHints: boolean;
-  /** Offer "Step by step" before an answer after this long, where hints are off (the mix; ADR-072). */
+  /** Offer "Try a move" before an answer after this long, where hints are off (the mix; ADR-072). */
   stepsAfterMs?: number;
   /** A count for the run bar, given the number of positions finished so far. */
   note?: (done: number) => string;
@@ -114,18 +114,6 @@ export function conceptPicker(pool: Puzzle[], concept: Concept, aim: number | Ai
     selectPuzzles(pool, { themes: conceptThemes(concept), openings: conceptOpenings(concept), ...how, count: 1, exclude, seed: `${seed}|${i}` })[0] ?? null;
 }
 
-/**
- * What follows a test that was not passed (ADR-067): the lesson first when one was read; a
- * topic passed before is asked again as it was (see needsRefresh); with no lesson read yet,
- * the lesson is simply still to read.
- */
-function afterFail(learner: Learner, conceptId: string, what: 'positions' | 'starts'): string {
-  const evs = learner.events.filter((e) => e.conceptId === conceptId);
-  if (evs.some((e) => e.type === 'check-passed')) return `It is asked again on a later day, with new ${what}.`;
-  if (evs.some((e) => e.type === 'local-completed' || e.type === 'link-marked-done')) return `The lesson comes back first, then the test with new ${what}.`;
-  return `The test can be taken again with new ${what}.`;
-}
-
 /** The check for concepts assessed by exact endgame play-outs. */
 function KpkCheckRunner({ concept, learner, sessionId, onDone }: { concept: Concept; learner: Learner; sessionId: string | null; onDone: (passed: boolean | null) => void }) {
   const db = useDb();
@@ -152,7 +140,7 @@ function KpkCheckRunner({ concept, learner, sessionId, onDone }: { concept: Conc
       <div className="check-result" data-testid="check-result" data-passed={result.passed}>
         <p className="kicker">Test: {concept.title}</p>
         <h2>{result.passed ? 'Passed' : 'Not passed yet'}: {result.correct} of {result.total} played out correctly</h2>
-        <p>{result.passed ? 'This concept now counts as demonstrated.' : `It needs ${KPK_CHECK.pass} of ${KPK_CHECK.size}. ${afterFail(learner, concept.id, 'starts')}`}</p>
+        {!result.passed && <p>It needs {KPK_CHECK.pass} of {KPK_CHECK.size}.</p>}
         <div className="actions dock"><button className="primary" data-testid="check-done" onClick={() => onDone(result.passed)}>Continue</button></div>
       </div>
     );
@@ -253,9 +241,7 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
       <div className="check-result" data-testid="check-result" data-passed={result.passed}>
         <p className="kicker">Test: {concept.title}</p>
         <h2>{result.passed ? 'Passed' : 'Not passed yet'}: {result.correct} of {result.total} solved first try</h2>
-        <p>{result.passed
-          ? 'This concept now counts as demonstrated on unseen positions.'
-          : `It needs ${CHECK.pass} of ${CHECK.size}. The missed positions are in your review queue. ${afterFail(learner, concept.id, 'positions')}`}</p>
+        {!result.passed && <p>It needs {CHECK.pass} of {CHECK.size}.</p>}
         <div className="actions dock"><button className="primary" data-testid="check-done" onClick={() => onDone(result.passed)}>Continue</button></div>
       </div>
     );
