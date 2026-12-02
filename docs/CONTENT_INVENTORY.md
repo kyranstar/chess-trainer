@@ -77,6 +77,18 @@ Nothing in this file should be read as "every link was clicked".
   or paraphrased by a language model. Excerpt *selection* was done by the build agent and
   each lesson is flagged `ownerReview: pending` until the owner has read it.
 
+## 3a. The rules of the game (3 topics, ADR-067)
+
+Before the course, for someone who says on the way in that they are new to chess; open to anyone in Learn; no test; not counted among the 29.
+
+| Topic | Lesson (on the device) | Source |
+|---|---|---|
+| `rules.board`<br>The board and the men | `lasker-board-and-men` | Lasker, Part I, "Board and Men", Diagrams 1–2 (book lines 450–550; Diagram 1 shown as the starting position) |
+| `rules.moves`<br>How the pieces move | `lasker-moves-of-the-men` | Lasker, Part I, "The Moves of the Men": Rook, Bishop, Queen, King, Knight, Diagram 2 (lines 558–666) |
+| `rules.pawn-castling`<br>The pawn, and castling | `lasker-pawn-and-castling` | Lasker, Part I, "The Moves of the Men": the Pawn, en passant, promotion, castling, Diagrams 2–4 (lines 672–778) |
+
+All three are reading pages with the book's diagrams and ask nothing: the moves the chapter narrates do not pass the lesson gate (see ADR-067). What is dated in the text and what was left out is listed there. `ownerReview: pending`, as for every lesson.
+
 ## 3. Concept map (29 concepts)
 
 "Week" is the starting order from `docs/PRODUCT.md`, not a deadline. A concept with an

@@ -1,9 +1,13 @@
 /**
  * The way in (ADR-066, owner: "Try first. Let's do a real nice guided tour or something,
- * keeping it concise"). Nobody needs an account to start. A new device gets four short
- * screens, each with one thing to do: the welcome, one real position to solve, how a day
- * goes, and Chess.com for those who play there. Any of them can be left with "Skip", and the
- * tour never comes back.
+ * keeping it concise"). Nobody needs an account to start. A new device gets a few short
+ * screens, each with one thing to do: the welcome, one real position to solve, one question
+ * (how much chess the person has played, ADR-067), how a day goes, and Chess.com for those
+ * who play there. Any of them can be left with "Skip", and the tour never comes back.
+ *
+ * The question decides two things and nothing else: the level the first puzzles are drawn
+ * around, and whether the rules of the game are the first lessons. It is kept with the
+ * person's progress and is not part of the daily count.
  *
  * The tour shows the app; it does not teach chess. Its position is a real puzzle from the
  * pack and says no more than the app's own mate-in-one exercise does; the board and the
@@ -11,7 +15,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { applyUci, fenOf, isCheckmate, isLegalUci, positionFromFen, type Uci } from '../chess/rules';
-import type { TrainerDB } from '../db/db';
+import { setMeta, type TrainerDB } from '../db/db';
+import { LEVEL_START_KEY, LEVEL_STARTS } from '../metrics/metrics';
 import { Board } from '../ui/Board';
 import { probeStorage } from './device';
 import { AppMark, LinkChessCom, Screen } from './Onboarding';
@@ -57,13 +62,20 @@ export function Welcome({ service, error, onTry, onAbout }: { service: AccountSe
   );
 }
 
-function Dots({ step }: { step: 2 | 3 | 4 }) {
+function Dots({ at, of }: { at: number; of: number }) {
   return (
-    <span className="tour-dots" role="img" aria-label={`Step ${step - 1} of 3`}>
-      {[2, 3, 4].map((n) => <span key={n} className={n <= step ? 'is-on' : ''} />)}
+    <span className="tour-dots" role="img" aria-label={`Step ${at} of ${of}`}>
+      {Array.from({ length: of }, (_, i) => <span key={i} className={i < at ? 'is-on' : ''} />)}
     </span>
   );
 }
+
+/** The three answers to "How much chess have you played?", each with what follows from it. */
+const PLAYED = [
+  { id: 'new', start: LEVEL_STARTS.new, name: 'None, or almost none', what: 'The rules come first: the board and how the pieces move.' },
+  { id: 'rules', start: LEVEL_STARTS.rules, name: 'I know how the pieces move', what: 'The first positions are easy ones.' },
+  { id: 'often', start: LEVEL_STARTS.often, name: 'I play often', what: 'The first positions are harder.' },
+] as const;
 
 const PIECE_NAME: Record<string, string> = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
 
@@ -161,28 +173,51 @@ const DAY = [
 /** Screens two to four. `onDone` is called when the tour is finished or left. */
 export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
   const [step, setStep] = useState<2 | 3 | 4>(2);
+  // The question follows the position on the same counted step (the daily count knows four steps; ADR-066).
+  const [asking, setAsking] = useState(false);
+  // Someone new to chess is not asked about Chess.com: the tour ends a screen earlier.
+  const [newToChess, setNewToChess] = useState(false);
   useEffect(() => {
     setTourStep(step);
     // A step starts at its top, wherever the screen before it had been scrolled to.
     window.scrollTo(0, 0);
-  }, [step]);
+  }, [step, asking]);
   /** The heading of a step takes the focus when the step appears. */
   const dayHeading = useRef<HTMLHeadingElement>(null);
+  const askHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (step === 3) dayHeading.current?.focus();
-  }, [step]);
+    if (step === 2 && asking) askHeading.current?.focus();
+  }, [step, asking]);
+  const choose = (p: (typeof PLAYED)[number]) => {
+    void setMeta(db, LEVEL_START_KEY, p.start);
+    setNewToChess(p.id === 'new');
+    setStep(3);
+  };
   const finish = () => {
     setTourStep(4);
     onDone();
   };
   return (
-    <div className="page onboard tour" data-testid="tour-step" data-step={step}>
+    <div className="page onboard tour" data-testid="tour-step" data-step={step} data-asking={step === 2 && asking}>
       <div className="tour-top">
-        <Dots step={step} />
+        <Dots at={step === 2 ? (asking ? 2 : 1) : step} of={newToChess ? 3 : 4} />
         <button className="link quiet-link" data-testid="tour-skip" onClick={onDone}>Skip</button>
       </div>
-      <div className="tour-body" key={step}>
-        {step === 2 && <Position onNext={() => setStep(3)} />}
+      <div className="tour-body" key={`${step}${asking ? 'q' : ''}`}>
+        {step === 2 && !asking && <Position onNext={() => setAsking(true)} />}
+        {step === 2 && asking && (
+          <>
+            <h1 ref={askHeading} tabIndex={-1}>How much chess have you played?</h1>
+            <div className="tour-choices">
+              {PLAYED.map((p) => (
+                <button key={p.id} className="tour-choice" data-testid={`tour-played-${p.id}`} onClick={() => choose(p)}>
+                  <strong>{p.name}</strong><span className="muted">{p.what}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {step === 3 && (
           <>
             <h1 ref={dayHeading} tabIndex={-1}>Ten minutes a day</h1>
@@ -192,7 +227,7 @@ export function Tour({ db, onDone }: { db: TrainerDB; onDone: () => void }) {
               ))}
             </ol>
             <p className="lede">What you miss comes back until it sticks.</p>
-            <div className="tour-actions"><button className="primary big" data-testid="tour-continue" onClick={() => setStep(4)}>Continue</button></div>
+            <div className="tour-actions"><button className="primary big" data-testid="tour-continue" onClick={() => (newToChess ? finish() : setStep(4))}>Continue</button></div>
           </>
         )}
         {step === 4 && <LinkChessCom db={db} onDone={finish} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Positions from your games are added to practice." />}

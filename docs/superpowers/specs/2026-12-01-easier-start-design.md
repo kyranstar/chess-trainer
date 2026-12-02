@@ -74,8 +74,11 @@ Chosen: 2 as the default for everyone new, and 1 on top of it, as one screen of 
 When the Test part's minutes are used up, the answer on screen is followed by one more position instead of the summary: drawn by `stretchAim` from the topic the mixed test would ask next, with "Last one, harder" in the bar and a clock that does not say the time is up. It can be skipped like any puzzle. It is recorded as any new puzzle in the test part is.
 
 ### The rules, for someone new to chess (second slice)
-- The tour asks once, after its position: "How much chess have you played?" with three answers. Each says what follows.
-- A topic can have an `audience`. The rules topic (`rules.pieces`, Lasker's Part I in his words) is planned by the day's session only for someone who answered that they are new to chess; anyone can open it in Learn. It has no test of its own and is not counted in "N of 29".
+- The tour asks once, after its position: "How much chess have you played?" Three answers, each saying what follows: "None, or almost none" (the rules come first; 500), "I know how the pieces move" (800), "I play often" (1200). It shares the tour's second counted step, so the daily count and the server rules are unchanged. Someone new to chess is not asked about Chess.com.
+- A topic can have an `audience`. Three topics come before the course, each one lesson from Part I of Lasker's book: the board and the men; how the pieces move; the pawn, and castling. The day's session plans them only for someone who answered "none"; anyone can open them in Learn (first group for that person, last for everyone else). No test; not counted in "N of 29".
+- A day of the rules is the lesson and nothing else: practice and test read "after the rules". When a lesson is read the next can follow at once or the day ends. After the third the course begins, at 500.
+- The lessons ask nothing. Approaches weighed: (1) ask the moves the chapter narrates: only two pass the lesson gate, and both follow a list of several legal squares, so the question would be a guess that records a miss; (2) a free board to move the men about on: an exercise of the app's own, not the book's, and not built; (3) reading pages with the book's diagrams: chosen.
+- The text is 1918's and says so. What is dated ("the object of the game is to capture the opposing King") is listed in ADR-067 and left as printed.
 
 ## Not changed
 The pack, review, what is recorded for an attempt, every Progress definition, the prerequisite graph. The share solved under "Fresh puzzles" will move with the difficulty, as it does with the level, and now includes one harder position a session.

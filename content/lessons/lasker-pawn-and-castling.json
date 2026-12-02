@@ -1,0 +1,144 @@
+{
+  "id": "lasker-pawn-and-castling",
+  "conceptId": "rules.pawn-castling",
+  "sourceId": "lasker-chess-and-checkers-1918",
+  "title": "The moves of the men: the Pawn; castling",
+  "locator": "Part I, chapter “The Rules of the Game”, section “The Moves of the Men” (The Pawn; Castling), Diagrams 2–4",
+  "revision": 1,
+  "estMinutes": 6,
+  "steps": [
+    {
+      "type": "board",
+      "fen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "diagram": 2,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "It remains to describe the move of the Pawn, the only man who captures in a different way from that in which he moves. The Pawn moves FORWARD ONLY in the file in which he stands, and only one square at a time with the exception of his first move on which he may advance two squares. Thus, in Diagram 2, the white Pawn may move only to h5 while the black Pawn may move to either g6 or g5."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "diagram": 2,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The Pawn may capture only diagonally, only forward and only one square at a time. The privilege of taking a double step on the first move does not extend to the capture. Thus in Diagram 2, the white Pawn could capture only a black man on g5, the black Pawn only a man on either f6 or h6, but not on e5. If a man stood on h5, the Pawn h4 would be blocked. Likewise would the Pawn on g7 be blocked by a man on g6."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "There is one peculiar rule to be remembered in connection with the move of the Pawn. If a Pawn uses his privilege of making a double step to avoid capture by a hostile Pawn he can be put back one square and captured just the same."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/5N2/3q4/6pP/2b1R3/6k1/8/2K5 w - g6 0 2",
+      "diagram": 2,
+      "diagramFen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "afterDiagramMoves": [
+        "h5",
+        "g5"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "For instance, in Diagram 2, if the white Pawn stood on h5 and Black moved his Pawn to g5, White could put Black's Pawn back to g6 and capture him with his Pawn."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/5N2/3q2P1/8/2b1R3/6k1/8/2K5 b - - 0 2",
+      "diagram": 2,
+      "diagramFen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "afterDiagramMoves": [
+        "h5",
+        "g5",
+        "hxg6"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "This way of capturing is called taking \"en passant\" (French for \"in passing\") and can be done only by a Pawn, never by a piece."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Lastly must be mentioned the power of the Pawn to become transformed into a piece. This is done automatically whenever a Pawn reaches the extreme opposite side of the board. That is, the player must remove the Pawn from the board and put any piece on his place except a King. Thus it can happen that a player may play with three or more Rooks, Bishops, Knights or Queens. As the Queen is the strongest Piece the Pawns are practically always exchanged for Queens and for this reason the process of the exchange is called \"queening.\"",
+        "Although a Pawn has comparatively little value as measured by his mobility--his range of movement--he is really a very valuable man because of the possibility of his eventually queening."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r3k2r/ppp1qppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPPQ1PPP/R3K2R w KQkq - 0 1",
+      "diagram": 3,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Only once in a game is a player allowed to move more than one piece at a time. This one move is called \"castling\" and is made by the King together with one of the Rooks. In castling the King moves two squares toward the Rook and the Rook is placed on the square over which the King has passed. In the position of Diagram 3 both players may castle either side."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r3k2r/ppp1qppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPPQ1PPP/R4RK1 b kq - 1 1",
+      "diagram": 3,
+      "diagramFen": "r3k2r/ppp1qppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPPQ1PPP/R3K2R w KQkq - 0 1",
+      "afterDiagramMoves": [
+        "O-O"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "White, in \"castling King's side\" would place his King on g1 and the King's Rook on f1; in \"castling Queen's side\" the King would leap to c1 while the Queen's Rook would take his stand on d1."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "r4rk1/ppp1qppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPPQ1PPP/R3K2R w KQ - 1 2",
+      "diagram": 3,
+      "diagramFen": "r3k2r/ppp1qppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPPQ1PPP/R3K2R b KQkq - 0 1",
+      "afterDiagramMoves": [
+        "O-O"
+      ],
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Likewise Black would castle by either playing the King to g8 and the Rook from h8 to f8, or the King to c8 and the Rook to a8 to d8."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "rn2k2r/pp3ppp/2p5/3pP3/1B3P2/4nN2/PPP3PP/R3K2R w - - 0 1",
+      "diagram": 4,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "Castling is permitted only when neither King nor Rook concerned has previously moved, when none of the squares between the King and the Rook are obstructed and when none of the three squares involved in the King's move are controlled by an adverse man. Thus if in check (see page 17) the player may not castle. In Diagram 4, neither White nor Black may castle."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

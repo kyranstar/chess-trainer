@@ -13,9 +13,9 @@ import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
 import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db';
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
-import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, REFRESH_AFTER_DAYS } from '../learn/curriculum';
+import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn, REFRESH_AFTER_DAYS } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, completeBlock, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, completeBlock, pickTestConcept, planPlaySession, planSession, RULES_FIRST, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -67,7 +67,7 @@ function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { se
             {b.notice && <p className="sheet-notice" data-testid={`notice-${b.kind}`}>{b.notice}</p>}
           </div>
           <span className="sheet-time">
-            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
+            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : b.reason === RULES_FIRST ? 'after the rules' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
           </span>
         </li>
       ))}
@@ -388,6 +388,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // last position (the owner's test of 1 December stood under "time is up" in a one-minute block; ADR-067).
   const reading = block.kind === 'learn' || !!activeCheck || stretch;
   const learnStatus = block.kind === 'learn' && concept ? learner.statuses.find((s) => s.concept.id === concept.id) : null;
+  // On a day of the rules: the rules lesson that follows the one on screen, if any is left.
+  const nextRules = block.kind === 'learn' && concept?.audience ? (() => { const n = nextToLearn(learner.statuses, { online: true, newToChess: true }).pick; return n?.concept.audience ? n : null; })() : null;
   // Practice and test blocks: questions from the learner's own games alternate with puzzles.
   // In practice the answer is followed by the engine's line; in the test nothing is announced.
   const nextTestItem = () => {
@@ -468,13 +470,25 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {block.kind === 'learn' && concept && (
         <>
           {block.notice && <p className="note">{block.notice}</p>}
-          {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && !learnStatus.again && (
+          {learnStatus && learnStatus.stage === 'taught' && concept.audience && (
+            // A rules lesson is read (ADR-067): the next one can follow at once, or the day ends here. No practice follows on a day of the rules.
+            <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
+              <p><strong>Lesson read.</strong>{nextRules ? '' : ' That is all of the rules. Positions to solve begin with the next training.'}</p>
+              <div className="actions">
+                {nextRules && <button data-testid="learn-enough" disabled={!armed} onClick={() => void finish()}>Enough for today</button>}
+                {nextRules
+                  ? <button className="primary" data-testid="learn-next-lesson" disabled={!armed} onClick={() => { learnShown.current = false; void updateSession(db, session.id, (x) => ({ ...x, updatedAt: Date.now(), blocks: x.blocks.map((b, j) => (j === idx ? { ...b, conceptId: nextRules.concept.id } : b)) })); }}>Next: {nextRules.concept.title}</button>
+                  : <button className="primary" data-testid="learn-continue" disabled={!armed} onClick={() => void finish()}>Finish</button>}
+              </div>
+            </div>
+          )}
+          {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && !learnStatus.again && !concept.audience && (
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
               <p><strong>{learnStatus.stage === 'demonstrated' ? 'Already demonstrated.' : 'Lesson studied.'}</strong>{learnStatus.assessable && learnStatus.stage === 'taught' ? ' Its test comes on a later day.' : ''}</p>
               <div className="actions"><button className="primary" data-testid="learn-continue" disabled={!armed} onClick={() => void finish()}>Continue to practice</button></div>
             </div>
           )}
-          <ConceptStudy concept={concept} learner={learner} sessionId={session.id} embedded />
+          <ConceptStudy key={concept.id} concept={concept} learner={learner} sessionId={session.id} embedded />
         </>
       )}
 

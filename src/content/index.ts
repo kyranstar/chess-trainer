@@ -10,7 +10,8 @@ const lessonModules = import.meta.glob<Lesson>('../../content/lessons/*.json', {
 export const CONCEPTS: Concept[] = (conceptsJson.concepts as unknown as Concept[]).slice().sort((a, b) => a.order - b.order);
 export const CONCEPT_BY_ID = new Map(CONCEPTS.map((c) => [c.id, c]));
 /** The topics of the course itself: every topic but those written for one audience (the rules, for someone new to chess). */
-export const COURSE_SIZE = CONCEPTS.filter((c) => !c.audience).length;
+export const COURSE: Concept[] = CONCEPTS.filter((c) => !c.audience);
+export const COURSE_SIZE = COURSE.length;
 export const LESSONS: Lesson[] = Object.values(lessonModules);
 export const LESSON_BY_ID = new Map(LESSONS.map((l) => [l.id, l]));
 export const SOURCES = sourcesJson.sources as unknown as Source[];

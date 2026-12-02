@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CONCEPTS } from '../content';
+import { CONCEPTS, COURSE } from '../content';
 import type { LessonEvent } from '../db/types';
 import { conceptStatuses } from '../learn/curriculum';
 import type { SessionRecord } from '../db/types';
-import { activeBlock, BLOCK_MINUTES, completeBlock, currentSession, localDate, planPlaySession, planSession, PLANNER_VERSION, pickTestConcept, spend, suggestSessionKind } from './session';
+import { activeBlock, BLOCK_MINUTES, completeBlock, currentSession, localDate, planPlaySession, planSession, PLANNER_VERSION, pickTestConcept, RULES_FIRST, spend, suggestSessionKind } from './session';
 
 const T0 = new Date(2026, 10, 10, 9, 0, 0).getTime();
 let k = 0;
@@ -62,7 +62,7 @@ describe('session plan', () => {
   it('offline: defers a link-only concept honestly and teaches an offline lesson instead', () => {
     // The first seven concepts have lessons on the device. Once they are done, the next one
     // ("Defending against threats") only has linked lessons.
-    const done = CONCEPTS.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
+    const done = COURSE.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
     expect(plan([], { online: false }).blocks[1]!.conceptId).toBe('safety.hanging-pieces'); // nothing deferred at the start
     expect(plan([], { online: false }).blocks[1]!.notice).toBeNull();
     const s = plan(done, { online: false });
@@ -81,6 +81,23 @@ describe('session plan', () => {
     expect(learn.notice).toBe('Its test was not passed: the lesson once more, then the test on a later day.');
     // Practice follows the topic of the day's lesson only where it has puzzles; the opposition is played out, so practice is on something else.
     expect(s.blocks[2]!.conceptId).not.toBe(id);
+  });
+
+  it('a day of the rules for someone new to chess: the lesson has the whole day and no position is asked (ADR-067)', () => {
+    const s = plan([], { newToChess: true, dueCount: 0, budgetMin: 10 });
+    const [review, learn, apply, test] = s.blocks;
+    expect(review!.status).toBe('skipped');
+    expect(learn!.conceptId).toBe('rules.board');
+    expect(learn!.budgetSec).toBe(600);
+    expect(apply).toMatchObject({ status: 'skipped', budgetSec: 0, conceptId: null, reason: RULES_FIRST });
+    expect(test).toMatchObject({ status: 'skipped', budgetSec: 0, reason: RULES_FIRST });
+    // The rules read: an ordinary day, beginning with the first lesson of the course.
+    const read = ['rules.board', 'rules.moves', 'rules.pawn-castling'].map((id) => ev(id, 'local-completed'));
+    const next = plan(read, { newToChess: true, dueCount: 0, budgetMin: 10 });
+    expect(next.blocks.map((b) => b.status)).toEqual(['skipped', 'pending', 'pending', 'pending']);
+    expect(next.blocks[1]!.conceptId).toBe('safety.hanging-pieces');
+    // Someone who did not say so is never given a day of the rules.
+    expect(plan([], { dueCount: 0 }).blocks[1]!.conceptId).toBe('safety.hanging-pieces');
   });
 
   it('offline with no local lesson available: no fake lesson, the time goes to practice', () => {

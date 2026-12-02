@@ -72,8 +72,11 @@ test('a whole study session under churn: apply (own-game question, puzzle), test
 
   // Test: the check for yesterday's lesson comes first.
   await expect(run).toHaveAttribute('data-block', 'test');
+  // The test is named and waits to be begun (ADR-067); it holds under churn like any other screen.
   await expect(page.getByTestId('test-intro')).toBeVisible();
-  await still(page, 'test intro');
+  await watch(page);
+  await everything(page, 1500);
+  await expect(page.getByTestId('test-intro')).toBeVisible();
   await page.getByTestId('test-start').click();
   await expect(page.getByTestId('run-note')).toHaveText('Test 1 of 5');
   for (let i = 0; i < 2; i++) {

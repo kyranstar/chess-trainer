@@ -6,7 +6,7 @@ import type { TrainerDB } from '../db/db';
 import { packStatus, type PackStatus } from '../db/pack';
 import type { Attempt, GameJournalEntry, LessonEvent, ReviewState, SessionRecord } from '../db/types';
 import { conceptStatuses, type ConceptStatus } from '../learn/curriculum';
-import { estimateLevel, LEVEL_STARTS, startLevel } from '../metrics/metrics';
+import { estimateLevel, LEVEL_START_KEY, LEVEL_STARTS, startLevel } from '../metrics/metrics';
 import type { Puzzle } from '../puzzles/types';
 import { dueItems } from '../schedule/review';
 import { currentSession, localDate } from '../schedule/session';
@@ -18,9 +18,6 @@ export function useDb(): TrainerDB {
   if (!db) throw new Error('Database context missing');
   return db;
 }
-
-/** The setting that holds the level a person chose to start from; it travels with the account. */
-export const LEVEL_START_KEY = 'level.start';
 
 export interface Learner {
   ready: boolean;

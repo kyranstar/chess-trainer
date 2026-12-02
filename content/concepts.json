@@ -1,7 +1,74 @@
 {
  "schema": 1,
- "revision": 6,
+ "revision": 7,
  "concepts": [
+  {
+   "id": "rules.board",
+   "title": "The board and the men",
+   "area": "The rules",
+   "order": -2,
+   "week": null,
+   "prereqs": [],
+   "descriptionTheme": null,
+   "themes": [],
+   "localLessons": [
+    "lasker-board-and-men"
+   ],
+   "links": [],
+   "assessment": {
+    "kind": "none-yet",
+    "reason": "There is no test of the rules of the game in the app."
+   },
+   "stepsMethod": null,
+   "revision": 1,
+   "audience": "new-to-chess"
+  },
+  {
+   "id": "rules.moves",
+   "title": "How the pieces move",
+   "area": "The rules",
+   "order": -1,
+   "week": null,
+   "prereqs": [
+    "rules.board"
+   ],
+   "descriptionTheme": null,
+   "themes": [],
+   "localLessons": [
+    "lasker-moves-of-the-men"
+   ],
+   "links": [],
+   "assessment": {
+    "kind": "none-yet",
+    "reason": "There is no test of the rules of the game in the app."
+   },
+   "stepsMethod": null,
+   "revision": 1,
+   "audience": "new-to-chess"
+  },
+  {
+   "id": "rules.pawn-castling",
+   "title": "The pawn, and castling",
+   "area": "The rules",
+   "order": 0,
+   "week": null,
+   "prereqs": [
+    "rules.moves"
+   ],
+   "descriptionTheme": null,
+   "themes": [],
+   "localLessons": [
+    "lasker-pawn-and-castling"
+   ],
+   "links": [],
+   "assessment": {
+    "kind": "none-yet",
+    "reason": "There is no test of the rules of the game in the app."
+   },
+   "stepsMethod": null,
+   "revision": 1,
+   "audience": "new-to-chess"
+  },
   {
    "id": "safety.hanging-pieces",
    "title": "Hanging pieces",

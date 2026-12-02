@@ -20,6 +20,8 @@ export const PLANNER_VERSION = 'planner-v3';
 export const BLOCK_MINUTES: Record<StudyBlockKind, number> = { review: 4, learn: 6, apply: 16, test: 4 };
 export const PLAY_MINUTES = { review: 5, play: 25, reflect: 5 };
 export const SESSION_LENGTHS = [10, 20, 30, 45, 60] as const;
+/** Why a day of the rules has no practice and no test. */
+export const RULES_FIRST = 'Positions to solve begin once the rules are read.';
 const ORDER: StudyBlockKind[] = ['review', 'learn', 'apply', 'test'];
 
 export function localDate(ts: number): string {
@@ -125,6 +127,15 @@ export function planSession(input: PlanInput): SessionRecord {
 
   const test = block('test', { budgetSec: b.test, reason: 'Unseen positions across concepts, no hints. This is what the accuracy numbers on Progress are built from.' });
   apply.budgetSec = b.apply;
+
+  // A day of the rules (ADR-067): until someone new to chess has read how the men move, the
+  // day is the lesson and nothing else. No position is asked of a person who has not been
+  // told the moves; the lessons that follow can be read on the same day (see the learn block).
+  if (pick?.concept.audience === 'new-to-chess') {
+    learn.budgetSec = b.learn + b.apply + b.test;
+    learn.reason = 'The rules of the game come first.';
+    for (const later of [apply, test]) Object.assign(later, { budgetSec: 0, status: 'skipped', conceptId: null, reason: RULES_FIRST });
+  }
 
   return {
     id: input.id,

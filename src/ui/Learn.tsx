@@ -37,7 +37,10 @@ export function evidenceText(s: ConceptStatus): string {
 
 export function LearnHome({ learner }: { learner: Learner }) {
   const online = useOnline();
-  const areas = [...new Set(CONCEPTS.map((c) => c.area))];
+  // The rules of the game are the first group for someone who said they are new to chess, and the last for everyone else (ADR-067).
+  const forAll = (area: string) => CONCEPTS.some((c) => c.area === area && !c.audience);
+  const all = [...new Set(CONCEPTS.map((c) => c.area))];
+  const areas = learner.newToChess ? all : [...all.filter(forAll), ...all.filter((a) => !forAll(a))];
   // The same choice the daily session makes, so "next" means one thing in the app.
   const next = nextToLearn(learner.statuses, { online, newToChess: learner.newToChess }).pick;
   return (
@@ -92,7 +95,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
   // In a session the lesson stored on the device opens at once: the learner tapped "start
   // training", not "choose how to study". Leaving the lesson shows the other ways.
   const [mode, setMode] = useState<{ kind: 'overview' } | { kind: 'lesson'; id: string } | { kind: 'check' }>(() =>
-    embedded && concept.localLessons.length > 0 && status.stage !== 'taught' && status.stage !== 'demonstrated' ? { kind: 'lesson', id: concept.localLessons[0]! } : { kind: 'overview' });
+    embedded && concept.localLessons.length > 0 && (status.again || (status.stage !== 'taught' && status.stage !== 'demonstrated')) ? { kind: 'lesson', id: concept.localLessons[0]! } : { kind: 'overview' });
   const [opened, setOpened] = useState<string | null>(null);
   const openedBefore = learner.events.some((e) => e.conceptId === concept.id && e.type === 'link-opened');
   const def = concept.descriptionTheme ? THEMES[concept.descriptionTheme] : undefined;

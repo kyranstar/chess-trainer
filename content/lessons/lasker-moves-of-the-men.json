@@ -1,0 +1,97 @@
+{
+  "id": "lasker-moves-of-the-men",
+  "conceptId": "rules.moves",
+  "sourceId": "lasker-chess-and-checkers-1918",
+  "title": "The moves of the men: Rook, Bishop, Queen, King, Knight",
+  "locator": "Part I, chapter “The Rules of the Game”, section “The Moves of the Men” (The Rook; The Bishop; The Queen; The King; The Knight), Diagram 2",
+  "revision": 1,
+  "estMinutes": 8,
+  "steps": [
+    {
+      "type": "text",
+      "paragraphs": [
+        "Each of the six kinds of men moves in a different way. To remember the six varieties of moves naturally requires a little more effort than to remember just the one way of moving as in most other board games. But it takes only very little practice to become familiar with the various moves of the Chessmen and it is soon revealed to the learner that the variety of the moves enables a surprising depth and wealth of combinations which give keener and greater pleasure to this game than to any other."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "diagram": 2,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The Rook may move forward, backward or sideways in a straight line along a path not obstructed by a man of the same color. In other words, he may move to any square of the rank or file on which he stands unless another man of his own color is in the way. If there is a hostile man in the way he may capture him by occupying his square and removing him from the board.",
+        "In Diagram 2, for instance, the Rook could move to e5, e6, e7, e8, e3, e2, e1, f4, g4, d4 and c4. In making the latter move he would capture the black Bishop. The Rook may not go to h4 because a man of his own color stands there nor may he go to b4 or e4 because he is not allowed to jump over the Bishop. He could, of course, move to either of these squares on his next move after capturing the Bishop."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "diagram": 2,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The Bishop moves along an oblique line, that is, he may move to any square of the diagonals on which he stands unless--as in the case of the Rook--his way is obstructed by a man of his own color. If there is a hostile man in the way he may capture him. In Diagram 2, therefore, the Bishop may move to a2, b3, d5, e6 or, by capturing the Knight, to f7.",
+        "He may not move, however, to g8, until his next move after capturing the Knight."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "As the Bishop is confined to squares of the same color as the one on which he stood at the beginning of the game he has access only to thirty-two squares of the board, and from this it is evident that the Rook to whom all squares of the board are accessible is a stronger man."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The Queen has the power of both Rook and Bishop having the choice of moving to any square of the rank, file or diagonal on which she stands as long as her path is clear.",
+        "Like the Rook and Bishop she has the power of capturing a hostile man by occupying his square.",
+        "The Queen is by far the most powerful of the pieces. Later it will be seen that ordinarily her strength is about equal to the strength of two Rooks."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "diagram": 2,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The King, like the Queen, moves and captures in any direction, but he is much less powerful because he may move only one square at a time. Nevertheless, he is the most important man, for, as said at the beginning, the object of each side is the capture of the opposing King.",
+        "To save the King from untimely death there is a rule that the King may not move into any square which is in the direct range of any man of his enemy. Thus, in Diagram 2 the black King may move to f2, g2, h2, f3 and h3, but he may not move to f4 or g4 nor may he capture the Pawn on h4, for on any of these squares he could be captured by the white Rook.",
+        "The white King in Diagram 2 has only three squares to which he may go, namely, b1, b2 and c2, as the squares d1 and d2, though being in his range, are commanded by the black Queen."
+      ]
+    },
+    {
+      "type": "board",
+      "fen": "8/5Np1/3q4/8/2b1R2P/6k1/8/2K5 w - - 0 1",
+      "diagram": 2,
+      "orientation": "white"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The Knight moves neither in rank nor file nor diagonal and, therefore, usually offers a little more difficulty to the beginner than the other pieces. The Knight's move is perhaps best described as a leap to the next but one square of different color.",
+        "It may be helpful to consider the Knight's move when completed as having described a letter \"L\" composed of four squares, three in one direction and one at right angles to them.",
+        "For instance, in Diagram 2 the Knight may move to d8, d6, e5, g5, h6 and h8. In moving to d6 he would capture the Queen."
+      ]
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "His move would be in no way obstructed if some of his own or his adversary's men were occupying the squares next to the one on which he stands. This enables the Knight as the only one of the pieces to move at the beginning of the game before any Pawn move has been made.",
+        "The strength of the Knight is ordinarily regarded as about equal to that of the Bishop. The latter's range is larger but the Knight has the advantage of being able to reach any square of the board regardless of color."
+      ]
+    }
+  ],
+  "review": {
+    "textCheck": "verbatim-from-source (pipeline/trainer_pipeline/lessons.py)",
+    "moveCheck": "legal + engine evidence in content/verification/lessons.json",
+    "ownerReview": "pending"
+  }
+}

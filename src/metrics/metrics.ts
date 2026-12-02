@@ -133,6 +133,8 @@ export const LEVEL_PRIOR = 1200;
 export const LEVEL_NEW = 800;
 /** Histories that begin before this keep LEVEL_PRIOR: a level already worked out is never moved by a new rule. */
 export const LOW_START_FROM = Date.UTC(2026, 11, 2);
+/** The setting that holds the level a person chose to start from; it travels with the account. */
+export const LEVEL_START_KEY = 'level.start';
 /** The starts a person can choose on the way in ("How much chess have you played?"). */
 export const LEVEL_STARTS = { new: 500, rules: LEVEL_NEW, often: LEVEL_PRIOR } as const;
 

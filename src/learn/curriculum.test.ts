@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONCEPTS } from '../content';
+import { CONCEPTS, COURSE } from '../content';
 import type { Attempt, LessonEvent } from '../db/types';
 import { CHECK, checkBand, checkForSession, checkRubric, checkTarget, conceptStatuses, gradeCheck, needsRefresh, nextToLearn, REFRESH_AFTER_DAYS } from './curriculum';
 
@@ -115,7 +115,7 @@ describe('next concept to learn', () => {
   });
 
   it('offline, skips link-only concepts, says so, and offers a local lesson instead', () => {
-    const events = CONCEPTS.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
+    const events = COURSE.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
     const r = nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: false });
     expect(r.deferred?.concept.id).toBe('defense.basics'); // link-only, first in order
     expect(r.pick?.concept.id).toBe('conversion.trade-when-ahead'); // has a local lesson
@@ -189,6 +189,42 @@ describe('a check that was not passed brings its lesson back (ADR-067)', () => {
     const passed = conceptStatuses(CONCEPTS, [read, failed, ev(id, 'check-passed', day(4)), ev(id, 'check-failed', day(4 + REFRESH_AFTER_DAYS))], []);
     expect(get(passed, id).again).toBe(false);
     expect(DAY).toBeGreaterThan(0);
+  });
+});
+
+describe('the rules of the game, for someone new to chess (ADR-067)', () => {
+  const RULES = ['rules.board', 'rules.moves', 'rules.pawn-castling'];
+  it('are topics with an audience, on the device, with no test, before the course', () => {
+    const rules = CONCEPTS.filter((c) => c.audience === 'new-to-chess');
+    expect(rules.map((c) => c.id)).toEqual(RULES);
+    for (const c of rules) {
+      expect(c.localLessons).toHaveLength(1);
+      expect(c.assessment.kind).toBe('none-yet');
+      expect(c.order).toBeLessThan(COURSE[0]!.order);
+    }
+    expect(COURSE).toHaveLength(29);
+  });
+
+  it('are planned only for a person who said they are new, one after the other, and then the course begins', () => {
+    const none = conceptStatuses(CONCEPTS, [], []);
+    expect(nextToLearn(none, { online: false }).pick?.concept.id).toBe('safety.hanging-pieces');
+    expect(nextToLearn(none, { online: false, newToChess: false }).pick?.concept.id).toBe('safety.hanging-pieces');
+    const read: LessonEvent[] = [];
+    for (const id of RULES) {
+      expect(nextToLearn(conceptStatuses(CONCEPTS, read, []), { online: false, newToChess: true }).pick?.concept.id).toBe(id);
+      read.push(ev(id, 'local-completed'));
+    }
+    expect(nextToLearn(conceptStatuses(CONCEPTS, read, []), { online: false, newToChess: true }).pick?.concept.id).toBe('safety.hanging-pieces');
+  });
+
+  it('having read them is enough: they have no test, are never "test due" and never come back as "lesson again"', () => {
+    const ss = conceptStatuses(CONCEPTS, [ev('rules.board', 'local-completed', T0 - 5 * 86_400_000)], []);
+    const s = get(ss, 'rules.board');
+    expect(s.stage).toBe('taught');
+    expect(s.assessable).toBe(false);
+    expect(s.again).toBe(false);
+    expect(checkForSession(ss, T0)).toBeNull();
+    expect(get(ss, 'rules.moves').prereqsMet).toBe(true);
   });
 });
 
@@ -267,7 +303,7 @@ describe('when a check is given inside a session', () => {
 
 describe('lessons stored on the phone come first', () => {
   it('online too: a concept with only linked lessons does not hold up the on-device lessons behind it', () => {
-    const events = CONCEPTS.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
+    const events = COURSE.slice(0, 7).map((c) => ev(c.id, 'check-passed'));
     const r = nextToLearn(conceptStatuses(CONCEPTS, events, []), { online: true });
     expect(r.pick?.offlineLesson).toBe(true);
     expect(r.pick?.concept.id).toBe('conversion.trade-when-ahead');

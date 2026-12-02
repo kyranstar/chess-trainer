@@ -143,9 +143,10 @@ test('a test that was not passed: what was missed is shown, it can be tried agai
   const run = page.getByTestId('session-run');
   await skipTo(page, 'learn');
   await expect(run).toHaveAttribute('data-block', 'learn');
-  // The lesson is offered, not "Lesson studied".
+  // The lesson is open, under the reason it is back; not "Lesson studied".
   await expect(page.getByTestId('learn-complete')).toHaveCount(0);
-  await expect(page.getByTestId('start-lesson').first()).toBeVisible();
+  await expect(run).toContainText('Its test was not passed');
+  await expect(page.getByTestId('lesson')).toBeVisible();
   await skipTo(page, 'test');
   await expect(page.getByTestId('test-intro')).toHaveCount(0);
   await expect(page.locator('[data-testid=puzzle],[data-testid=sense-drill]')).toBeVisible();

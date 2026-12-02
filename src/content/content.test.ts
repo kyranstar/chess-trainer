@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyUci, fenOf, positionFromFen } from '../chess/rules';
-import { CONCEPT_BY_ID, CONCEPTS, lessonAlternatives, LESSONS, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from './index';
+import { CONCEPT_BY_ID, CONCEPTS, COURSE, lessonAlternatives, LESSONS, LINK_PROVIDERS, SOURCE_BY_ID, THEMES } from './index';
 
 describe('curated content', () => {
   it('has a concept catalogue with unique ids and resolvable prerequisites', () => {
@@ -89,7 +89,7 @@ describe('curated content', () => {
   });
 
   it('the first concepts of the curriculum can be studied with no connection', () => {
-    const early = CONCEPTS.slice(0, 7);
+    const early = COURSE.slice(0, 7);
     expect(early.filter((c) => c.localLessons.length === 0).map((c) => c.id)).toEqual([]);
     expect(CONCEPTS.filter((c) => c.localLessons.length > 0).length).toBeGreaterThanOrEqual(13);
   });

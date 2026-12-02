@@ -45,6 +45,7 @@ async function tourToToday(page: Page) {
   await playMove(page.getByTestId('tour-step'), 'e2e8');
   await expect(page.getByTestId('tour-solved')).toBeVisible();
   await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-rules').click();
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('chesscom-skip').click();
   await openApp(page, '#/today');
@@ -98,6 +99,13 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   await playMove(step, 'e2e8');
   await expect(page.getByTestId('tour-solved')).toHaveText('Checkmate.');
   await page.getByTestId('tour-continue').click();
+  // One question, three answers, each with what follows from it (ADR-067).
+  await expect(step).toHaveAttribute('data-asking', 'true');
+  await expect(step).toContainText('How much chess have you played?');
+  await expect(page.getByTestId('tour-played-new')).toContainText('The rules come first');
+  await expect(page.getByTestId('tour-played-often')).toBeVisible();
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  await page.getByTestId('tour-played-rules').click();
   await expect(step).toHaveAttribute('data-step', '3');
   await expect(step).toContainText('Learn');
   await expect(step).toContainText('Practise');
@@ -117,6 +125,92 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   await expect(page.getByTestId('welcome')).toHaveCount(0);
 });
 
+test('someone new to chess: the tour asks once, the rules are the first lessons, and no position is asked until they are read (ADR-067)', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  // The mate in one is no task for someone who does not know the moves: the answer can be shown at once.
+  await page.getByTestId('tour-show').click();
+  await expect(page.getByTestId('tour-solved')).toBeVisible();
+  await page.getByTestId('tour-continue').click();
+  const step = page.getByTestId('tour-step');
+  await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 2 of 4');
+  await page.getByTestId('tour-played-new').click();
+  await expect(step).toHaveAttribute('data-step', '3');
+  await expect(step.locator('.tour-dots')).toHaveAttribute('aria-label', 'Step 3 of 3');
+  // Chess.com is not asked of someone who has not played: the tour ends here.
+  await page.getByTestId('tour-continue').click();
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('block-learn')).toContainText('The board and the men');
+  await expect(page.getByTestId('block-apply')).toContainText('after the rules');
+  await expect(page.getByTestId('block-test')).toContainText('after the rules');
+  expect(await overflowX(page)).toBeLessThanOrEqual(0);
+  // Learn opens on the rules.
+  await page.goto('./#/learn');
+  await expect(page.locator('.concept-group h2').first()).toHaveText('The rules');
+  await expect(page.getByTestId('learn-next')).toBeVisible();
+  await expect(page.locator('.up-next')).toContainText('The board and the men');
+  await expect(page.getByTestId('learn-counts')).toContainText('of 29 learned');
+
+  // The day: the lesson, in the book's words, page by page.
+  await page.goto('./#/today');
+  await page.getByTestId('start-session').click();
+  const run = page.getByTestId('session-run');
+  await expect(run).toHaveAttribute('data-block', 'learn');
+  const lesson = page.getByTestId('lesson');
+  await expect(lesson).toContainText('The game of Chess is played by two armies');
+  const readToEnd = async () => {
+    for (let i = 0; i < 40 && !(await page.getByTestId('learn-complete').isVisible()); i++) {
+      await page.getByTestId('lesson-next').click({ timeout: 5_000 }).catch(() => {});
+      await page.waitForTimeout(450);
+    }
+    await expect(page.getByTestId('learn-complete')).toBeVisible();
+  };
+  await readToEnd();
+  // The next rules lesson can follow at once.
+  await expect(page.getByTestId('learn-next-lesson')).toHaveText('Next: How the pieces move');
+  await page.getByTestId('learn-next-lesson').click();
+  await expect(page.getByTestId('learn-complete')).toHaveCount(0);
+  await expect(lesson).toContainText('Each of the six kinds of men moves in a different way');
+  await readToEnd();
+  await expect(page.getByTestId('learn-next-lesson')).toHaveText('Next: The pawn, and castling');
+  // Enough for today: the day ends without a single position asked.
+  await page.getByTestId('learn-enough').click();
+  await expect(page.getByTestId('summary')).toBeVisible();
+  expect(await attemptsOnDevice(page)).toBe(0);
+  await expect(page.getByTestId('block-apply')).toContainText('after the rules');
+  // The first puzzle, when one is asked for, is from the bottom of the pack.
+  await page.goto('./#/learn');
+  await expect(page.locator('.up-next')).toContainText('The pawn, and castling');
+});
+
+test('someone who plays often is not shown the rules and starts on harder positions', async ({ page }) => {
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-often').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('chesscom-skip').click();
+  await openApp(page, '#/today');
+  await expect(page.getByTestId('block-learn')).toContainText('Hanging pieces');
+  await page.goto('./#/learn');
+  // The rules are there for anyone, as the last group.
+  await expect(page.locator('.concept-group h2').first()).not.toHaveText('The rules');
+  await expect(page.locator('.concept-group h2').last()).toHaveText('The rules');
+  await page.goto('./#/practice/run?concept=mate.in-two');
+  const rating = async () => {
+    const id = (await page.getByTestId('puzzle').getAttribute('data-puzzle-id'))!;
+    return page.evaluate(async (pid) => ((await (await fetch('./packs/lichess-core.json')).json()) as { id: string; rating: number }[]).find((p) => p.id === pid)!.rating, id);
+  };
+  await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
+  const first = await rating();
+  // 1200 to start from, 200 under it for the first of a sitting.
+  expect(first).toBeGreaterThanOrEqual(940);
+  expect(first).toBeLessThanOrEqual(1060);
+});
+
 test('the tour links Chess.com for a guest', async ({ page }) => {
   await mockChessCom(page);
   await fakeAccounts(page, SAM);
@@ -124,6 +218,7 @@ test('the tour links Chess.com for a guest', async ({ page }) => {
   await page.getByTestId('tour-try').click();
   await playMove(page.getByTestId('tour-step'), 'e2e8');
   await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-rules').click();
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('chesscom-input').fill('samplays');
   await page.getByTestId('chesscom-check').click();
@@ -146,6 +241,7 @@ test('Skip leaves the tour from any of its screens, for good', async ({ page }) 
     if (screen > 2) {
       await playMove(page.getByTestId('tour-step'), 'e2e8');
       await page.getByTestId('tour-continue').click();
+      await page.getByTestId('tour-played-rules').click();
     }
     if (screen > 3) await page.getByTestId('tour-continue').click();
     await expect(page.getByTestId('tour-step')).toHaveAttribute('data-step', String(screen));
@@ -264,6 +360,7 @@ test('first open with no connection once the app is stored: the tour and its pos
   await playMove(page.getByTestId('tour-step'), 'e2e8');
   await expect(page.getByTestId('tour-solved')).toBeVisible();
   await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-rules').click();
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('chesscom-skip').click();
   await expect(page.getByTestId('today')).toBeVisible();
@@ -1087,6 +1184,9 @@ test('the tour can be gone through with the keyboard alone, and says what happen
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('tour-solved')).toHaveText('Checkmate.');
   await page.getByTestId('tour-continue').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'How much chess have you played?' })).toBeFocused();
+  await page.getByTestId('tour-played-rules').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Ten minutes a day' })).toBeFocused();
   await page.getByTestId('tour-continue').focus();

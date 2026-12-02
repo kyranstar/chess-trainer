@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CONCEPTS } from '../content';
+import { COURSE } from '../content';
 import type { ConceptStatus } from './curriculum';
 import { learnedCount, learnLabel, statusLine } from './labels';
 
 const NOW = Date.UTC(2026, 10, 21);
 const DAY = 86_400_000;
 const base = (over: Partial<ConceptStatus>): ConceptStatus => ({
-  concept: CONCEPTS[0]!, stage: 'new', taughtVia: null, taughtAt: null, demonstratedVia: null, lastCheck: null, prereqsMet: true, unmetPrereqs: [],
+  concept: COURSE[0]!, stage: 'new', taughtVia: null, taughtAt: null, demonstratedVia: null, lastCheck: null, prereqsMet: true, unmetPrereqs: [],
   assessable: true, offlineLesson: true, hasAnyLesson: true, evidence: { n: 0, successes: 0, rate: null, interval: null } as unknown as ConceptStatus['evidence'], evidenceState: 'untested', lastTaughtAt: null, taughtCount: 0, again: false, ...over,
 });
 

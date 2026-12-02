@@ -760,6 +760,10 @@ button.lesson-name { justify-content: flex-start; text-align: left; font-weight:
 .tour-day { list-style: none; margin: 0.25rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .tour-day li { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.85rem; align-items: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 0.8rem 0.9rem; }
 .tour-day li > span:last-child { display: flex; flex-direction: column; gap: 0.1rem; }
+.tour-choices { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.25rem; }
+button.tour-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; min-height: 4.25rem; padding: 0.8rem 0.9rem; text-align: left; background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; color: var(--ink); font-size: 1.02rem; }
+button.tour-choice strong { font-size: 1.08rem; }
+button.tour-choice .muted { font-weight: 400; }
 .tour-num { width: 2.25rem; height: 2.25rem; border-radius: 50%; display: grid; place-items: center; background: var(--felt); color: var(--felt-ink); font-weight: 700; }
 .tour .link-chesscom { display: flex; flex-direction: column; gap: 0.9rem; flex: 1; }
 .tour .link-chesscom h1 { margin: 0.5rem 0 0; }
