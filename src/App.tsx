@@ -97,7 +97,7 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
     if (route.parts[1] === 'positions') page = <PositionsList route={route} learner={learner} />;
     else if (route.parts[1] === 'device-check') page = <DeviceCheck />;
     else if (route.parts[1] === 'game-events') page = <GameEventsList route={route} sinceDateOf={sinceDateOf} />;
-    else if (route.parts[1] === 'game-event' && route.parts[2] && route.parts[3]) page = <GameEventView key={`${route.parts[2]}:${route.parts[3]}`} gameId={route.parts[2]} ply={Number(route.parts[3])} />;
+    else if (route.parts[1] === 'game-event' && route.parts[2] && route.parts[3]) page = <GameEventView key={`${route.parts[2]}:${route.parts[3]}:${route.query.get('ask') ?? ''}`} gameId={route.parts[2]} ply={Number(route.parts[3])} ask={route.query.get('ask') === '1'} />;
     else if (route.parts[1] === 'position' && route.parts[2]) page = <PositionView key={route.parts[2]} uuid={route.parts[2]} learner={learner} />;
     else if (route.parts[1] === 'metric' && route.parts[2]) page = <MetricDetail key={route.parts[2]} id={route.parts[2]} learner={learner} />;
     else if (route.parts[1] === 'game' && route.parts[2]) page = <GameBreakdown key={route.parts[2]} gameId={route.parts[2]} learner={learner} />;

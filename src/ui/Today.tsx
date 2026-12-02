@@ -33,7 +33,7 @@ import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
 import { isTimed, TIMED_SECONDS } from '../schedule/pace';
 import { OwnMoveDrill } from './OwnMove';
-import { RunSummaryRows } from './Mix';
+import { Takeaways } from './Takeaways';
 import { KeepLast, RunFrame } from './Stage';
 import { movesToAsk, seenPositions } from '../schedule/position';
 
@@ -106,15 +106,13 @@ function PlaySummary({ session, entry }: { session: SessionRecord; entry: GameJo
  * The day's training is done (ADR-069). It was a table of eight rows headed "Session finished:
  * 10 of 10 minutes"; the owner did not read it. Now: that it is done, what it did to the three
  * things a person follows (the run of days, the level, the course), this week, and one line for
- * each thing learned or coming back. Every number that was in the table is under "See all
- * answers".
+ * each thing learned or coming back. How the answers went is under "How the N answers went"
+ * as takeaways (./Takeaways.tsx), and the list of the day's parts is not shown once the day is done.
  */
 function Summary({ session, learner, trained, now }: { session: SessionRecord; learner: Learner; trained: Set<string> | undefined; now: number }) {
   const ids = new Set(session.blocks.flatMap((b) => b.attemptUuids));
   const mine = learner.attempts.filter((a) => ids.has(a.uuid) || a.sessionId === session.id);
   const answered = mine.filter((a) => a.outcome !== 'skipped');
-  const fresh = mine.filter((a) => a.exerciseKind === 'puzzle' && a.fresh && a.outcome !== 'skipped');
-  const reviews = mine.filter((a) => a.scheduledReview && a.outcome !== 'skipped');
   const learn = session.blocks.find((b) => b.kind === 'learn');
   const concept = learn?.conceptId ? learner.statuses.find((s) => s.concept.id === learn.conceptId) : null;
   const checks = learner.events.filter((e) => (e.type === 'check-passed' || e.type === 'check-failed') && e.ts >= session.createdAt);
@@ -158,26 +156,10 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
       <div className="actions">
         <a className="button big" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
       </div>
+      {/* What to take from the day (it was a table of eight rows): see ./Takeaways.tsx. */}
       <details className="done-details" data-testid="summary-details">
-        <summary>{answered.length > 1 ? `See all ${answered.length} answers` : answered.length === 1 ? 'See the answer' : 'See the details'}</summary>
-        <dl className="facts">
-          <dt>Time</dt>
-          <dd>{Math.round(total / 60)} of {session.budgetMin} minutes</dd>
-          <dt>New concept</dt>
-          <dd>{concept ? `${concept.concept.title}: ${concept.stage === 'demonstrated' ? 'demonstrated' : concept.stage === 'taught' ? (concept.again ? 'its test was not passed; the lesson is still to read again' : concept.assessable ? 'studied; its test comes on a later day' : 'studied') : 'started'}` : (learn?.notice ?? 'None today')}</dd>
-          {checks.length > 0 && (
-            <>
-              <dt>Tests</dt>
-              <dd>{checks.map((c) => `${CONCEPT_BY_ID.get(c.conceptId)?.title}: ${c.type === 'check-passed' ? 'passed' : 'not passed'}`).join('; ')}</dd>
-            </>
-          )}
-          <RunSummaryRows attempts={mine} omit={['puzzles', 'reviews']} />
-          <dt>New puzzles</dt>
-          <dd data-testid="summary-unseen">{fresh.length === 0 ? 'None in this session' : `${fresh.filter((a) => a.outcome === 'success').length} of ${fresh.length} solved first try`}</dd>
-          <dt>Reviews</dt>
-          <dd>{reviews.length === 0 ? 'None due' : `${reviews.filter((a) => a.outcome === 'success').length} of ${reviews.length} recalled`}</dd>
-          {missed > 0 && (<><dt>Added to review</dt><dd>{missed} position{missed === 1 ? '' : 's'}, first due tomorrow</dd></>)}
-        </dl>
+        <summary>{answered.length > 1 ? `How the ${answered.length} answers went` : 'How it went'}</summary>
+        <Takeaways attempts={mine} />
         <p><a href={href('progress')}>See progress</a></p>
       </details>
       <KeepProgress where="summary" />
@@ -357,9 +339,8 @@ export function Today({ learner }: { learner: Learner }) {
           </a>
         </div>
       )}
-      {session.status === 'done'
-        ? <details className="done-plan" data-testid="plan"><summary>The day’s parts</summary><Scoresheet session={session} activeIndex={idx} ownGames={ownGames} /></details>
-        : <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />}
+      {/* A day that is done does not list its parts again (owner, 2026-12-01: "the days parts can be removed"). */}
+      {session.status !== 'done' && <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />}
     </div>
   );
 }

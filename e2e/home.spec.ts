@@ -55,6 +55,11 @@ test('a first day, a finished day and the day after: the run of days, the level 
   await expect(page.getByTestId('summary-unseen')).toBeHidden();
   await page.getByTestId('summary-details').locator('summary').click();
   await expect(page.getByTestId('summary-unseen')).toHaveText('2 of 2 solved first try');
+  // What to take from it, top to bottom: how much was right, each kind with a bar, what was all right.
+  await expect(page.getByTestId('run-overall')).toHaveText('2 of 2 right');
+  await expect(page.getByTestId('take-lines')).toHaveText('All right: new puzzles.');
+  await expect(page.getByTestId('take-again')).toHaveCount(0);
+  await expect(page.getByTestId('scoresheet')).toHaveCount(0);
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   // The next morning the run is alive and says so; the level tile says what the week did.

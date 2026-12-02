@@ -252,18 +252,19 @@ export function ProgressAll({ learner }: { learner: Learner }) {
   );
 }
 
-const ACTION_TITLE = { early: 'Look again at your latest early blunder', biggest: 'Look again at the biggest mistake of your latest game', chance: 'Find the chance your latest game had', clock: 'Look again at the move you made short of time' } as const;
+// The position is asked before anything about it is shown (owner, 2026-12-01), so the card names the moment and asks for the move.
+const ACTION_TITLE = { early: 'Your latest early blunder: find a better move', biggest: 'The biggest mistake of your latest game: find a better move', chance: 'Your latest game had a chance: find it', clock: 'A move you made short of time: find a better one' } as const;
 
 function NextUp({ rows, dueFromGames }: { rows: GameRow[]; dueFromGames: number }) {
   const a = nextAction(rows, dueFromGames);
   if (a.kind === 'review') {
     const g = a.row.game;
     return (
-      <a className="pcard nextup" href={href(`progress/game-event/${g.id}/${a.moment.ply}`)} data-testid="next-up" data-kind={a.moment.kind}>
+      <a className="pcard nextup" href={href(`progress/game-event/${g.id}/${a.moment.ply}`, { ask: '1' })} data-testid="next-up" data-kind={a.moment.kind}>
         <span className="pcard-title">Next up</span>
         <span className="nextup-what">{ACTION_TITLE[a.moment.kind]}</span>
         <span className="pcard-sub">Move {a.moment.move} · {g.result ? `${RESULT_WORD[g.result]} as ${colourWord(g.color)}` : colourWord(g.color)} · {shortDate(g.endDate)}</span>
-        <span className="button primary nextup-go">Open the position</span>
+        <span className="button primary nextup-go">Try the position</span>
       </a>
     );
   }

@@ -6,7 +6,7 @@ import { type DrillPosition, drillPositions } from '../games/metrics';
 import { type MoveItem, moveItems } from '../games/ownmove';
 import { pickSense, type SenseItem } from '../games/sense';
 import type { Attempt } from '../db/types';
-import { MIX_EXTRA_MINUTES, MIX_MINUTES, type MixKind, nextMixKind, reviewOrder, runSummary } from '../schedule/mix';
+import { MIX_EXTRA_MINUTES, MIX_MINUTES, type MixKind, nextMixKind, reviewOrder } from '../schedule/mix';
 import { isTimed, TIMED_SECONDS } from '../schedule/pace';
 import { pickTestConcept, puzzleBacked } from '../schedule/session';
 import { OwnGameDrill, useGames } from './Games';
@@ -15,34 +15,11 @@ import { ladderAim } from '../puzzles/ladder';
 import { conceptPicker, PuzzleStream, ReviewRunner } from './runners';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { KeepLast } from './Stage';
+import { Takeaways } from './Takeaways';
 import { movesToAsk, positionOf, seenPositions } from '../schedule/position';
 
-/** How a stretch of practice went, one plain line per kind of item that came up (rows for a `dl`). */
-export function RunSummaryRows({ attempts, omit = [] }: { attempts: Attempt[]; omit?: ('puzzles' | 'reviews')[] }) {
-  const s = runSummary(attempts);
-  const m = s.moves;
-  const moves = m.best + m.good + m.inaccuracy + m.mistake + m.blunder + m.unrated;
-  const part = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : '');
-  const grades = [part(m.best, 'best', 'best'), part(m.good, 'good', 'good'), part(m.inaccuracy, 'inaccuracy', 'inaccuracies'), part(m.mistake, 'mistake', 'mistakes'), part(m.blunder, 'blunder', 'blunders'), part(m.unrated, 'not rated', 'not rated')].filter(Boolean).join(', ');
-  if (s.scored + moves === 0) return null;
-  return (
-    <>
-      <dt>Overall</dt>
-      <dd data-testid="run-overall"><strong>{s.passed} of {s.scored}</strong> passed</dd>
-      {moves > 0 && (<><dt>Your moves</dt><dd data-testid="run-moves">{grades}</dd></>)}
-      {s.questions.n > 0 && (<><dt>Own-game questions</dt><dd>{s.questions.right} of {s.questions.n} right</dd></>)}
-      {s.missed.n > 0 && (<><dt>Missed moves</dt><dd>{s.missed.right} of {s.missed.n} found</dd></>)}
-      {!omit.includes('puzzles') && s.puzzles.n > 0 && (<><dt>New positions</dt><dd>{s.puzzles.right} of {s.puzzles.n} first try</dd></>)}
-      {!omit.includes('reviews') && s.reviews.n > 0 && (<><dt>Due again</dt><dd>{s.reviews.right} of {s.reviews.n} recalled</dd></>)}
-    </>
-  );
-}
-
 export function RunSummaryView({ attempts }: { attempts: Attempt[] }) {
-  const s = runSummary(attempts);
-  const m = s.moves;
-  if (s.scored + m.best + m.good + m.inaccuracy + m.mistake + m.blunder + m.unrated === 0) return <p className="metric-empty" data-testid="run-summary">Nothing answered yet.</p>;
-  return <dl className="facts" data-testid="run-summary"><RunSummaryRows attempts={attempts} /></dl>;
+  return <Takeaways attempts={attempts} />;
 }
 
 interface Turn {

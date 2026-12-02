@@ -190,7 +190,8 @@ test('someone new to chess: the tour asks once, the rules are the first lessons,
   await page.getByTestId('learn-enough').click();
   await expect(page.getByTestId('summary')).toBeVisible();
   expect(await attemptsOnDevice(page)).toBe(0);
-  await expect(page.getByTestId('block-apply')).toContainText('after the rules');
+  // A day that is done does not list its parts again.
+  await expect(page.getByTestId('scoresheet')).toHaveCount(0);
   // The first puzzle, when one is asked for, is from the bottom of the pack.
   await page.goto('./#/learn');
   await expect(page.locator('.up-next')).toContainText('The pawn, and castling');

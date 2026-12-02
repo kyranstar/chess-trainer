@@ -121,9 +121,33 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await expect(page.getByTestId('event-row')).toHaveCount(3);
   await page.getByTestId('event-row').filter({ hasText: 'Qxe5+' }).click();
   const ev = page.getByTestId('game-event');
-  await expect(ev).toContainText('Qxf7#');
-  await expect(ev).toContainText('loses material in a short line');
-  await expect(ev).toContainText('Why the move was played. The app does not guess.');
+  // From a list it opens on what happened: the two moves side by side with a bar each, and one
+  // line of what the analysis found. Nothing is said about what is "not established" (ADR-069).
+  await expect(page.getByTestId('ev-moves')).toContainText('You played');
+  await expect(page.getByTestId('ev-moves')).toContainText('Qxf7#');
+  await expect(page.getByTestId('ev-what')).toContainText(/loses material in a short line/i);
+  await expect(ev).not.toContainText('Not established');
+  await expect(ev.locator('.board')).toHaveAttribute('data-arrows', /game:\w+ best:h5f7/);
+  await expect(page.getByTestId('ev-try')).toHaveText('Try the position');
+  // Opened the way "Next up" opens it, the position is asked first, like any other, and only
+  // then is it said what happened in the game (owner, 2026-12-01).
+  const moment = page.url();
+  await page.goto(`${moment}?ask=1`);
+  await expect(page.getByTestId('game-event-ask')).toBeVisible();
+  await expect(page.getByTestId('game-event')).toHaveCount(0);
+  const asked = page.getByTestId('own-drill');
+  await expect(asked).toContainText(/(White|Black) to move/);
+  await expect(page.getByTestId('game-event-ask')).not.toContainText('You played');
+  await playMove(page, (await asked.getAttribute('data-expected'))!);
+  await expect(page.getByTestId('own-verdict')).toHaveAttribute('data-ok', 'true');
+  await expect(page.getByTestId('own-next')).toHaveText('In the game');
+  await page.getByTestId('own-next').click();
+  await expect(page.getByTestId('game-event')).toBeVisible();
+  await expect(page.getByTestId('ev-moves')).toContainText('Best');
+  await expect(page.getByTestId('ev-try')).toHaveText('Try it again');
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByTestId('ev-try').click();
+  await expect(page.getByTestId('game-event-ask')).toBeVisible();
 
   // The missed mate has one clearly best move, so it becomes a personal drill.
   await page.goto('./#/practice');
@@ -306,7 +330,7 @@ test('one button: "Just practise" mixes own-game questions, missed moves and new
   expect(new Set(kinds).size).toBeGreaterThanOrEqual(2);
   // At any point: how is it going? One plain count, then on with it.
   await page.getByTestId('mix-how').click();
-  await expect(page.getByTestId('run-overall')).toContainText(/\d+ of \d+ passed/);
+  await expect(page.getByTestId('run-overall')).toContainText(/\d+ of \d+ right/);
   await page.getByTestId('mix-resume').click();
   await expect(mix).toHaveAttribute('data-turn', '9');
   // Everything was recorded as ordinary practice.

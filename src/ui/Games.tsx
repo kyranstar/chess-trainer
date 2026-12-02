@@ -16,7 +16,8 @@ import { useArmed, useScreenChange } from '../app/tapGuard';
 import { bestLineFor } from '../engine/interactive';
 import { type Candidate, mergeLines, ucisOfSanLine } from '../chess/line';
 import { useOtherMovesAhead, useResultLines } from './Lines';
-import { Ask, gameRef, KeepLast, ResultTitle, useFlaggable, useItem, useRunNote } from './Stage';
+import { Ask, gameRef, KeepLast, ResultTitle, RunFrame, useFlaggable, useItem, useRunNote } from './Stage';
+import { shortDate } from './charts';
 import { reviewKey } from '../schedule/position';
 import { byPhase, byType, chanceList, rapidRows } from '../progress/series';
 import { cohortGames, DEEP_AREAS } from '../progress/deep';
@@ -240,37 +241,99 @@ export function GameEventsList({ route, sinceDateOf }: { route: Route; sinceDate
   );
 }
 
-export function GameEventView({ gameId, ply }: { gameId: string; ply: number }) {
+/** What the analysis found in a move from a game, as a short heading and a sentence. */
+function whatHappened(event: EventRef['event']): { title: string; detail: string; tone: 'bad' | 'mid' | 'good' } {
+  const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
+  const chance = event.opportunity ? ` The best line ${event.opportunity === 'mate' ? 'forces mate' : 'wins material'}${event.missed ? '; it was missed' : '; you found it'}.` : '';
+  if (event.majorError) return { title: cap(LABEL_TEXT[event.errorLabel ?? 'unclassified']), detail: `Expected score fell by ${Math.round(event.loss)} points.${chance}`, tone: 'bad' };
+  if (event.target) {
+    return {
+      title: event.target === 'mate' ? 'Allowed a short mate' : 'Lost material in a short line',
+      detail: `The best move avoided it. The game was already largely decided (the expected score moved by ${Math.round(event.loss)} points), so it is not counted as a big mistake; it is counted as an early blunder.${chance}`,
+      tone: 'mid',
+    };
+  }
+  return { title: event.opportunity && !event.missed ? 'You found it' : 'Not a big mistake', detail: chance.trim(), tone: event.opportunity && !event.missed ? 'good' : 'mid' };
+}
+
+/**
+ * One move from one of the learner's games (ADR-069, owner, 2026-12-01).
+ *
+ * Reached from "Next up" it is asked first, like any other position: "should first be a test
+ * to see if you get it, like the other puzzles". The move is played, the result stands with its
+ * lines (the same drill as "Find the move you missed"), and only then comes what happened in
+ * the game. Reached from a list of the positions behind a number it opens on what happened,
+ * with the test one tap away.
+ *
+ * What happened is laid out as the two moves side by side with a bar each, one line of what the
+ * analysis found, and the clock and the game as small facts. "Not established: why the move was
+ * played" is gone (the owner: "we should remove the 'Not established' section"); the app still
+ * does not guess why.
+ */
+export function GameEventView({ gameId, ply, ask = false }: { gameId: string; ply: number; ask?: boolean }) {
   const games = useGames();
+  const [asking, setAsking] = useState(ask);
   if (!games) return <div className="page"><p className="muted">Loading</p></div>;
   const game = games.find((g) => g.id === gameId);
   const event = game?.analysis?.events.find((e) => e.ply === ply) ?? game?.measure?.events.find((e) => e.ply === ply);
   if (!game || !event) return <div className="page"><a className="back" href={href('progress/all')}>Statistics</a><p>Position not found.</p></div>;
   const mins = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  if (asking) {
+    return (
+      <RunFrame testid="game-event-ask" back={{ href: href('progress'), label: 'Progress' }} title="From your game">
+        <KeepLast>
+          <OwnGameDrill key={`${game.id}:${event.ply}`} drill={{ game, event, id: `game:${game.id}:${event.ply}` }} sessionId={null} nextLabel="In the game" onDone={() => setAsking(false)} />
+        </KeepLast>
+      </RunFrame>
+    );
+  }
+  const what = whatHappened(event);
+  const same = event.playedSan === event.bestSan;
+  const bar = (wp: number) => <span className="ev-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, Math.round(wp)))}%` }} /></span>;
   return (
-    <div className="page" data-testid="game-event">
-      <a className="back" href={href('progress/all')}>Statistics</a>
-      <p className="kicker">{game.endDate}, {game.timeControl} {game.timeClass} vs {game.opponent} ({game.result ?? 'no result'})</p>
-      <h1>Move {Math.floor(event.ply / 2) + 1}, {game.color === 'white' ? 'White' : 'Black'} to move</h1>
-      <Board fen={event.fen} orientation={game.color} movable={null} />
-      <dl className="facts">
-        <dt>You played</dt><dd>{event.playedSan} (expected score about {Math.round(event.playedWp)}%)</dd>
-        <dt>Engine’s first choice</dt><dd>{event.bestLine} (about {Math.round(event.bestWp)}%)</dd>
-        {event.refutation && (<><dt>After your move</dt><dd>{event.refutation}</dd></>)}
-        <dt>What is established</dt>
-        <dd>
-          {event.majorError
-            ? `Expected score fell by ${Math.round(event.loss)} points: ${LABEL_TEXT[event.errorLabel ?? 'unclassified']}.`
-            : event.target
-              ? `The move ${event.target === 'mate' ? 'allowed a short mate' : 'lost material in a short line'} that the best move avoided. The expected score moved by only ${Math.round(event.loss)} points because the game was already largely decided, so it is not counted as a major error, but it is counted as an early blunder.`
-              : 'Not a major error.'}
-          {event.opportunity ? ` The best line ${event.opportunity === 'mate' ? 'forces mate' : 'wins material'}${event.missed ? '; it was missed' : '; you found it'}.` : ''}
-        </dd>
-        <dt>Not established</dt><dd>Why the move was played. The app does not guess.</dd>
-        {event.clock !== null && (<><dt>Clock</dt><dd>{mins(event.clock)} left after the move</dd></>)}
-        <dt>Source</dt><dd>{game.url ? <a href={game.url} target="_blank" rel="noreferrer">Open the game</a> : 'Imported PGN'}; {game.analysisKey}</dd>
-      </dl>
-      {event.drill && <div className="actions"><a className="button primary" href={href('practice/run', { mode: 'own' })}>Practise positions from your games</a></div>}
+    <div className="page game-event" data-testid="game-event">
+      <a className="back" href={href(ask ? 'progress' : 'progress/all')}>{ask ? 'Progress' : 'Statistics'}</a>
+      <div>
+        <p className="kicker">{shortDate(game.endDate)} · {game.timeControl} {game.timeClass} · vs {game.opponent}{game.result ? ` · ${game.result}` : ''}</p>
+        <h1>Move {Math.floor(event.ply / 2) + 1}, {game.color === 'white' ? 'White' : 'Black'} to move</h1>
+      </div>
+      <Board fen={event.fen} orientation={game.color} movable={null}
+        arrows={same ? [{ uci: event.best, who: 'best' as const }] : [{ uci: event.played, who: 'game' as const }, { uci: event.best, who: 'best' as const }]} />
+      <div className="ev-moves" data-testid="ev-moves">
+        <div className="ev-move is-game">
+          <span className="ev-who">You played</span>
+          <strong>{event.playedSan}</strong>
+          <span className="ev-wp">{Math.round(event.playedWp)}%</span>
+          {bar(event.playedWp)}
+          {event.refutation && <span className="ev-line">Then {event.refutation}</span>}
+        </div>
+        {!same && (
+          <div className="ev-move is-best">
+            <span className="ev-who">Best</span>
+            <strong>{event.bestSan}</strong>
+            <span className="ev-wp">{Math.round(event.bestWp)}%</span>
+            {bar(event.bestWp)}
+            {event.bestLine && <span className="ev-line">{event.bestLine}</span>}
+          </div>
+        )}
+        <p className="muted small">The bar is the expected score after the move: fuller is better for you.</p>
+      </div>
+      <div className={`ev-what is-${what.tone}`} data-testid="ev-what">
+        <strong>{what.title}</strong>
+        {what.detail && <p>{what.detail}</p>}
+      </div>
+      <p className="ev-facts">
+        {event.clock !== null && <span>{mins(event.clock)} left on your clock</span>}
+        {game.url && <a href={game.url} target="_blank" rel="noreferrer">Open the game</a>}
+      </p>
+      <div className="actions">
+        <button className="primary big" data-testid="ev-try" onClick={() => setAsking(true)}>{ask ? 'Try it again' : 'Try the position'}</button>
+        {event.drill && <a className="button big" href={href('practice/run', { mode: 'own' })}>More positions from your games</a>}
+      </div>
+      <details className="more">
+        <summary>About this analysis</summary>
+        <p className="muted small">{game.url ? 'A game fetched from Chess.com' : 'An imported game'}, analysed on this device: {game.analysisKey}. The app says what the engine found, not why the move was played.</p>
+      </details>
     </div>
   );
 }
@@ -280,7 +343,7 @@ export function GameEventView({ gameId, ply }: { gameId: string; ply: number }) 
  * After the answer the three moves stand side by side: the one just tried, the one played in
  * the game and the best one, each with what follows it (see ./Lines.tsx).
  */
-export function OwnGameDrill({ drill, sessionId, onDone }: { drill: DrillPosition; sessionId: string | null; onDone: () => void }) {
+export function OwnGameDrill({ drill, sessionId, onDone, nextLabel }: { drill: DrillPosition; sessionId: string | null; onDone: () => void; /** What the button after the result says when something other than the next position follows. */ nextLabel?: string }) {
   const db = useDb();
   useFocusMode();
   const stage = useItem(onDone);
@@ -399,7 +462,7 @@ export function OwnGameDrill({ drill, sessionId, onDone }: { drill: DrillPositio
       <div className="actions dock">
         {!result && <button disabled={!armed} onClick={() => void record(null, true)}>Show the answer</button>}
         {owes && <button className="primary" data-testid="own-retry" disabled={!armed} onClick={retry}>{result?.shown ? 'Play it yourself' : 'Try again'}</button>}
-        {result && !owes && <button className="primary" data-testid="own-next" disabled={!armed} onClick={stage.next}>{stage.nextLabel ?? 'Next'}</button>}
+        {result && !owes && <button className="primary" data-testid="own-next" disabled={!armed} onClick={stage.next}>{stage.nextLabel ?? nextLabel ?? 'Next'}</button>}
       </div>
     </section>
   );

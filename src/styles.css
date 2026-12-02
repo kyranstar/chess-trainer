@@ -941,8 +941,8 @@ button.hero-go:disabled { opacity: 0.6; }
 .done-rows .is-good .done-mark { background: var(--course-soft); color: var(--course-ink); }
 .done-rows .is-back .done-mark { background: var(--streak-soft); color: var(--streak-ink); }
 .done-rows .is-read .done-mark { background: var(--level-soft); color: var(--level-ink); }
-.done-details summary, .done-plan summary { display: flex; justify-content: center; align-items: center; min-height: 2.75rem; color: var(--secondary-ink); font-size: 0.95rem; font-weight: 500; cursor: pointer; list-style: none; }
-.done-details summary::-webkit-details-marker, .done-plan summary::-webkit-details-marker { display: none; }
+.done-details summary { display: flex; justify-content: center; align-items: center; min-height: 2.75rem; color: var(--secondary-ink); font-size: 0.95rem; font-weight: 500; cursor: pointer; list-style: none; }
+.done-details summary::-webkit-details-marker { display: none; }
 .done-details .facts { margin-top: 0.4rem; background: var(--surface); border-radius: 16px; padding: 0.9rem 1rem; }
 .done-details p { text-align: center; margin-top: 0.6rem; }
 
@@ -1023,3 +1023,52 @@ a.hero.is-games { background: var(--games); color: var(--games-on); box-shadow: 
 .overview .rowlist a > span:first-child { display: flex; flex-direction: column; gap: 0.1rem; }
 .overview .rowlist strong { font-weight: 600; }
 .overview .rowlist small { font-size: 0.82rem; color: var(--muted); }
+
+/* What to take from a stretch of practice (ADR-069). */
+.takeaways { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.4rem; padding: 1rem; border-radius: 16px; background: var(--surface); text-align: left; }
+.take-head { display: flex; flex-direction: column; gap: 0.45rem; }
+.take-head p { margin: 0; font-size: 0.95rem; color: var(--muted); }
+.take-head strong { font-size: 1.4rem; font-weight: 700; color: var(--ink); }
+.take-bar { display: block; height: 6px; border-radius: 3px; background: var(--streak-soft); overflow: hidden; }
+.take-bar.is-big { height: 10px; border-radius: 5px; }
+.take-bar i { display: block; height: 100%; border-radius: inherit; background: var(--course); }
+.take-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.take-rows li { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 0.75rem; align-items: baseline; }
+.take-label { font-size: 0.95rem; color: var(--ink); }
+.take-label small { display: block; font-size: 0.78rem; color: var(--muted); }
+.take-count { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+.take-rows .take-bar { grid-column: 1 / -1; }
+.take-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.take-lines li { padding: 0.55rem 0.75rem; border-radius: 12px; font-size: 0.9rem; }
+.take-lines .is-weak { background: var(--streak-soft); color: var(--streak-ink); }
+.take-lines .is-clean { background: var(--course-soft); color: var(--course-ink); }
+.take-title { margin: 0 0 0.3rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+.take-again ul { list-style: none; margin: 0; padding: 0; }
+.take-again li + li { border-top: 1px solid var(--rule); }
+.take-again a { display: flex; align-items: baseline; gap: 0.5rem; min-height: 2.75rem; padding: 0.6rem 0; color: var(--ink); text-decoration: none; }
+.take-again a small { color: var(--muted); font-size: 0.8rem; }
+.take-again a .chev { margin-left: auto; color: var(--muted); }
+.take-again p { margin: 0.4rem 0 0; }
+
+/* A move from one of your games, after it has been asked (ADR-069). */
+.page.game-event { gap: 0.9rem; }
+.ev-moves { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.9rem 1rem; border-radius: 16px; background: var(--surface); }
+.ev-move { display: grid; grid-template-columns: auto 1fr auto; gap: 0.3rem 0.6rem; align-items: baseline; }
+.ev-who { font-size: 0.78rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 99px; }
+.ev-move.is-game .ev-who { background: var(--game-soft); color: var(--game); }
+.ev-move.is-best .ev-who { background: var(--best-soft); color: var(--best); }
+.ev-move strong { font-size: 1.1rem; font-weight: 700; }
+.ev-wp { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ev-bar { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.ev-bar i { display: block; height: 100%; border-radius: inherit; }
+.ev-move.is-game .ev-bar i { background: var(--game); }
+.ev-move.is-best .ev-bar i { background: var(--best); }
+.ev-line { grid-column: 1 / -1; font-size: 0.85rem; color: var(--muted); }
+.ev-moves > p { margin: 0; }
+.ev-what { padding: 0.8rem 1rem; border-radius: 16px; }
+.ev-what strong { display: block; font-size: 1rem; font-weight: 600; }
+.ev-what p { margin: 0.25rem 0 0; font-size: 0.9rem; line-height: 1.4; }
+.ev-what.is-bad { background: var(--flag-soft); color: var(--flag); }
+.ev-what.is-mid { background: var(--streak-soft); color: var(--streak-ink); }
+.ev-what.is-good { background: var(--course-soft); color: var(--course-ink); }
+.ev-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin: 0; font-size: 0.9rem; color: var(--muted); }
