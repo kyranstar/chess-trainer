@@ -49,19 +49,46 @@ describe('where a line is decided', () => {
     expect(consequenceOf(AFTER, ['d6e5', 'b1c3', 'g8f6'], 'black', BEFORE)!.text).toBe('Knight taken on e5. You end 2 points ahead.');
   });
 
-  it('says only the capture when the number beside the line points the other way (the owner\'s flag of 18 November)', () => {
+  it('claims nothing and cuts nothing when the number beside the line points the other way (the owner\'s flags of 18 November and 4 December)', () => {
     // His game of 26 September, Black to move: 18...Bd5 19.Rhf1 Be6 20.Rde1 Bxa2 21.Re3 Bd5.
     // A pawn up along the line, but the chip read −0.65 for him (level on a deep search).
     const asked = '3rr1k1/1pp2p1p/1pp1b3/4P3/8/3B1PP1/PPP5/2KR3R b - - 0 18';
     const pv = ['e6d5', 'h1f1', 'd5e6', 'd1e1', 'e6a2', 'e1e3', 'a2d5'];
     expect(consequenceOf(asked, pv, 'black')!.text).toBe('Pawn taken on a2. You end 1 point ahead.');
-    expect(consequenceOf(asked, pv, 'black', undefined, 44.1)).toMatchObject({ ply: 5, kind: 'material', square: 'a2', text: 'Pawn taken on a2.' });
+    expect(consequenceOf(asked, pv, 'black', undefined, 44.1)).toBeNull();
     // A number that agrees, or that rounds to level, leaves the count in.
     expect(consequenceOf(asked, pv, 'black', undefined, 58)!.text).toBe('Pawn taken on a2. You end 1 point ahead.');
     expect(consequenceOf(asked, pv, 'black', undefined, 50)!.text).toBe('Pawn taken on a2. You end 1 point ahead.');
-    // Behind beside a plus number: only the capture.
-    expect(consequenceOf(AFTER, ['d6e5', 'b1c3', 'g8f6'], 'white', BEFORE, 61)!.text).toBe('Knight taken on e5.');
+    // Behind beside a plus number.
+    expect(consequenceOf(AFTER, ['d6e5', 'b1c3', 'g8f6'], 'white', BEFORE, 61)).toBeNull();
     expect(consequenceOf(AFTER, ['d6e5', 'b1c3', 'g8f6'], 'white', BEFORE, 30)!.text).toBe('Knight taken on e5. You end 2 points behind.');
+  });
+
+  it('does not end the best move on the capture it allows when the engine rates it ahead (flag of 4 December)', () => {
+    // His game of 26 July, move 10, White. The stored best line 10.Bxd5 fxg5 11.Bxc6+ Bxc6
+    // 12.Ne5 at 59.1 (+1.01); a deep search: Bxd5 +2.7, 11.Bxe6 winning the material back.
+    // It was cut after 10...fxg5 with "Bishop taken on g5.", as if Bxd5 lost a bishop.
+    const asked = '3rkbnr/pbp1q2p/1pn1pp2/3p2B1/2BP4/2N2N2/PPP2PPP/R2Q1RK1 w k - 0 10';
+    const line = ['c4d5', 'f6g5', 'd5c6', 'b7c6', 'f3e5'];
+    // Two points down at the end of these five moves, which is all the count can see.
+    expect(consequenceOf(asked, line, 'white')).toMatchObject({ ply: 2, settled: 4, square: 'g5', text: 'Bishop taken on g5. You end 2 points behind.' });
+    expect(consequenceOf(asked, line, 'white', undefined, 59.1)).toBeNull();
+    // Not decided, so the whole line can be stepped through.
+    expect(replaySpan({ length: line.length, decidedPly: null, stopThere: true, least: 0, cap: 6 })).toEqual({ shown: 5, stop: 5 });
+  });
+
+  it('a line goes on through what is taken after the decisive capture (flag of 4 December)', () => {
+    // His game of 17 November, move 4, Black: 4...fxe4 forks the bishop and the knight, and the
+    // stored line goes 5.d5 exd3 6.dxc6 e4. It used to end on 4...fxe4.
+    const asked = 'r1bqkbnr/pppp2pp/2n5/4pp2/3PP3/3B1N2/PPP2PPP/RNBQK2R b KQkq - 1 4';
+    const line = ['f5e4', 'd4d5', 'e4d3', 'd5c6', 'e5e4'];
+    const c = consequenceOf(asked, line, 'black', undefined, 65.4)!;
+    expect(c).toMatchObject({ ply: 1, settled: 4, square: 'e4', text: 'Pawn taken on e4. You end 1 point ahead.' });
+    expect(replaySpan({ length: line.length, decidedPly: c.ply, settledPly: c.settled, stopThere: true, least: 0, cap: 6 })).toEqual({ shown: 5, stop: 1 });
+    // A capture that nothing follows still ends the line on it.
+    const alone = consequenceOf(AFTER, ['d6e5', 'b1c3', 'g8f6', 'f1c4'], 'white', BEFORE)!;
+    expect(alone).toMatchObject({ ply: 1, settled: 1 });
+    expect(replaySpan({ length: 4, decidedPly: alone.ply, settledPly: alone.settled, stopThere: true, least: 0, cap: 6 })).toEqual({ shown: 1, stop: 1 });
   });
 
   it('claims nothing when the line stops on a capture: the recapture may be next', () => {
@@ -85,11 +112,12 @@ describe('where a line is decided', () => {
     expect(c.text).toBe('Knight taken on e5. You end 2 points behind.');
   });
 
-  it('stops at the capture that cost the piece, not at an even exchange that follows it', () => {
+  it('marks the capture that cost the piece, not an even exchange that follows it, and runs on through the exchange', () => {
     // 3...dxe5 wins the knight; then bishop is exchanged for bishop on e6. The knight is the point.
     const c = consequenceOf(AFTER, ['d6e5', 'f1c4', 'c8e6', 'c4e6', 'f7e6', 'd2d3'], 'white', BEFORE)!;
-    expect(c).toMatchObject({ ply: 1, square: 'e5' });
+    expect(c).toMatchObject({ ply: 1, settled: 5, square: 'e5' });
     expect(c.text).toBe('Knight taken on e5. You end 2 points behind.');
+    expect(replaySpan({ length: 6, decidedPly: 1, settledPly: 5, stopThere: true, least: 0, cap: 6 })).toEqual({ shown: 6, stop: 1 });
   });
 
   it('stops at checkmate and marks the king', () => {

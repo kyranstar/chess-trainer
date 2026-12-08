@@ -27,8 +27,9 @@
  * is plainly one or the other. With a line on the board its moves take the row's place, so
  * that nothing under the board moves and nothing runs under the button.
  *
- * A line ends where it is decided (the piece that goes, the mate) and marks it there, when
- * that can be told from the moves; see consequenceOf in src/chess/line.ts.
+ * A line marks where it is decided (the piece that goes, the mate), when that can be told
+ * from the moves, and ends there or, when material still changes hands after it, on the move
+ * after the last such change; see consequenceOf and replaySpan in src/chess/line.ts.
  *
  * Once the position is answered the board is live (owner request, 2026-11-17; ADR-055):
  * wherever it stands, at the position asked or any number of moves into any line, a piece
@@ -223,7 +224,7 @@ export function useResultLines(start: string | null, lines: MoveLine[], opts: Li
   // was decided before the move was tried is not where this line ends.
   const least = onTry ? tr.path.length + 1 : line && open && line.who.includes(open.kind) ? open.auto ?? 0 : 0;
   const decidedPly = !decided || (onTry && decided.ply < tr.path.length) ? null : decided.ply;
-  const span = replaySpan({ length: full.length, decidedPly, stopThere: onTry || opts.stopThere !== false, least, cap: onTry ? tr.path.length + CAP : CAP });
+  const span = replaySpan({ length: full.length, decidedPly, settledPly: decidedPly === null ? null : decided!.settled, stopThere: onTry || opts.stopThere !== false, least, cap: onTry ? tr.path.length + CAP : CAP });
   const n = !line ? 0 : span.shown;
   // The one move that plays unasked waits for the move it answers to be looked at; while the
   // engine has not answered yet there is nothing to play, and it is played when it arrives.

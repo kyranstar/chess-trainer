@@ -59,6 +59,12 @@ function balance(pos: Chess): number {
 export interface Consequence {
   /** How many moves of the line lead to it. */
   ply: number;
+  /**
+   * How many moves of the line lead to its last change of material (`ply` or later): what is
+   * taken after the decisive capture and taken back is part of the line, and a replay does not
+   * end in the middle of it.
+   */
+  settled: number;
   kind: 'mate' | 'material';
   /** The square to mark: where the piece was taken or the pawn promoted, or the mated king. */
   square: string;
@@ -76,9 +82,12 @@ export interface Consequence {
  * This is a count of material along one continuation, not a judgement of the position.
  *
  * `score` is the engine's number shown beside the line (expected score for `me`). Where it
- * points the other way ("You end 1 point ahead" beside −0.65), only the capture is said: the
- * count is true along the line but reads as a verdict that the number contradicts (the owner's
- * flag of 18 November, on 18…Bd5 19.Rhf1 Be6 20.Rde1 Bxa2, level on a deep search).
+ * points the other way ("You end 1 point ahead" beside −0.65), the line is not decided by its
+ * material and nothing is claimed: the count is true along the moves shown, but the engine
+ * sees past them (the owner's flag of 18 November, on 18…Bd5 19.Rhf1 Be6 20.Rde1 Bxa2, level
+ * on a deep search). Saying only the capture was not enough: the replay still ended on it, and
+ * on 4 December the best move 10.Bxd5 (+2.7 on a deep search) ended on 10…fxg5 with "Bishop
+ * taken on g5." and nothing after it, as if it lost a bishop.
  */
 export function consequenceOf(fromFen: string, pv: string[], me: Color, beforeFen?: string, score?: number | null): Consequence | null {
   let pos: Chess;
@@ -108,7 +117,7 @@ export function consequenceOf(fromFen: string, pv: string[], me: Color, beforeFe
     played++;
     if (next.isCheckmate()) {
       const king = next.board.kingOf(next.turn);
-      return king === undefined ? null : { ply: played, kind: 'mate', square: makeSquare(king), text: 'Checkmate.' };
+      return king === undefined ? null : { ply: played, settled: played, kind: 'mate', square: makeSquare(king), text: 'Checkmate.' };
     }
     const after = balance(next);
     if (after !== now) {
@@ -128,14 +137,15 @@ export function consequenceOf(fromFen: string, pv: string[], me: Color, beforeFe
   if (!final || final.ply >= played) return null;
   const net = (now - start) * (me === 'white' ? 1 : -1);
   if (net === 0) return null;
-  // The decisive capture is the first one that brings the material to where it ends: what
-  // follows it is an even exchange, and the replay should not run on through that.
+  // The decisive capture is the first one that brings the material to where it ends; what
+  // follows it evens out. The note is said there, and the line runs on to its last change of
+  // material (`settled`; see replaySpan).
   const it = changes.find((c) => c.balance === now)!;
   const points = Math.abs(net);
   const shown = score === undefined || score === null ? null : evalText(score);
   const against = shown !== null && shown !== '0.00' && (net > 0 ? shown.startsWith('−') : shown.startsWith('+'));
-  if (against) return { ply: it.ply, kind: 'material', square: it.square, text: `${it.what}.` };
-  return { ply: it.ply, kind: 'material', square: it.square, text: `${it.what}. You end ${points} point${points === 1 ? '' : 's'} ${net > 0 ? 'ahead' : 'behind'}.` };
+  if (against) return null;
+  return { ply: it.ply, settled: final.ply, kind: 'material', square: it.square, text: `${it.what}. You end ${points} point${points === 1 ? '' : 's'} ${net > 0 ? 'ahead' : 'behind'}.` };
 }
 
 
@@ -145,11 +155,17 @@ export function consequenceOf(fromFen: string, pv: string[], me: Color, beforeFe
  * for more: after a wrong puzzle move the engine's answer is always shown, also when the wrong
  * move itself took something and kept it. Such a line is "decided" on the learner's own move,
  * and stopping there showed no answer at all. `cap` limits a line that is not decided.
+ *
+ * Where material still changes hands after the decisive capture (`settledPly`, its last
+ * change), the line goes on to the move after that change: ending on the decisive capture
+ * left the board in the middle of an exchange (owner's flag of 4 December: 4…fxe4 forks a
+ * bishop and a knight, and 5.d5 exd3 6.dxc6 e4 could not be stepped to).
  */
-export function replaySpan(x: { length: number; decidedPly: number | null; stopThere: boolean; least: number; cap: number }): { shown: number; stop: number } {
+export function replaySpan(x: { length: number; decidedPly: number | null; settledPly?: number | null; stopThere: boolean; least: number; cap: number }): { shown: number; stop: number } {
   const least = Math.min(x.least, x.length);
   if (x.decidedPly !== null) {
-    const shown = x.stopThere ? Math.max(x.decidedPly, least) : x.length;
+    const through = x.settledPly != null && x.settledPly > x.decidedPly ? Math.min(x.length, x.settledPly + 1) : x.decidedPly;
+    const shown = x.stopThere ? Math.max(through, least) : x.length;
     return { shown, stop: Math.min(Math.max(x.decidedPly, least), shown) };
   }
   const shown = x.stopThere ? Math.min(x.length, x.cap) : x.length;
