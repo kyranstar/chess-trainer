@@ -3,7 +3,7 @@ import { type Learner, useDb, useFocusMode } from '../app/store';
 import { applyUci, fenOf, positionFromFen, sanOf } from '../chess/rules';
 import { recordAttempt } from '../db/db';
 import type { Attempt } from '../db/types';
-import { distanceKpk, evaluateMove, fastestWin, HOLD_MOVES, keepingMoves, KPK_DRILLS, KPK_VERSION, type KpkOutcome, learnerColor, opponentReply, outcomeAfter, WIN_MOVE_CAP } from '../endgames/kpk';
+import { distanceKpk, evaluateMove, fastestWin, HOLD_MOVES, keepingMoves, KPK_DRILLS, KPK_VERSION, type KpkOutcome, learnerColor, opponentReply, outcomeAfter, repetitionAfter, repetitionKey, type Seen, seenWith, WIN_MOVE_CAP, winningMovesWith } from '../endgames/kpk';
 import { Board } from './Board';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { Ask, KeepLast, useItem } from './Stage';
@@ -17,7 +17,20 @@ const OUTCOME_TEXT: Record<KpkOutcome, string> = {
   'pawn-captured': 'The pawn is gone: drawn.',
   stalemate: 'Stalemate: drawn.',
   'not-converted': `The win was never thrown away, but the pawn has not queened in ${WIN_MOVE_CAP} moves.`,
+  repetition: 'Held: drawn by repetition.',
 };
+
+/** The moves that kept the result, in words; nothing when there were none. */
+function keptText(fen: string, keeping: string[], goal: KpkGoal): string | undefined {
+  if (keeping.length === 0) return undefined;
+  const pos = positionFromFen(fen);
+  const names = keeping.map((u) => sanOf(pos, u)).join(', ');
+  const what = goal === 'win' ? 'win' : 'draw';
+  return keeping.length === 1 ? `Only ${names} kept the ${what}.` : `These kept the ${what}: ${names}.`;
+}
+
+const startSeen = (start: string): Seen => new Map([[repetitionKey(start), 1]]);
+const times = (seen: Seen, fen: string) => seen.get(repetitionKey(fen)) ?? 0;
 
 /** One king-and-pawn ending played out against the exact table. */
 export function KpkDrill({ start, goal, sessionId, context = 'practice', allowShow = true, onRecorded, onDone }: {
@@ -40,6 +53,10 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
   const first = useRef<string | null>(null);
   const played = useRef<string[]>([]);
   const started = useRef(Date.now());
+  // Every position of the play-out so far: the third time one stands on the board it is a
+  // draw by repetition, which the table cannot know (owner's flags of 5 December: two
+  // play-outs went round the same four positions for twenty moves).
+  const seen = useRef<Seen>(startSeen(start));
 
   /** A second go at the same start after a failure is practice: it is never recorded. */
   const [retrying, setRetrying] = useState(false);
@@ -52,6 +69,7 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
     setBusy(false);
     setResetKey((k) => k + 1);
     myMoves.current = 0;
+    seen.current = startSeen(start);
   }
 
   async function finish(ok: boolean, shown: boolean, text: string, detail?: string) {
@@ -79,21 +97,33 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
     myMoves.current++;
     if (!ev.kept) {
       setMiss({ fen, played: uci, keeping: ev.keeping });
-      const keeping = ev.keeping.map((u) => sanOf(pos, u)).join(', ');
       void finish(false, false, goal === 'win' ? `${san} lets the win go: after it the position is a theoretical draw.` : `${san} loses: after it the pawn queens by force.`,
-        ev.keeping.length === 1 ? `Only ${keeping} kept the ${goal === 'win' ? 'win' : 'draw'}.` : `These kept the ${goal === 'win' ? 'win' : 'draw'}: ${keeping}.`);
+        keptText(fen, ev.keeping, goal));
       return;
     }
+    // A winning move by the table that repeats a position a third time, or lets the defender do so, draws.
+    const repeats = goal === 'win' ? repetitionAfter(fen, uci, seen.current) : null;
+    if (repeats) {
+      const keeping = winningMovesWith(fen, seen.current);
+      setMiss({ fen, played: uci, keeping });
+      void finish(false, false, repeats === 'move' ? `${san} repeats the position a third time: a draw.` : `${san} lets ${me === 'white' ? 'Black' : 'White'} force a draw by repetition.`,
+        keptText(fen, keeping, goal));
+      return;
+    }
+    seen.current = seenWith(seen.current, after);
+    if (goal === 'hold' && times(seen.current, after) >= 3) return void finish(true, false, OUTCOME_TEXT.repetition);
     const o = outcomeAfter(after, goal, myMoves.current);
     if (o) return void finish(o !== 'not-converted', false, OUTCOME_TEXT[o]);
     setBusy(true);
     setTimeout(() => {
-      const reply = opponentReply(after, goal);
+      const reply = opponentReply(after, goal, seen.current);
       const next = fenOf(applyUci(positionFromFen(after), reply));
       played.current.push(reply);
+      seen.current = seenWith(seen.current, next);
       setFen(next);
       setLastMove(reply);
       setBusy(false);
+      if (goal === 'hold' && times(seen.current, next) >= 3) return void finish(true, false, OUTCOME_TEXT.repetition);
       const o2 = outcomeAfter(next, goal, myMoves.current);
       if (o2) void finish(o2 !== 'not-converted', false, OUTCOME_TEXT[o2]);
     }, 380);
@@ -101,7 +131,7 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
 
   function show() {
     const pos = positionFromFen(fen);
-    const move = goal === 'win' ? fastestWin(fen) : keepingMoves(fen)[0];
+    const move = goal === 'win' ? fastestWin(fen, seen.current) : keepingMoves(fen)[0];
     if (!move) return;
     setFen(fenOf(applyUci(pos, move)));
     setLastMove(move);
@@ -111,7 +141,7 @@ export function KpkDrill({ start, goal, sessionId, context = 'practice', allowSh
 
   const dist = goal === 'win' && !end ? distanceKpk(fen) : null;
   return (
-    <section className="puzzle" data-testid="kpk-drill" data-goal={goal} data-fen={fen} data-done={!!end} data-keeping={end || busy ? '' : keepingMoves(fen).join(' ')} data-fastest={end || busy || goal !== 'win' ? '' : fastestWin(fen) ?? ''}>
+    <section className="puzzle" data-testid="kpk-drill" data-goal={goal} data-fen={fen} data-done={!!end} data-keeping={end || busy ? '' : (goal === 'win' ? winningMovesWith(fen, seen.current) : keepingMoves(fen)).join(' ')} data-fastest={end || busy || goal !== 'win' ? '' : fastestWin(fen, seen.current) ?? ''}>
       <Board fen={end && miss ? miss.fen : fen} orientation={me} movable={end || busy ? null : me} lastMove={end && miss ? null : lastMove} onMove={onMove} resetKey={resetKey}
         arrows={end && miss ? [{ uci: miss.played, who: 'you' as const }, ...miss.keeping.map((uci) => ({ uci, who: 'best' as const }))] : undefined}
         flash={end ? `${end.ok ? 'right' : 'wrong'}:${start}:${retrying}` : null} />

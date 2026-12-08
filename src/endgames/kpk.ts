@@ -130,30 +130,102 @@ export function evaluateMove(fen: string, uci: Uci): { kept: boolean; keeping: U
   return { kept: keeping.length > 0 && result === want, keeping, result };
 }
 
-/** The fastest winning move for the side with the pawn (used for "show the move"). */
-export function fastestWin(fen: string): Uci | null {
+/** The fastest winning move for the side with the pawn (used for "show the move"); with `seen`, none that repeats a third time. */
+export function fastestWin(fen: string, seen?: Seen): Uci | null {
   const pos = positionFromFen(fen);
-  const keep = keepingMoves(fen);
+  const keep = seen ? winningMovesWith(fen, seen) : keepingMoves(fen);
   if (keep.length === 0) return null;
   const dist = (u: Uci) => (u.length === 5 ? 0 : distancePos(applyUci(pos, u)) ?? 0);
   return keep.slice().sort((a, b) => dist(a) - dist(b) || (a < b ? -1 : 1))[0]!;
 }
 
 /**
- * The app's move, always deterministic. Defending a lost position it plays the longest
- * defence (best play by the table). Attacking a drawn one it keeps the pawn and picks the
- * move that leaves the defender the fewest drawing replies.
+ * What makes two positions the same for a repetition (FIDE Laws 9.2.2): the pieces, the side
+ * to move, castling and en passant; not the move counters.
  */
-export function opponentReply(fen: string, goal: 'win' | 'hold'): Uci {
+export const repetitionKey = (fen: string): string => fen.split(' ').slice(0, 4).join(' ');
+
+/** How many times each position has stood on the board in a play-out, the start included. */
+export type Seen = ReadonlyMap<string, number>;
+
+/** The count of positions with one more on it. */
+export function seenWith(seen: Seen, fen: string): Map<string, number> {
+  const k = repetitionKey(fen);
+  return new Map(seen).set(k, (seen.get(k) ?? 0) + 1);
+}
+
+/** Whether `fen` standing on the board once more makes it the third time: a draw by repetition. */
+export const isThirdTime = (seen: Seen, fen: string): boolean => (seen.get(repetitionKey(fen)) ?? 0) >= 2;
+
+/** How many of the defender's moves ahead a forced repetition is looked for. */
+const REPETITION_LOOKAHEAD = 2;
+
+/**
+ * Whether the defender, to move in `pos` (counted in `seen`), can force a position onto the
+ * board a third time within `depth` of its moves while the attacker plays only moves that keep
+ * the table's win: a reply that repeats, or one after which every winning move repeats or
+ * allows that in turn.
+ */
+function defenderForcesRepetition(pos: Pos, seen: Seen, depth: number): boolean {
+  for (const r of legalUcis(pos)) {
+    const after = applyUci(pos, r);
+    const afterFen = fenOf(after);
+    if (isThirdTime(seen, afterFen)) return true;
+    if (depth <= 1 || after.board.pawn.isEmpty()) continue;
+    const next = seenWith(seen, afterFen);
+    const wins = keepingMoves(afterFen);
+    if (wins.length > 0 && wins.every((m) => attackerRepeats(after, m, next, depth - 1))) return true;
+  }
+  return false;
+}
+
+function attackerRepeats(pos: Pos, uci: Uci, seen: Seen, depth: number): boolean {
+  if (uci.length === 5) return false; // a promotion: no position before it comes back
+  const after = applyUci(pos, uci);
+  const afterFen = fenOf(after);
+  return isThirdTime(seen, afterFen) || defenderForcesRepetition(after, seenWith(seen, afterFen), depth);
+}
+
+/**
+ * Whether a move the table calls winning gives the win away by repetition (the table knows
+ * nothing of what has been played): 'move' when the move itself puts a position on the board
+ * a third time, 'reply' when it lets the defender force that within two moves. `seen` counts
+ * the positions so far, the one the move is made in included. The defender claims it
+ * (opponentReply), as a player may (FIDE Laws 9.2).
+ */
+export function repetitionAfter(fen: string, uci: Uci, seen: Seen): 'move' | 'reply' | null {
+  const pos = positionFromFen(fen);
+  if (uci.length === 5) return null;
+  const after = applyUci(pos, uci);
+  const afterFen = fenOf(after);
+  if (isThirdTime(seen, afterFen)) return 'move';
+  return defenderForcesRepetition(after, seenWith(seen, afterFen), REPETITION_LOOKAHEAD) ? 'reply' : null;
+}
+
+/** The moves that keep the win without giving it away by repetition. */
+export function winningMovesWith(fen: string, seen: Seen): Uci[] {
+  return keepingMoves(fen).filter((u) => !repetitionAfter(fen, u, seen));
+}
+
+/**
+ * The app's move, always deterministic. Defending a lost position it plays the longest
+ * defence (best play by the table), and repeats the position a third time when it can: that
+ * is a draw. Attacking a drawn one it keeps the pawn, picks the move that leaves the defender
+ * the fewest drawing replies, and does not repeat a position a third time while it has
+ * anything else. `seen` counts the positions of the play-out so far, this one included.
+ */
+export function opponentReply(fen: string, goal: 'win' | 'hold', seen: Seen = new Map()): Uci {
   const pos = positionFromFen(fen);
   const moves = legalUcis(pos).filter((u) => !u.endsWith('r'));
   const scored = moves.map((u) => {
     const after = applyUci(pos, u);
+    const third = isThirdTime(seen, fenOf(after));
     if (goal === 'win') {
-      // Defender: taking the pawn or stalemate is best of all; otherwise maximise the distance.
-      const d = after.board.pawn.isEmpty() ? 1000 : distancePos(after) === 0 ? 999 : distancePos(after) ?? 0;
+      // Defender: taking the pawn, stalemate or a third repetition is best of all; otherwise maximise the distance.
+      const d = after.board.pawn.isEmpty() ? 1000 : distancePos(after) === 0 ? 999 : third ? 998 : distancePos(after) ?? 0;
       return { u, key: -d };
     }
+    if (third) return { u, key: 2000 };
     const promoted = u.length === 5;
     const pawnSq = after.board.pawn.first();
     const hangs = !promoted && pawnSq !== undefined && [...legalDests(after)].some(([, tos]) => tos.includes(makeSquare(pawnSq)));
@@ -167,7 +239,8 @@ export function opponentReply(fen: string, goal: 'win' | 'hold'): Uci {
   return scored[0]!.u;
 }
 
-export type KpkOutcome = 'promoted' | 'held' | 'pawn-captured' | 'stalemate' | 'not-converted';
+/** 'repetition' is told from the moves played (see Seen), never by outcomeAfter. */
+export type KpkOutcome = 'promoted' | 'held' | 'pawn-captured' | 'stalemate' | 'not-converted' | 'repetition';
 
 /** Whether the play-out has reached its end after the last move. */
 export function outcomeAfter(fen: string, goal: 'win' | 'hold', learnerMoves: number): KpkOutcome | null {
