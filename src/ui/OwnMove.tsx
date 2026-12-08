@@ -261,6 +261,8 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
 
   function retry() {
     setRetrying(true);
+    // The streak belongs to the first answer, the one recorded.
+    setRunNote(null);
     setPhase('move');
     setFen(item.fen);
     setLastMove(null);
@@ -348,7 +350,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
             <p className="result-head">
               {mark && <span className={`grade-mark is-${mark.tone}`} aria-hidden>{mark.text}</span>}
               {/* Where the position is from is said only now, under the rating. */}
-              <ResultTitle about={<>{source}.{runNote && <span data-testid="own-move-run"> {runNote}.</span>}</>}><strong data-testid="own-move-grade">{gradeHeadline({ grade: result.verdict, late: timedOut.current ? full : null })}</strong></ResultTitle>
+              <ResultTitle about={<>{source}.{runNote && <span data-testid="own-move-run"> {runNote}.</span>}{retrying && <span data-testid="own-move-retry-result"> Second try.</span>}</>}><strong data-testid="own-move-grade">{gradeHeadline({ grade: result.verdict, late: timedOut.current ? full : null })}</strong></ResultTitle>
               {!good && <button className="result-side" data-testid="own-move-retry" disabled={!armed} onClick={retry}>Another move</button>}
             </p>
             {shownLines.chips}

@@ -453,7 +453,7 @@ export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'r
             <p className="result-head">
               {head.mark && <span className={`grade-mark is-${head.tone}`} aria-hidden>{head.mark}</span>}
               {/* Where the position is from is said only now, under the verdict. */}
-              <ResultTitle about={`${gameRef(game.endDate, event.ply, game.timeClass)}.`}><strong>{head.text}</strong></ResultTitle>
+              <ResultTitle about={`${gameRef(game.endDate, event.ply, game.timeClass)}.${retrying ? ' Second go.' : ''}`}><strong>{head.text}</strong></ResultTitle>
               {!result.ok && !owes && <button className="result-side" data-testid="own-retry" disabled={!armed} onClick={retry}>Try again</button>}
             </p>
             {shown.chips}

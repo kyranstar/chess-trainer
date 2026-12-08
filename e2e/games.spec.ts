@@ -220,6 +220,7 @@ test('own games: fetched and analysed on the device, ratings and error metrics w
   await expect(drill).toHaveAttribute('data-expected', 'h5f7');
   await playMove(page, 'h5f7');
   await expect(page.getByTestId('own-verdict')).toHaveAttribute('data-ok', 'true');
+  await expect(page.getByTestId('own-verdict')).toContainText('Second go.');
   await page.getByTestId('own-next').click();
   await expect(page.getByTestId('own-done')).toBeVisible();
 
@@ -648,6 +649,8 @@ test('your move: play your own move in a position from your game and see exactly
   await playMove(page, 'a2a3');
   await page.getByTestId('own-move-no-reply').click();
   await expect(drill).toHaveAttribute('data-phase', 'done', { timeout: 30_000 });
+  // Its result says it is the second try: the first answer is the one recorded (flag of 4 December).
+  await expect(page.getByTestId('own-move-retry-result')).toHaveText('Second try.');
 
   // The next position: a quiet move, and no reply named.
   await page.getByTestId('own-move-next').click();
