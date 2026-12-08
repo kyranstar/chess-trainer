@@ -21,7 +21,7 @@ import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db'
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, completeBlock, endEarly, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, completeBlock, endEarly, isLessonAgain, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -677,7 +677,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
 
       {block.kind === 'learn' && concept && (
         <>
-          {block.notice && <p className="note">{block.notice}</p>}
+          {/* Over the lesson only what is about it: a topic waiting for a connection is said in the day's plan (flag of 4 December). */}
+          {isLessonAgain(block.notice) && <p className="note">{block.notice}</p>}
           {learnStatus && learnStatus.stage === 'taught' && concept.audience && (
             // A rules lesson is done (ADR-067, on the board since ADR-079): the next one can follow at once, or the day ends here. No practice follows on a day of the rules.
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>

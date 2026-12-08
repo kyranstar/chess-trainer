@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { applyUci, fenOf, isCheckmate, positionFromFen, sameMove, sanOf } from '../chess/rules';
 import { LESSON_MARGIN, lessonTryEvidence, SOURCE_BY_ID } from '../content';
 import { bestLineFor } from '../engine/interactive';
@@ -10,9 +10,15 @@ import { useArmed, useScreenChange } from '../app/tapGuard';
 import { useItem } from './Stage';
 import { lessonPages, pageOfStep, stepOfPage } from '../learn/pages';
 import { modernLesson } from '../learn/notation';
+import { bookRuns } from '../learn/bookText';
 import { HandLesson } from './HandLesson';
 
 type TryStep = Extract<LessonStep, { type: 'try' }>;
+
+/** A paragraph of the book as printed: its italics in italics, its dashes as dashes (see bookRuns). */
+function BookText({ text }: { text: string }) {
+  return <>{bookRuns(text).map((r, i) => (r.em ? <em key={i}>{r.text}</em> : <Fragment key={i}>{r.text}</Fragment>))}</>;
+}
 
 /** "1918, " from a source whose id ends in its year (the books do); nothing otherwise. */
 function sourceYear(id: string): string {
@@ -151,7 +157,7 @@ export function LessonTry({ lesson, stepIndex, step, sessionId, context, onDone,
       {context === 'lesson' && (
         <div className="your-turn" data-testid="your-turn">
           <span className="your-turn-label">Your turn</span>
-          {(leadIn ?? (hideBefore ? [] : step.before ?? [])).map((p, i) => <p className="lead-in" key={i}>{p}</p>)}
+          {(leadIn ?? (hideBefore ? [] : step.before ?? [])).map((p, i) => <p className="lead-in" key={i}><BookText text={p} /></p>)}
         </div>
       )}
       <div className="lesson-board">
@@ -167,7 +173,7 @@ export function LessonTry({ lesson, stepIndex, step, sessionId, context, onDone,
           </div>
         )}
       </div>
-      {finished && step.after.map((p, i) => <p className="quoted" key={i}>{p}</p>)}
+      {finished && step.after.map((p, i) => <p className="quoted" key={i}><BookText text={p} /></p>)}
       <div className="actions dock split">
         {back}
         {!finished && <button disabled={!armed} onClick={reveal}>Show the answer</button>}
@@ -269,7 +275,7 @@ function BookLesson({ lesson: printed, sessionId, onFinished, onExit, showExit =
               {page.figures.map((f) => <LessonFigure key={f.step + f.caption} fen={f.fen} caption={f.caption} half={page.figures.length > 1} />)}
             </div>
           )}
-          {page.paragraphs.map((p, i) => <p className="quoted" key={i}>{p}</p>)}
+          {page.paragraphs.map((p, i) => <p className="quoted" key={i}><BookText text={p} /></p>)}
           <div className="actions dock split">{back}<button className="primary" data-testid="lesson-next" disabled={!stepArmed} onClick={() => void advance()}>Continue</button></div>
         </>
       ) : (

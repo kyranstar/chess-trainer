@@ -103,7 +103,9 @@ export function planSession(input: PlanInput): SessionRecord {
 
   // Learn
   const { pick, deferred, again } = nextToLearn(statuses, { online, newToChess: input.newToChess, now });
-  const deferredNote = deferred ? `“${deferred.concept.title}” needs a connection. Open it from Course when you have one.` : null;
+  // Said only when it is so: online, a topic whose lessons are linked is passed over for one on the
+  // device all the same (nextToLearn), and is there in Course to open (flag of 4 December).
+  const deferredNote = deferred && !online ? `“${deferred.concept.title}” needs a connection. Open it from Course when you have one.` : null;
   let learn: SessionBlock;
   if (pick) {
     learn = block('learn', {

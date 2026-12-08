@@ -75,6 +75,11 @@ describe('session plan', () => {
     expect(taught.order).toBeGreaterThan(linkOnly.order);
     expect(learn.notice).toContain(linkOnly.title);
     expect(learn.notice).toMatch(/connection/);
+    // Online the same lesson is taught and nothing is said about a connection (flag of 4 December:
+    // "“Forcing moves: checks, captures, threats” needs a connection" over a lesson read online).
+    const online = plan(done, { online: true }).blocks[1]!;
+    expect(online.conceptId).toBe(learn.conceptId);
+    expect(online.notice).toBeNull();
   });
 
   it('a test that was not passed: the day teaches its lesson again and says why, in the plan and over the lesson (ADR-067)', () => {
