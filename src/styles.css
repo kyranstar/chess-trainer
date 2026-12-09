@@ -267,6 +267,14 @@ progress::-moz-progress-bar { background: var(--felt); }
 .concept { display: flex; flex-direction: column; gap: 0.9rem; }
 .concept section { display: flex; flex-direction: column; gap: 0.55rem; padding-top: 0.9rem; border-top: 1px solid var(--rule); }
 .definition { font-size: 1.1rem; }
+/* The topic loop's reading (ADR-083): an open text in today's words, the article's caption small under its diagram, the credit the licence asks for at the foot. */
+.open-caption { font-size: 0.875rem; color: var(--muted, #5A6475); margin-top: 0.5rem; }
+.open-text { font-size: 1.0625rem; line-height: 1.5; max-width: 36em; }
+/* The move to find in an open lesson: the article's words, not a book's. */
+.lesson.is-open .quoted, .lesson.is-open .lead-in { font-family: inherit; font-size: 1.0625rem; line-height: 1.5; text-indent: 0; }
+.open-credit { font-size: 0.75rem; color: var(--muted, #5A6475); }
+.open-credit > summary { cursor: pointer; text-decoration: underline; list-style: none; }
+.open-credit > summary::-webkit-details-marker { display: none; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 0.9rem; font-size: 0.97rem; }
 .facts dt { color: var(--muted); }
 .resource { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; }

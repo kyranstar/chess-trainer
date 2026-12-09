@@ -5,7 +5,7 @@
 Fixed criteria, in this order: the theme; no mate theme; the solver's first move is the pattern
 on the board (fork_targets, the rule of src/games/motifs.ts); the solver has at least six legal
 moves; the first move does not take on the square the setup move landed on (not the middle of
-an exchange); then the lowest ratings, ties by id. Prints the positions as the lesson's hand
+an exchange); the answer does not take the piece that forks; then the lowest ratings, ties by id. Prints the positions as the lesson's hand
 steps; the lesson gate (lessons.py) then asks the engine whether each move is the best by a
 clear margin, and a position it rejects is replaced by the next.
 """
@@ -37,6 +37,10 @@ def candidates(pack: list[dict], theme: str) -> list[dict]:
         if first not in board.legal_moves or board.legal_moves.count() < MIN_LEGAL:
             continue
         if board.is_capture(first) and first.to_square == setup.to_square:
+            continue
+        # The answer must not take the piece that forks: the lesson stops after the answer, and a
+        # fork whose piece is taken back would end on a position that looks lost.
+        if len(moves) > 2 and chess.Move.from_uci(moves[2]).to_square == first.to_square:
             continue
         targets = fork_targets(board, first)
         if len(targets) < 2:

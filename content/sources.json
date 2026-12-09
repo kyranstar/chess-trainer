@@ -135,6 +135,25 @@
       "accessRequirement": "none",
       "onlineRequired": false,
       "lastReviewedAt": "2026-12-02"
+    },
+    {
+      "id": "wikipedia-fork-chess",
+      "title": "Fork (chess)",
+      "author": "Wikipedia contributors",
+      "provider": "Wikipedia",
+      "url": "https://en.wikipedia.org/w/index.php?title=Fork_(chess)&oldid=1384665557",
+      "sourceType": "wikipedia",
+      "permission": "cc-by-sa",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "licenseNotes": "CC BY-SA 4.0. The revision of 9 November 2026 (1384665557), pinned by its id and the sha256 of its wikitext. Cut, never reworded (ADR-083); the lesson file that holds the excerpt is under the same licence, attributed on screen.",
+      "contentVersion": "Wikipedia revision 1384665557 of 2026-11-09, wikitext sha256 77c7f64e5ac0bab29146de5014cb8aafa7a91f2ddef8a60c9606e04e48541b71",
+      "localFile": "wikipedia-fork-chess-1384665557.wiki",
+      "fetchUrl": "https://en.wikipedia.org/w/index.php?title=Fork_(chess)&oldid=1384665557&action=raw",
+      "sha256": "77c7f64e5ac0bab29146de5014cb8aafa7a91f2ddef8a60c9606e04e48541b71",
+      "teachingLevel": "beginner",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-09"
     }
   ]
 }

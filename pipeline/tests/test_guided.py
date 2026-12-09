@@ -23,3 +23,4 @@ def test_pick_is_deterministic_and_easy():
     assert ratings == sorted(ratings) and ratings[-1] < 900
     for _, s in candidates(pack, "fork")[:8]:
         assert len(s["rings"]) >= 2
+        assert s.get("reply", "")[2:4] != s["accept"][0][2:4]

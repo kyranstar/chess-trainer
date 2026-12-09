@@ -294,10 +294,12 @@
     "safety.hanging-pieces"
    ],
    "descriptionTheme": "fork",
+   "task": "Find the fork.",
    "themes": [
     "fork"
    ],
    "localLessons": [
+    "wikipedia-fork",
     "lasker-double-attack"
    ],
    "links": [
@@ -328,7 +330,7 @@
     ]
    },
    "stepsMethod": "Step 2",
-   "revision": 1
+   "revision": 2
   },
   {
    "id": "tactics.pin",

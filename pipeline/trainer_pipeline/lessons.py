@@ -459,8 +459,11 @@ def check_guided(step: dict, where: str, engine: chess.engine.SimpleEngine | Non
     if step.get("reply"):
         after = board.copy(stack=False)
         after.push(move)
-        if chess.Move.from_uci(step["reply"]) not in after.legal_moves:
+        reply = chess.Move.from_uci(step["reply"])
+        if reply not in after.legal_moves:
             raise LessonError(f"{where}: illegal reply {step['reply']}")
+        if reply.to_square == move.to_square:
+            raise LessonError(f"{where}: the reply takes the piece that forks")
     if engine is None:
         return None
     cp, next_cp = singled_out(board, move.uci(), engine, where)

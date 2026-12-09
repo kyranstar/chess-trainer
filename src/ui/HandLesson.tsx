@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useDb, useFocusMode } from '../app/store';
 import { useArmed, useScreenChange } from '../app/tapGuard';
-import type { Lesson } from '../content/types';
+import type { HandStep, Lesson } from '../content/types';
+import { attackedTargets } from '../games/motifs';
+import { parseSquare } from 'chessops/util';
+import { applyUci, fenOf, positionFromFen } from '../chess/rules';
 import { getMeta, recordLessonEvent, setMeta } from '../db/db';
 import { handAnswer, judgeHand } from '../learn/byHand';
 import { type Miss, missOf, wonLine } from '../learn/capture';
@@ -18,11 +21,27 @@ import { Board } from './Board';
  * the board, with the piece that takes back, before "Try again" (`learn/capture.ts`). The
  * lesson ends by saying how many positions were solved without help.
  */
-export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { lesson: Lesson; onFinished: () => void; onExit: () => void; showExit?: boolean }) {
+export function HandLesson({ lesson, onFinished, onExit, showExit = true, steps: given, progressKey, record = true, frame, lastExtra }: {
+  lesson: Lesson; onFinished: () => void; onExit: () => void; showExit?: boolean;
+  /** Guided positions of the topic loop (ADR-083) in place of `lesson.byHand`. */
+  steps?: HandStep[];
+  /** Where the position reached is kept, when it is not the lesson's own key. */
+  progressKey?: string;
+  /** False when the lesson around these steps records its own start and end. */
+  record?: boolean;
+  /** The steps are a part of a longer lesson: where they stand in its bar, and what goes beside "Leave". */
+  frame?: { offset: number; total: number; extra?: ReactNode };
+  /** Shown under the last step once it is done. */
+  lastExtra?: ReactNode;
+}) {
   const db = useDb();
   useFocusMode();
-  const steps = lesson.byHand!;
-  const key = `lessonProgress:${lesson.id}@${lesson.revision}`;
+  const steps = given ?? lesson.byHand!;
+  const key = progressKey ?? `lessonProgress:${lesson.id}@${lesson.revision}`;
+  /** Guided: arrows from the moved piece to what it still attacks once the reply is on the board. */
+  const [arrows, setArrows] = useState<{ uci: string; who: 'best' }[]>([]);
+  const replyTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (replyTimer.current !== null) window.clearTimeout(replyTimer.current); }, []);
   const [index, setIndex] = useState<number | null>(null);
   /** The position after the asked move, once it is made. */
   const [done, setDone] = useState<{ fen: string; move: string } | null>(null);
@@ -45,10 +64,10 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
       if (!live) return;
       setHelped(help);
       setIndex(Math.min(saved, steps.length - 1));
-      if (saved === 0) await recordLessonEvent(db, { conceptId: lesson.conceptId, lessonId: lesson.id, url: null, type: 'local-started', ts: Date.now() });
+      if (saved === 0 && record) await recordLessonEvent(db, { conceptId: lesson.conceptId, lessonId: lesson.id, url: null, type: 'local-started', ts: Date.now() });
     })();
     return () => { live = false; };
-  }, [db, key, helpKey, lesson, steps.length]);
+  }, [db, key, helpKey, lesson, steps.length, record]);
 
   useScreenChange(`${lesson.id}|${index}|${done !== null}|${miss !== null}|${summary}`);
   const armed = useArmed();
@@ -60,13 +79,15 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
     setDone(null);
     setOther(false);
     setMiss(null);
+    setArrows([]);
+    if (replyTimer.current !== null) window.clearTimeout(replyTimer.current);
     setResetKey((k) => k + 1);
     window.scrollTo(0, 0);
   }
   async function advance() {
     if (index === null) return;
     if (index + 1 >= steps.length) {
-      await recordLessonEvent(db, { conceptId: lesson.conceptId, lessonId: lesson.id, url: null, type: 'local-completed', ts: Date.now() });
+      if (record) await recordLessonEvent(db, { conceptId: lesson.conceptId, lessonId: lesson.id, url: null, type: 'local-completed', ts: Date.now() });
       await setMeta(db, key, 0);
       if (solving) return setSummary(true);
       onFinished();
@@ -88,6 +109,24 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
       setDone({ fen: verdict.fen, move: uci });
       setOther(false);
       setFlash(`right:${Date.now()}`);
+      const reply = step.reply;
+      if (reply) {
+        // The other side answers (ADR-083), then what the moved piece still attacks is pointed at; no sentence.
+        replyTimer.current = window.setTimeout(() => {
+          replyTimer.current = null;
+          try {
+            const pos = applyUci(positionFromFen(verdict.fen), reply);
+            const fen = fenOf(pos);
+            const from = uci.slice(2, 4);
+            setDone({ fen, move: reply });
+            // Only from the piece that forked, if it still stands there (the reply took nothing of it).
+            const mine = pos.board.get(parseSquare(from)!)?.color === (step.fen.split(' ')[1] === 'w' ? 'white' : 'black');
+            setArrows(mine ? attackedTargets(fen, from).map((to) => ({ uci: `${from}${to}`, who: 'best' as const })) : []);
+          } catch {
+            // A reply that cannot be played leaves the position after the move.
+          }
+        }, 400);
+      }
       return;
     }
     if (verdict.kind === 'other' && step.capture) {
@@ -119,13 +158,14 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
   }
 
   return (
-    <article className="lesson is-hand" data-testid="hand-lesson" data-step={index + 1} data-steps={steps.length} data-done={done !== null} data-miss={miss !== null} data-answer={done ? '' : handAnswer(step)}>
+    <article className="lesson is-hand" data-testid="hand-lesson" data-step={index + 1} data-steps={steps.length} data-done={done !== null} data-miss={miss !== null} data-answer={done ? '' : handAnswer(step)} data-puzzle={step.puzzle ?? ''}>
       <header>
         <div className="lesson-bar">
-          <progress value={index + 1} max={steps.length} aria-label={`Part ${index + 1} of ${steps.length}`} />
+          <progress value={(frame?.offset ?? 0) + index + 1} max={frame?.total ?? steps.length} aria-label={`Part ${(frame?.offset ?? 0) + index + 1} of ${frame?.total ?? steps.length}`} />
+          {frame?.extra}
           {showExit && <button className="quiet" data-testid="lesson-exit" onClick={onExit}>Leave</button>}
         </div>
-        {index === 0 && <h2 className="lesson-title">{lesson.title}</h2>}
+        {index === 0 && !frame && <h2 className="lesson-title">{lesson.title}</h2>}
       </header>
       <div className="hand-say">{step.say.map((p, i) => <p key={i}>{p}</p>)}</div>
       <div className="lesson-board">
@@ -137,6 +177,7 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
           line={miss?.reply ? 'other' : null}
           marks={done || miss ? undefined : step.marks}
           rings={done || miss ? undefined : step.rings?.map((square) => ({ square }))}
+          arrows={done ? arrows : undefined}
           onMove={play}
           resetKey={resetKey}
           flash={flash}
@@ -144,11 +185,12 @@ export function HandLesson({ lesson, onFinished, onExit, showExit = true }: { le
       </div>
       <div aria-live="polite" className="hand-ask">
         {done
-          ? <p className="hand-done" data-testid="hand-done">{step.capture ? wonLine(step.fen, done.move) : step.after ?? 'Done.'}</p>
+          ? <p className="hand-done" data-testid="hand-done">{step.capture ? wonLine(step.fen, done.move) : step.pattern ? '' : step.after ?? 'Done.'}</p>
           : miss
             ? <p className="prompt" data-testid="hand-miss">{miss.text}</p>
-            : <p className="prompt" data-testid="hand-task">{step.task}</p>}
+            : <p className="prompt" data-testid="hand-task">{step.pattern ? `${step.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move. ` : ''}{step.task}</p>}
         {other && !done && <p className="muted" data-testid="hand-other">Not the move asked for.</p>}
+        {done && index + 1 >= steps.length && lastExtra}
       </div>
       <div className="actions dock split">
         {index > 0 && <button data-testid="lesson-back" onClick={() => { void setMeta(db, key, index - 1); show(index - 1); }}>Back</button>}

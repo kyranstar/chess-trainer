@@ -7,6 +7,7 @@ import type { Concept, Lesson, LessonLink } from '../content/types';
 import { recordLessonEvent } from '../db/db';
 import { CHECK, type ConceptStatus, KPK_CHECK, needsRefresh, nextToLearn } from '../learn/curriculum';
 import { learnedCount, learnLabel, statusLine } from '../learn/labels';
+import { topicStart } from '../learn/topicLesson';
 import { formatPct } from '../metrics/metrics';
 import { LessonPlayer } from './LessonPlayer';
 import { CheckRunner } from './runners';
@@ -158,8 +159,10 @@ function providerName(l: LessonLink): string {
 }
 
 /** Everything about one concept: definition, lessons (local and linked), and the check. */
-export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }: {
+export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded, comeback = false }: {
   concept: Concept; learner: Learner; sessionId: string | null; onTaught?: () => void; embedded?: boolean;
+  /** The topic is back on evidence (ADR-083 §6a): its lesson opens, on the guided positions. */
+  comeback?: boolean;
 }) {
   const db = useDb();
   const online = useOnline();
@@ -167,7 +170,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
   // In a session the lesson stored on the device opens at once: the learner tapped "start
   // training", not "choose how to study". Leaving the lesson shows the other ways.
   const [mode, setMode] = useState<{ kind: 'overview' } | { kind: 'lesson'; id: string } | { kind: 'check' }>(() =>
-    embedded && concept.localLessons.length > 0 && (status.again || (status.stage !== 'taught' && status.stage !== 'demonstrated')) ? { kind: 'lesson', id: concept.localLessons[0]! } : { kind: 'overview' });
+    embedded && concept.localLessons.length > 0 && (status.again || comeback || (status.stage !== 'taught' && status.stage !== 'demonstrated')) ? { kind: 'lesson', id: concept.localLessons[0]! } : { kind: 'overview' });
   const [opened, setOpened] = useState<string | null>(null);
   const openedBefore = learner.events.some((e) => e.conceptId === concept.id && e.type === 'link-opened');
   // A lesson that is back after a test that was not passed: opened since then (a reload in between must not take the button away).
@@ -182,7 +185,9 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded }
   ));
   if (mode.kind === 'lesson') {
     const lesson = LESSON_BY_ID.get(mode.id)!;
-    return framed('Lesson', <LessonPlayer lesson={lesson} sessionId={sessionId} showExit={!!embedded} onFinished={() => { overview(); onTaught?.(); }} onExit={overview} />);
+    const done = new Set(learner.events.filter((e) => e.type === 'local-completed' && e.conceptId === concept.id).map((e) => e.lessonId));
+    const topic = lesson.guided ? topicStart({ again: embedded ? status.again : false, comeback: !!embedded && comeback, finished: done, lessonId: lesson.id }) : undefined;
+    return framed('Lesson', <LessonPlayer key={lesson.id} lesson={lesson} sessionId={sessionId} showExit={!!embedded} topic={topic} onOpenLesson={(id) => setMode({ kind: 'lesson', id })} onFinished={() => { overview(); onTaught?.(); }} onExit={overview} />);
   }
   if (mode.kind === 'check') {
     return framed('', <CheckRunner concept={concept} learner={learner} sessionId={sessionId} onDone={overview} />);

@@ -12,6 +12,7 @@ import { lessonPages, pageOfStep, stepOfPage } from '../learn/pages';
 import { modernLesson } from '../learn/notation';
 import { bookRuns } from '../learn/bookText';
 import { HandLesson } from './HandLesson';
+import { TopicLesson } from './TopicLesson';
 
 type TryStep = Extract<LessonStep, { type: 'try' }>;
 
@@ -27,8 +28,10 @@ function sourceYear(id: string): string {
 }
 
 /** One "find the author's move" interaction inside a lesson (also reused for spaced review). */
-export function LessonTry({ lesson, stepIndex, step, sessionId, context, onDone, hideBefore = false, back, leadIn }: {
+export function LessonTry({ lesson, stepIndex, step, sessionId, context, onDone, hideBefore = false, back, leadIn, prompt }: {
   lesson: Lesson; stepIndex: number; step: TryStep; sessionId: string | null; context: 'lesson' | 'review'; onDone: () => void;
+  /** What is asked, after whose move it is: the topic's task line in an open lesson (ADR-083); the book's move otherwise. */
+  prompt?: string;
   /** A control put beside the main button (the lesson's "Back"). */
   back?: ReactNode;
   /** Review shows the position without the lead-in text, which would give the move away. */
@@ -163,7 +166,7 @@ export function LessonTry({ lesson, stepIndex, step, sessionId, context, onDone,
       <div className="lesson-board">
         <Board fen={fen} orientation={solver} movable={finished || checking ? null : solver} lastMove={lastMove} onMove={(u) => void onMove(u)} resetKey={resetKey} />
       </div>
-      {!finished && <p className="prompt">{side} to move. Find the book’s move.</p>}
+      {!finished && <p className="prompt">{side} to move. {prompt ?? 'Find the book’s move.'}</p>}
       <div aria-live="polite">
         {wrong && !finished && <div className="verdict wrong"><strong>{wrong} is not the move the text plays.</strong></div>}
         {checking && <p className="muted">Checking your move with the engine</p>}
@@ -197,7 +200,13 @@ export function LessonPlayer(props: {
   lesson: Lesson; sessionId: string | null; onFinished: () => void; onExit: () => void;
   /** False where the frame around the lesson already has the way out. */
   showExit?: boolean;
+  /** A lesson of the topic loop: where it opens and which guided positions it asks (see learn/topicLesson.ts). */
+  topic?: { start: 'read' | 'guided'; set: 'first' | 'again' };
+  /** Opens another lesson of the topic ("Read more"). */
+  onOpenLesson?: (id: string) => void;
 }) {
+  // The topic loop (ADR-083): an open text to read, then guided positions.
+  if (props.lesson.guided) return <TopicLesson lesson={props.lesson} sessionId={props.sessionId} start={props.topic?.start ?? 'read'} set={props.topic?.set ?? 'first'} onFinished={props.onFinished} onExit={props.onExit} showExit={props.showExit} onOpenLesson={props.onOpenLesson} />;
   // A lesson done on the board, not read (ADR-079).
   if (props.lesson.byHand) return <HandLesson lesson={props.lesson} onFinished={props.onFinished} onExit={props.onExit} showExit={props.showExit} />;
   return <BookLesson {...props} />;

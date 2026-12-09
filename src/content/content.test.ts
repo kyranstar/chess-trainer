@@ -35,7 +35,9 @@ describe('curated content', () => {
     for (const l of LESSONS) {
       const src = SOURCE_BY_ID.get(l.sourceId);
       expect(src, l.sourceId).toBeDefined();
-      expect(['public-domain-reviewed', 'cc0', 'licensed', 'user-authored']).toContain(src!.permission);
+      expect(['public-domain-reviewed', 'cc0', 'licensed', 'user-authored', 'cc-by-sa']).toContain(src!.permission);
+      // An open text under CC BY-SA (ADR-083) carries its licence and attribution in the lesson file.
+      if (src!.permission === 'cc-by-sa') expect(l.licence).toBe('CC-BY-SA-4.0');
       expect(CONCEPT_BY_ID.get(l.conceptId)?.localLessons).toContain(l.id);
     }
   });

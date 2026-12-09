@@ -2,7 +2,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { isAdminLike } from '../account/role';
-import { topicsFor } from '../content';
+import { LESSON_PUZZLES, topicsFor } from '../content';
 import type { TrainerDB } from '../db/db';
 import { packStatus, type PackStatus } from '../db/pack';
 import type { Attempt, GameJournalEntry, LessonEvent, ReviewState, SessionRecord } from '../db/types';
@@ -55,7 +55,8 @@ export function useLearner(): Learner {
       level: estimateLevel(a, startLevel(a, chosenStart)),
       levelStart: startLevel(a, chosenStart),
       newToChess: chosenStart === LEVEL_STARTS.new,
-      seen: new Set(a.filter((x) => x.exerciseKind === 'puzzle').map((x) => x.exerciseId.replace(/^lichess:/, ''))),
+      // A position a lesson is built on counts as seen: it is not asked again as new (ADR-083).
+      seen: new Set([...LESSON_PUZZLES, ...a.filter((x) => x.exerciseKind === 'puzzle').map((x) => x.exerciseId.replace(/^lichess:/, ''))]),
     };
   }, [attempts, events, reviews, chosenStart]);
 }

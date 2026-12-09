@@ -27,6 +27,12 @@ export const linksFor = (c: Concept, adminLike: boolean): Concept['links'] => (a
 export const courseSize = (adminLike: boolean): number => topicsFor(adminLike).filter((c) => !c.audience).length;
 export const LESSONS: Lesson[] = Object.values(lessonModules);
 export const LESSON_BY_ID = new Map(LESSONS.map((l) => [l.id, l]));
+/** The Lichess positions lessons are built on: never asked again as unseen. */
+export const LESSON_PUZZLES = new Set(LESSONS.flatMap((l) => [...(l.byHand ?? []), ...(l.guided ?? []), ...(l.guidedAgain ?? [])]).flatMap((s) => (s.puzzle ? [s.puzzle] : [])));
+/** The topic's lesson in the loop of ADR-083 (read, then guided), if it has one. */
+export function topicLesson(c: Concept): Lesson | null {
+  return c.localLessons.map((id) => LESSON_BY_ID.get(id)).find((l) => !!l?.guided) ?? null;
+}
 export const SOURCES = sourcesJson.sources as unknown as Source[];
 export const SOURCE_BY_ID = new Map(SOURCES.map((s) => [s.id, s]));
 export const THEMES = themesJson.themes as Record<string, { name: string; description: string }>;

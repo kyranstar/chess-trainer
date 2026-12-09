@@ -1318,6 +1318,112 @@
       "lesson": "rules-knight-pawn",
       "revision": 1,
       "tries": []
+    },
+    {
+      "lesson": "wikipedia-fork",
+      "revision": 1,
+      "tries": [
+        {
+          "step": 3,
+          "fen": "r5k1/1p1q1pbp/6p1/2Pp4/p4Q2/P4P2/B2B1nPP/2R3K1 b - - 2 34",
+          "move": "f2d3",
+          "san": "Nd3",
+          "engineBest": "f2d3",
+          "bestWinPct": 92.4,
+          "moveWinPct": 92.9,
+          "alternatives": []
+        },
+        {
+          "step": "guided 1",
+          "fen": "8/6p1/2q3kp/p2R1p2/2p2P2/P1P3P1/3R1K2/8 w - - 1 43",
+          "puzzle": "nDRLk",
+          "moves": [
+            {
+              "uci": "d5d6",
+              "verdict": "the fork; best by a clear margin",
+              "cp": 794,
+              "bestCp": 794,
+              "nextCp": -99,
+              "depth": 18
+            }
+          ]
+        },
+        {
+          "step": "guided 2",
+          "fen": "8/p7/Pp3k1n/8/5p2/3P4/5K1R/8 b - - 1 45",
+          "puzzle": "SJBMU",
+          "moves": [
+            {
+              "uci": "h6g4",
+              "verdict": "the fork; best by a clear margin",
+              "cp": 602,
+              "bestCp": 602,
+              "nextCp": -408,
+              "depth": 18
+            }
+          ]
+        },
+        {
+          "step": "guided 3",
+          "fen": "8/8/2p1k3/3n1r2/1p1P2QP/8/PPK5/8 b - - 4 42",
+          "puzzle": "MBDx3",
+          "moves": [
+            {
+              "uci": "d5e3",
+              "verdict": "the fork; best by a clear margin",
+              "cp": 741,
+              "bestCp": 741,
+              "nextCp": -598,
+              "depth": 18
+            }
+          ]
+        },
+        {
+          "step": "again 1",
+          "fen": "8/8/5kpn/8/5KPP/8/5P2/8 w - - 1 55",
+          "puzzle": "pTKKn",
+          "moves": [
+            {
+              "uci": "g4g5",
+              "verdict": "the fork; best by a clear margin",
+              "cp": 537,
+              "bestCp": 537,
+              "nextCp": 18,
+              "depth": 18
+            }
+          ]
+        },
+        {
+          "step": "again 2",
+          "fen": "6k1/p5pp/2r5/2pN4/p7/2P2K1P/1P6/8 w - - 0 44",
+          "puzzle": "bPpQR",
+          "moves": [
+            {
+              "uci": "d5e7",
+              "verdict": "the fork; best by a clear margin",
+              "cp": 534,
+              "bestCp": 534,
+              "nextCp": -637,
+              "depth": 18
+            }
+          ]
+        },
+        {
+          "step": "again 3",
+          "fen": "6k1/3r3p/p5p1/2p5/PpP1Np2/8/1P5P/5K2 w - - 0 43",
+          "puzzle": "C9csw",
+          "moves": [
+            {
+              "uci": "e4f6",
+              "verdict": "the fork; best by a clear margin",
+              "cp": 621,
+              "bestCp": 621,
+              "nextCp": -602,
+              "depth": 18
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -7,9 +7,11 @@
 - Lichess practice and Learn interfaces: use official links. Do not infer that a website's program source license automatically covers third-party course annotations or all written content.
 - Steps Method: reference for progression; workbook/manual exercises are copyrighted and not bundled without license.
 - Source links, identifiers, course titles, and user-entered notes may be stored as provenance; never bypass paywalls or membership controls.
+- Wikipedia (and Wikibooks): CC BY-SA 4.0 (ADR-083). A pinned revision only (its id and the sha256 of its wikitext in `content/sources.json`), fetched once by the pipeline, never at run time. Sentences and captions are cut, never reworded, and found word for word in the revision by `pipeline/trainer_pipeline/lessons.py`; diagrams must equal the article's. The lesson file that holds an excerpt is itself CC BY-SA 4.0 (`licence` in the file); the screen credits it ("Wikipedia · CC BY-SA", with the article, "Wikipedia contributors", the revision, the licence and "An excerpt." one tap away).
+- *Predator at the Chessboard* (Ward Farnsworth, CC BY-NC-ND 2.5): linked only, never copied (ADR-083).
 
 ## Source registry fields
-`source_id, title, author, provider, url, source_type, permission_type(link|cc0|licensed|user-authored|public-domain-reviewed), license_url, license_notes, content_version, teaching_level, concepts, access_requirement, online_required, last_reviewed_at`.
+`source_id, title, author, provider, url, source_type, permission_type(link|cc0|licensed|user-authored|public-domain-reviewed|cc-by-sa), license_url, license_notes, content_version, teaching_level, concepts, access_requirement, online_required, last_reviewed_at`.
 
 ## Lesson publishing gate
 Before 'Ready for learning' status: human-written verified text or a linked external course; specific lesson objective; prerequisite match; legal content permission; worked/linked example; at least one unseen assessment; correct alternate solutions; sensible hint/feedback; reviewer and date. Drafts don't silently ship.
