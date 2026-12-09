@@ -197,6 +197,101 @@ def hoyle_diagram(text: str, number: int) -> str:
 
 
 #: How each book's e-text draws its boards. A book not named here is read as the Lasker e-texts are.
+_LINK_PIPED = re.compile(r"\[\[([^\[\]|]*)\|([^\[\]]*)\]\]")
+_LINK = re.compile(r"\[\[([^\[\]]*)\]\]")
+_TEMPLATE = re.compile(r"\{\{([^{}]*)\}\}")
+_DIAGRAM_NAMES = ("chess diagram", "chess diagram small")
+
+
+def _unlink(s: str) -> str:
+    """Wiki links to the words they show: [[a|b]] is b, [[a]] is a."""
+    return _LINK.sub(lambda m: m.group(1), _LINK_PIPED.sub(lambda m: m.group(2), s))
+
+
+def _diagram_params(inner: str) -> list[str]:
+    return [p.strip() for p in inner.split("|")]
+
+
+def render_wikitext(raw: str) -> str:
+    """The words of a Wikipedia revision as a reader sees them, for the verbatim check: comments,
+    references and tags dropped; links as their words; {{chessgloss|...}} as its words; each chess
+    diagram as its title and caption; every other template dropped; bold and italic marks dropped."""
+    s = re.sub(r"<!--.*?-->", "", raw, flags=re.S)
+    s = re.sub(r"<ref[^>]*/>", "", s)
+    s = re.sub(r"<ref[^>]*>.*?</ref>", "", s, flags=re.S)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = _unlink(s)
+
+    def template(m: re.Match) -> str:
+        parts = m.group(1).split("|")
+        name = parts[0].strip().lower()
+        if name == "chessgloss":
+            return parts[-1].strip()
+        if name in _DIAGRAM_NAMES:
+            params = _diagram_params(m.group(1))
+            return f"\n{params[2]}\n{params[-1]}\n" if len(params) >= 68 else ""
+        return ""
+
+    while True:
+        t = _TEMPLATE.sub(template, s)
+        if t == s:
+            break
+        s = t
+    return s.replace("'''", "").replace("''", "")
+
+
+def wikipedia_diagram(raw: str, number: int) -> str:
+    """Board part of the FEN of the n-th (1-based) {{Chess diagram}} or {{Chess diagram small}} of a
+    revision: alignment, title, 64 cells from a8 to h1, caption. A cell such as "nl" (white knight) or
+    "kd" (black king) is a piece; any other cell is an empty square."""
+    found = [m.start() for m in re.finditer(r"\{\{\s*Chess diagram(?: small)?\s*\n?\|", raw, re.I)]
+    if len(found) < number:
+        raise LessonError(f"Chess diagram {number} not found")
+    start, depth, i = found[number - 1], 0, found[number - 1]
+    while i < len(raw):
+        if raw.startswith("{{", i):
+            depth, i = depth + 1, i + 2
+        elif raw.startswith("}}", i):
+            depth, i = depth - 1, i + 2
+            if depth == 0:
+                break
+        else:
+            i += 1
+    params = _diagram_params(_unlink(raw[start + 2 : i - 2]))
+    if len(params) < 68:
+        raise LessonError(f"Chess diagram {number}: {len(params)} fields, not 64 cells")
+    cells = params[3:67]
+
+    def piece_of(c: str) -> str | None:
+        if re.fullmatch(r"[kqrbnp][ld]", c):
+            return c[0].upper() if c[1] == "l" else c[0]
+        return None
+
+    rows = [[c if piece_of(c) else "" for c in cells[r * 8 : r * 8 + 8]] for r in range(8)]
+    return _fen_rows(rows, piece_of, f"Chess diagram {number}")
+
+
+#: The fork test of src/games/motifs.ts (isForkMove), for choosing positions: after the move the moved
+#: piece attacks two or more of the other side's pieces, each the king, undefended, or worth more.
+_VALUE = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
+
+
+def fork_targets(board: chess.Board, move: chess.Move) -> list[str]:
+    after = board.copy(stack=False)
+    after.push(move)
+    piece = after.piece_at(move.to_square)
+    if piece is None:
+        return []
+    out = []
+    for sq in after.attacks(move.to_square):
+        t = after.piece_at(sq)
+        if t is None or t.color == piece.color:
+            continue
+        if t.piece_type == chess.KING or _VALUE[t.piece_type] > _VALUE[piece.piece_type] or not after.attackers(t.color, sq):
+            out.append(chess.square_name(sq))
+    return sorted(out)
+
+
 DIAGRAM_READERS = {
     "blue-book-of-chess-1910": blue_book_diagram,
     "hoyles-games-modernized-1909": hoyle_diagram,
@@ -334,6 +429,44 @@ def unprotected_capture_problem(board: chess.Board, move: chess.Move) -> str | N
     return None
 
 
+def singled_out(board: chess.Board, uci: str, engine: chess.engine.SimpleEngine, where: str) -> tuple[int, int | None]:
+    """The engine's first choice must be `uci`, by CAPTURE_MARGIN_CP or more at CAPTURE_DEPTH: the
+    scores of the first and second choice."""
+    engine.protocol.send_line("ucinewgame")  # type: ignore[attr-defined]
+    lines = engine.analyse(board, chess.engine.Limit(depth=CAPTURE_DEPTH), multipv=2)
+    cp = [line["score"].pov(board.turn).score(mate_score=100000) for line in lines]
+    best = lines[0]["pv"][0].uci()
+    gap = cp[0] - cp[1] if len(cp) > 1 else None
+    if best != uci or (gap is not None and gap < CAPTURE_MARGIN_CP):
+        raise LessonError(f"{where}: the engine does not single out {uci} (best {best}, margin {gap})")
+    return cp[0], cp[1] if len(cp) > 1 else None
+
+
+def check_guided(step: dict, where: str, engine: chess.engine.SimpleEngine | None) -> dict | None:
+    """A guided position (ADR-083): a Lichess puzzle (CC0) asked with the topic's task line. Legal,
+    one move asked, the reply legal after it, the pattern on the board, and with an engine the move
+    is the best by a clear margin."""
+    board = chess.Board(step["fen"])
+    if not board.is_valid():
+        raise LessonError(f"{where}: not a legal position: {step['fen']}")
+    if len(step["accept"]) != 1:
+        raise LessonError(f"{where}: a guided position asks for one move")
+    move = chess.Move.from_uci(step["accept"][0])
+    if move not in board.legal_moves:
+        raise LessonError(f"{where}: illegal move {move.uci()} in {board.fen()}")
+    if step.get("pattern") == "fork" and len(fork_targets(board, move)) < 2:
+        raise LessonError(f"{where}: {move.uci()} is not a fork")
+    if step.get("reply"):
+        after = board.copy(stack=False)
+        after.push(move)
+        if chess.Move.from_uci(step["reply"]) not in after.legal_moves:
+            raise LessonError(f"{where}: illegal reply {step['reply']}")
+    if engine is None:
+        return None
+    cp, next_cp = singled_out(board, move.uci(), engine, where)
+    return {"fen": board.fen(), "puzzle": step.get("puzzle"), "moves": [{"uci": move.uci(), "verdict": f"the {step.get('pattern', 'pattern')}; best by a clear margin", "cp": cp, "bestCp": cp, "nextCp": next_cp, "depth": CAPTURE_DEPTH}]}
+
+
 def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine.SimpleEngine | None) -> dict:
     lid = lesson["id"]
     source = sources.get(lesson["sourceId"])
@@ -376,18 +509,17 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
                 if problem:
                     raise LessonError(f"{where}: {problem}")
                 if engine is not None:
-                    engine.protocol.send_line("ucinewgame")  # type: ignore[attr-defined]
-                    lines = engine.analyse(board, chess.engine.Limit(depth=CAPTURE_DEPTH), multipv=2)
-                    cp = [line["score"].pov(board.turn).score(mate_score=100000) for line in lines]
-                    best = lines[0]["pv"][0].uci()
-                    gap = cp[0] - cp[1] if len(cp) > 1 else None
-                    if best != asked[0] or (gap is not None and gap < CAPTURE_MARGIN_CP):
-                        raise LessonError(f"{where}: the engine does not single out {asked[0]} (best {best}, margin {gap})")
-                    evidence["tries"].append({"step": n + 1, "fen": board.fen(), "puzzle": step.get("puzzle"), "moves": [{"uci": asked[0], "verdict": "the capture of an unprotected piece; best by a clear margin", "cp": cp[0], "bestCp": cp[0], "nextCp": cp[1] if len(cp) > 1 else None, "depth": CAPTURE_DEPTH}]})
+                    cp = singled_out(board, asked[0], engine, where)
+                    evidence["tries"].append({"step": n + 1, "fen": board.fen(), "puzzle": step.get("puzzle"), "moves": [{"uci": asked[0], "verdict": "the capture of an unprotected piece; best by a clear margin", "cp": cp[0], "bestCp": cp[0], "nextCp": cp[1], "depth": CAPTURE_DEPTH}]})
         return evidence
     text = source_text(source)
-    haystack = squash(text)
     read_diagram = DIAGRAM_READERS.get(source["id"], lasker_diagram)
+    if source.get("sourceType") == "wikipedia":
+        # A pinned revision (ADR-083): its words as a reader sees them, its diagrams from the wikitext.
+        raw = text
+        text = render_wikitext(raw)
+        read_diagram = lambda _text, number: wikipedia_diagram(raw, number)  # noqa: E731
+    haystack = squash(text)
     if engine is not None:
         # A cleared engine for every lesson, so its evidence does not depend on which lessons came before.
         engine.protocol.send_line("ucinewgame")  # type: ignore[attr-defined]
@@ -403,8 +535,10 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
             check_paragraphs(step["paragraphs"], where)
         elif step["type"] == "board":
             check_position(step, text, where, read_diagram)
+            check_paragraphs([step["caption"]] if "caption" in step else [], where + " caption")
         elif step["type"] == "try":
             board = check_position(step, text, where, read_diagram)
+            check_paragraphs([step["caption"]] if "caption" in step else [], where + " caption")
             check_paragraphs(step.get("before", []), where + " before")
             check_paragraphs(step.get("after", []), where + " after")
             moves = step["moves"]
@@ -441,6 +575,11 @@ def validate_lesson(lesson: dict, sources: dict[str, dict], engine: chess.engine
                 board.push(move)
         else:
             raise LessonError(f"{where}: unknown step type")
+    for key, label in (("guided", "guided"), ("guidedAgain", "again")):
+        for n, step in enumerate(lesson.get(key, [])):
+            ev = check_guided(step, f"{lid} {label} {n + 1}", engine)
+            if ev:
+                evidence["tries"].append({"step": f"{label} {n + 1}", **ev})
     return evidence
 
 

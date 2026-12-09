@@ -426,3 +426,34 @@ def test_every_position_to_solve_in_a_lesson_holds_to_the_criteria():
             found += 1
             assert problem(chess.Board(step["fen"]), chess.Move.from_uci(step["accept"][0])) is None, (lesson["id"], step["fen"])
     assert found == 6
+
+
+def test_wikitext_render():
+    from trainer_pipeline.lessons import render_wikitext
+    raw = (
+        "{{Short description|x}}\n{{Chess diagram small\n|tright\n|A title\n" + "|  " * 64 + "\n|The [[Pawn (chess)|pawn]] forks.\n}}\n"
+        "In [[chess]], a '''fork''' is a [[Chess tactic|tactic]] in which a piece {{chessgloss|attacks}} pieces.<ref>{{cite web|x=y}}</ref> "
+        "It is {{chessgloss|forcing move|forcing}}.<ref name=\"a\"/>"
+    )
+    text = render_wikitext(raw)
+    assert "A title" in text and "The pawn forks." in text
+    assert "In chess, a fork is a tactic in which a piece attacks pieces. It is forcing." in text
+    assert "cite" not in text and "Short description" not in text
+
+
+def test_wikipedia_diagram():
+    from trainer_pipeline.lessons import wikipedia_diagram
+    rows = [
+        "|rd|  |  |  |  |  |  |  ",
+        "|  |  |  |kd|  |  |  |  ",
+        "|  |nl|  |  |  |  |  |  ",
+        "|  |  |  |  |  |  |  |  ",
+        "|  |  |  |  |  |  |pd|  ",
+        "|  |  |  |  |  |rl|  |rl",
+        "|  |  |  |  |  |  |  |  ",
+        "|  |  |kl|  |  |  |  |  ",
+    ]
+    raw = "x\n{{Chess diagram\n|floatright\n|\n" + "\n".join(rows) + "\n|The white knight forks Black's king and rook. Black's [[Pawn (chess)|pawn]] forks the white rooks.\n}}\n"
+    assert wikipedia_diagram(raw, 1) == "r7/3k4/1N6/8/6p1/5R1R/8/2K5"
+    with pytest.raises(LessonError, match="not found"):
+        wikipedia_diagram(raw, 2)
