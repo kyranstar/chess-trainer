@@ -89,7 +89,8 @@ export function unseenAccuracy(attempts: Attempt[], f: UnseenFilter = {}): Unsee
   const excluded = { repeats: 0, skipped: 0, guided: 0 };
   const rows: Attempt[] = [];
   for (const a of inScope) {
-    if (a.exerciseKind !== 'puzzle') excluded.guided++;
+    // A named answer (ADR-083) was helped by its name: practice, not a measure.
+    if (a.exerciseKind !== 'puzzle' || a.named) excluded.guided++;
     else if (!a.fresh) excluded.repeats++;
     else if (a.outcome === 'skipped') excluded.skipped++;
     else rows.push(a);
@@ -138,7 +139,7 @@ export const LEVEL_START_KEY = 'level.start';
 /** The starts a person can choose on the way in ("How much chess have you played?"). */
 export const LEVEL_STARTS = { new: 500, rules: LEVEL_NEW, often: LEVEL_PRIOR } as const;
 
-const moves = (a: Attempt) => a.exerciseKind === 'puzzle' && a.fresh && (a.outcome === 'success' || a.outcome === 'fail') && a.rating !== null;
+const moves = (a: Attempt) => a.exerciseKind === 'puzzle' && !a.named && a.fresh && (a.outcome === 'success' || a.outcome === 'fail') && a.rating !== null;
 
 /**
  * The level a person's estimate starts from: what they chose on the way in, else LEVEL_NEW,

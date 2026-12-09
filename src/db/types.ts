@@ -37,6 +37,11 @@ export interface Attempt {
    * evidence says about it. A sound alternative is recorded as such, not as a blunder.
    */
   altVerdict?: 'sound' | 'weaker' | 'unknown';
+  /**
+   * Asked with the topic's name, right after its lesson (ADR-083): kept, shown in the day's
+   * summary, never counted toward the level, the ladder or a topic's evidence.
+   */
+  named?: true;
   /** No earlier attempt at this exercise existed on this device. */
   fresh: boolean;
   /** The exercise was in the spaced-review queue and due when shown. */

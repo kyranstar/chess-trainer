@@ -88,3 +88,10 @@ describe('while the level is a guess the ladder finds the person (ADR-067)', () 
     expect(stretchAim(800).target).toBe(1000);
   });
 });
+
+describe('named answers (ADR-083)', () => {
+  it('a named answer does not move the rung', () => {
+    const sitting = [answer(5, 'success'), answer(3, 'fail')];
+    expect(ladderOffset([...known, ...sitting, answer(1, 'success', { named: true })], NOW)).toBe(ladderOffset([...known, ...sitting], NOW));
+  });
+});

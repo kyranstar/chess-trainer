@@ -42,7 +42,7 @@ export const LADDER = {
 export interface Aim { target: number; window: number; floor: number }
 
 /** The answers the level is worked out from (as in estimateLevel). */
-const counted = (a: Attempt) => a.exerciseKind === 'puzzle' && !!a.fresh && (a.outcome === 'success' || a.outcome === 'fail');
+const counted = (a: Attempt) => a.exerciseKind === 'puzzle' && !a.named && !!a.fresh && (a.outcome === 'success' || a.outcome === 'fail');
 const onLadder = (a: Attempt) => counted(a) && (a.context === 'apply' || a.context === 'practice');
 
 /** Points above or below the level for the next puzzle, from the answers of this sitting. */

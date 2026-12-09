@@ -156,3 +156,16 @@ describe('theoretical endgame accuracy', () => {
     expect(endgameAccuracy([]).confidence).toBe('none');
   });
 });
+
+describe('named answers (ADR-083): asked with the topic named, right after its lesson', () => {
+  it('a named answer does not move the level', () => {
+    const base = [att({ rating: 1100, outcome: 'fail' }), att({ rating: 900 })];
+    const withNamed = [...base, att({ rating: 1500, named: true, ts: T0 + DAY })];
+    expect(estimateLevel(withNamed)).toEqual(estimateLevel(base));
+  });
+  it('a named answer is not unseen evidence', () => {
+    const r = unseenAccuracy([att({ named: true, themes: ['fork'] })], { themes: ['fork'] });
+    expect(r.n).toBe(0);
+    expect(r.excluded.guided).toBe(1);
+  });
+});
