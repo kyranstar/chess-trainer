@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstLoss, motifEvents, motifOfMove } from './motifs';
+import { attackedTargets, CONCEPT_MOTIF, firstLoss, isForkMove, motifEvents, motifOfMove } from './motifs';
 import type { GameEvent, GameRecord } from './types';
 
 describe('a move is named by what it does on the board', () => {
@@ -78,5 +78,28 @@ describe('big mistakes against him and chances for him, from a game\'s analysis'
       event({ fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', played: 'g1h1', majorError: false, errorLabel: 'loses-material', refutation: null }),
     ])]);
     expect(out.map((x) => [x.side, x.motif])).toEqual([['against', 'mate']]);
+  });
+});
+
+describe('what a fork attacks (ADR-083)', () => {
+  // Wikipedia's lead diagram in "Fork (chess)".
+  const lead = 'r7/3k4/1N6/8/6p1/5R1R/8/2K5 b - - 0 1';
+  it('the pieces a piece attacks that are worth attacking', () => {
+    expect(attackedTargets(lead, 'b6')).toEqual(['a8', 'd7']);
+    expect(attackedTargets(lead, 'g4')).toEqual(['f3', 'h3']);
+    expect(attackedTargets(lead, 'e4')).toEqual([]);
+    expect(attackedTargets('not a fen', 'b6')).toEqual([]);
+  });
+  it('a fork is a move after which the moved piece attacks two of them', () => {
+    const dsN87 = '8/8/4kp2/8/N7/1r4P1/6K1/8 w - - 11 63';
+    expect(isForkMove(dsN87, 'a4c5')).toBe(true);
+    expect(isForkMove(dsN87, 'g2f2')).toBe(false);
+    expect(isForkMove(dsN87, 'zz')).toBe(false);
+    expect(isForkMove(dsN87, 'a4a5')).toBe(false);
+  });
+  it('each motif but "other" names its topic, and back', () => {
+    expect(CONCEPT_MOTIF['tactics.double-attack']).toBe('fork');
+    expect(CONCEPT_MOTIF['tactics.pin']).toBe('pin');
+    expect(Object.values(CONCEPT_MOTIF)).not.toContain('other');
   });
 });

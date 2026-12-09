@@ -21,7 +21,7 @@ import type { Chess } from 'chessops/chess';
 import type { Color, Piece, Role, Square } from 'chessops/types';
 import { makeSquare, opposite, parseSquare } from 'chessops/util';
 import { ucisOfSanLine } from '../chess/line';
-import { applyUci, fenAfter, positionFromFen } from '../chess/rules';
+import { applyUci, fenAfter, fenOf, positionFromFen } from '../chess/rules';
 import { clearChances } from './metrics';
 import { movePicture } from './ownmove';
 import type { GameEvent, GameRecord } from './types';
@@ -46,6 +46,11 @@ export const MOTIF_CONCEPT: Record<Motif, string | null> = {
   other: null,
 };
 
+/** The motif each topic teaches: MOTIF_CONCEPT read the other way. */
+export const CONCEPT_MOTIF: Record<string, Motif> = Object.fromEntries(
+  (Object.entries(MOTIF_CONCEPT) as [Motif, string | null][]).filter(([, c]) => c !== null).map(([m, c]) => [c!, m]),
+);
+
 const VALUE: Record<Role, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
 const SLIDERS: Role[] = ['bishop', 'rook', 'queen'];
 
@@ -59,6 +64,33 @@ function targetsOf(pos: Chess, from: Square, piece: Piece, victim: Color): Squar
     if (t.role === 'king' || VALUE[t.role] > VALUE[piece.role] || !defended(pos, sq, victim)) out.push(sq);
   }
   return out;
+}
+
+/**
+ * The pieces the piece on `square` attacks that are worth attacking (the king, undefended, or
+ * worth more than it), as squares in order: what a fork is about, ringed and pointed at in
+ * the guided positions (ADR-083). Empty for an empty square or a position that cannot be read.
+ */
+export function attackedTargets(fen: string, square: string): string[] {
+  try {
+    const pos = positionFromFen(fen);
+    const sq = parseSquare(square);
+    const piece = sq === undefined ? undefined : pos.board.get(sq);
+    if (sq === undefined || !piece) return [];
+    return targetsOf(pos, sq, piece, opposite(piece.color)).map(makeSquare).sort();
+  } catch {
+    return [];
+  }
+}
+
+/** A legal move after which the moved piece attacks two or more such pieces (the fork test of motifOfMove, alone). */
+export function isForkMove(fen: string, uci: string): boolean {
+  try {
+    const after = applyUci(positionFromFen(fen), uci);
+    return attackedTargets(fenOf(after), uci.slice(2, 4)).length >= 2;
+  } catch {
+    return false;
+  }
 }
 
 /** The first piece met walking from `from` past `front`, square by square along the same line. */
@@ -235,6 +267,13 @@ export function firstLoss(fen: string, line: string[], me: Color): { role: Role;
   return left.sort((a, b) => VALUE[b.role] - VALUE[a.role])[0] ?? null;
 }
 
+/** The motif of a clear chance in a game, named by the engine's best line (a mate when it was one). */
+export function chanceMotif(e: GameEvent): Motif {
+  if (e.opportunity === 'mate') return 'mate';
+  const line = ucisOfSanLine(e.fen, e.bestLine);
+  return motifOfLine(e.fen, line.length ? line : [e.best]);
+}
+
 /**
  * Against him: each big mistake that lost material or allowed mate, named by the opponent's
  * refutation. For him: each clear chance (one move clearly best, counted once while it stood:
@@ -259,12 +298,7 @@ export function motifEvents(games: GameRecord[]): MotifEvent[] {
       const lost = event.errorLabel !== 'loses-material' || !afterFen ? null : found.taken ?? firstLoss(afterFen, line, game.color);
       out.push({ game, event, motif, side: 'against', lost });
     }
-    for (const c of clearChances(game)) {
-      const e = c.event;
-      const line = ucisOfSanLine(e.fen, e.bestLine);
-      const motif: Motif = e.opportunity === 'mate' ? 'mate' : motifOfLine(e.fen, line.length ? line : [e.best]);
-      out.push({ game, event: e, motif, side: 'for', taken: c.taken });
-    }
+    for (const c of clearChances(game)) out.push({ game, event: c.event, motif: chanceMotif(c.event), side: 'for', taken: c.taken });
   }
   return out;
 }
