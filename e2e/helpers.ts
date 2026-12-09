@@ -107,3 +107,32 @@ export async function failPuzzle(page: Page) {
   await playMove(page, wrong);
   await expect(page.getByTestId('verdict-wrong')).toBeVisible();
 }
+
+/** Writes lesson events into the guest's database (as if those lessons and tests had been done), then reloads. */
+export async function seedLessonEvents(page: Page, events: { conceptId: string; lessonId: string | null; type: string; ts: number }[]) {
+  await page.evaluate((rows) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('chess-trainer');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('lessonEvents', 'readwrite');
+      const store = tx.objectStore('lessonEvents');
+      rows.forEach((r, i) => store.put({ uuid: `seed-${i}-${r.conceptId}-${r.type}`, deviceId: 'seed', tzOffsetMin: 0, url: null, ...r }));
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }), events);
+  await page.reload();
+  await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
+}
+
+/** The attempts stored in the guest's database. */
+export async function storedAttempts(page: Page): Promise<{ exerciseId: string; exerciseKind: string; outcome: string; named?: boolean; rating: number | null; conceptId: string | null }[]> {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('chess-trainer');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const all = open.result.transaction('attempts').objectStore('attempts').getAll();
+      all.onsuccess = () => { open.result.close(); resolve(all.result); };
+    };
+  }));
+}

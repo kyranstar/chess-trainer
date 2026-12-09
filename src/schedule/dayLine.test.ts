@@ -42,6 +42,13 @@ describe("today's training in a title and a sentence (ADR-069)", () => {
     expect(d.parts.every((p) => !p.done)).toBe(true);
   });
 
+  it('a topic back from his games says why, with the numbers (ADR-083 §6a)', () => {
+    const fork = 'tactics.double-attack';
+    const d = dayLine(plan([ev(fork, 'local-completed', T0 - 20 * 86_400_000), ev(fork, 'check-passed', T0 - 19 * 86_400_000)], { comeback: { conceptId: fork, notice: '3 forks missed in your last 20 games.' } }));
+    expect(d.title).toBe('Double attack and fork');
+    expect(d.line).toBe('3 forks missed in your last 20 games.');
+  });
+
   it('a day of the rules has one part', () => {
     const d = dayLine(plan([], { newToChess: true }));
     expect(d.title).toBe('The king, rook, bishop and queen');

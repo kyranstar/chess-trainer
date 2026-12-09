@@ -31,6 +31,8 @@ export const LEFT_FOR_LATER = 'Left for another day.';
 /** Said in the plan and over the lesson when a lesson is back after a test that was not passed. */
 export const LESSON_AGAIN = 'Its test was not passed.';
 /** Also the wording stored in days planned before 2 December 2026. */
+/** A lesson back on evidence (a test missed, or his games), said over the lesson. */
+export const isComeback = (b: Pick<SessionBlock, 'comeback' | 'notice'>): boolean => !!b.comeback || isLessonAgain(b.notice);
 export const isLessonAgain = (notice: string | null | undefined): boolean => notice === LESSON_AGAIN || notice === 'Its test was not passed: the lesson once more, then the test on a later day.';
 /** Why a day of the rules has no practice and no test. */
 export const RULES_FIRST = 'Positions to solve begin after the rules.';
@@ -54,6 +56,8 @@ export interface PlanInput {
   ownGames?: boolean;
   /** The person said they are new to chess: the rules come first (ADR-067). */
   newToChess?: boolean;
+  /** A learned topic his games bring back (learn/comeback.ts), with the line that says why. */
+  comeback?: { conceptId: string; notice: string } | null;
 }
 
 function budgets(totalMin: number): Record<StudyBlockKind, number> {
@@ -102,7 +106,11 @@ export function planSession(input: PlanInput): SessionRecord {
   }
 
   // Learn
-  const { pick, deferred, again } = nextToLearn(statuses, { online, newToChess: input.newToChess, now });
+  const next = nextToLearn(statuses, { online, newToChess: input.newToChess, now });
+  const { deferred, again } = next;
+  // A topic back from his games takes the place of a new one (ADR-083 §6a), never of a lesson whose test was missed.
+  const back = !again && input.comeback ? statuses.find((s) => s.concept.id === input.comeback!.conceptId && s.offlineLesson) ?? null : null;
+  const pick = back ?? next.pick;
   // Said only when it is so: online, a topic whose lessons are linked is passed over for one on the
   // device all the same (nextToLearn), and is there in Course to open (flag of 4 December).
   const deferredNote = deferred && !online ? `“${deferred.concept.title}” needs a connection. Open it from Course when you have one.` : null;
@@ -112,7 +120,8 @@ export function planSession(input: PlanInput): SessionRecord {
       conceptId: pick.concept.id,
       reason: '',
       // Said in the plan and over the lesson, folded or not: the person should know why a lesson they have read is back.
-      notice: again ? LESSON_AGAIN : deferredNote,
+      notice: back ? input.comeback!.notice : again ? LESSON_AGAIN : deferredNote,
+      ...(back ? { comeback: 'games' as const } : again ? { comeback: 'test' as const } : {}),
     });
   } else {
     b.apply += b.learn;
@@ -131,6 +140,8 @@ export function planSession(input: PlanInput): SessionRecord {
     (pick?.assessable && puzzleBacked(pick) ? pick : null) ?? waiting[waiting.length - 1] ?? practiceFallback(statuses);
   const apply = block('apply', {
     conceptId: applyTarget?.concept.id ?? null,
+    // The lesson's topic, asked by its name (ADR-083), when it has a task line.
+    ...(applyTarget && applyTarget === pick && applyTarget.concept.task ? { topic: true as const } : {}),
     reason: !applyTarget
       ? 'No concept with practice positions is available yet.'
       : applyTarget === pick

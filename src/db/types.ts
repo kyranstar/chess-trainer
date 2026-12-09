@@ -122,6 +122,10 @@ export interface SessionBlock {
   /** Honest note when planned content is unavailable (e.g. linked course while offline). */
   notice: string | null;
   attemptUuids: string[];
+  /** Practice: the day's lesson topic asked by name, from easy (ADR-083). Absent on older days. */
+  topic?: true;
+  /** Lesson: a topic already learned is back, on the evidence named in `notice` (ADR-083 §6a). */
+  comeback?: 'test' | 'games';
 }
 
 export interface SessionRecord {

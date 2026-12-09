@@ -30,6 +30,11 @@ export interface PuzzlePlayerProps {
    * not count). Never what the position is about: that is said after the answer (ADR-054).
    */
   heading?: string;
+  /**
+   * The topic's task line, right after its lesson (ADR-083): said before the move ("Find the
+   * fork."), and the answer kept as named, out of the level and the topic's evidence.
+   */
+  task?: string;
   onRecorded?: (a: Attempt) => void;
   onNext: () => void;
   nextLabel?: string;
@@ -116,6 +121,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
         sessionId: props.sessionId, context: props.context, exerciseId: `lichess:${puzzle.id}`, exerciseKind: 'puzzle', contentVersion: props.packVersion,
         conceptId: props.conceptId, themes: puzzle.themes, rating: puzzle.rating, ts: Date.now(), elapsedMs: Date.now() - startedAt.current,
         firstMove: null, played: [], mistakes: 0, hints: r.hints, outcome: 'skipped', acceptedAlternative: false,
+        ...(props.task ? { named: true as const } : {}),
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,6 +149,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
       hints: r.hints,
       outcome: o,
       acceptedAlternative: r.acceptedAlternative,
+      ...(props.task ? { named: true as const } : {}),
     });
     props.onRecorded?.(a);
   }
@@ -319,7 +326,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
     );
   }
   return (
-    <section className="puzzle" data-testid="puzzle" data-puzzle-id={puzzle.id} data-phase={phase} data-outcome={outcome ?? ''} data-expected={phase === 'solving' && !wrongSan ? expectedMove(run) : ''}>
+    <section className="puzzle" data-testid="puzzle" data-puzzle-id={puzzle.id} data-rating={puzzle.rating} data-named={props.task ? 'true' : undefined} data-phase={phase} data-outcome={outcome ?? ''} data-expected={phase === 'solving' && !wrongSan ? expectedMove(run) : ''}>
       <Board
         fen={board ? board.fen : phase === 'setup' ? puzzle.fen : run.fen} orientation={solver} movable={phase === 'solving' && !busy && !wrongSan ? solver : done ? board?.turn ?? null : null}
         lastMove={board ? board.lastMove : lastMove} marks={board ? board.marks : marks} arrows={board?.arrows ?? []} line={board?.line ?? null}
@@ -329,7 +336,9 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
 
       <div className="say" aria-live="polite">
         {(phase === 'setup' || (phase === 'solving' && !wrongSan)) && (
-          <Ask title={`${side} to move`} meta={outcome === 'assisted' ? 'Hint used.' : replaying ? 'Second go.' : props.heading ? `${props.heading}.` : undefined} />
+          props.task
+            ? <Ask title={props.task} meta={[`${side} to move.`, outcome === 'assisted' ? 'Hint used.' : replaying ? 'Second go.' : ''].join(' ').trim()} />
+            : <Ask title={`${side} to move`} meta={outcome === 'assisted' ? 'Hint used.' : replaying ? 'Second go.' : props.heading ? `${props.heading}.` : undefined} />
         )}
         {phase === 'solving' && wrongSan && (
           <>

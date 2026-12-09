@@ -89,9 +89,36 @@ describe('session plan', () => {
     const learn = s.blocks[1]!;
     expect(learn.conceptId).toBe(id);
     expect(learn.notice).toBe('Its test was not passed.');
+    expect(learn.comeback).toBe('test');
     expect(isLessonAgain('Its test was not passed: the lesson once more, then the test on a later day.')).toBe(true); // a day planned before the wording changed
     // Practice follows the topic of the day's lesson only where it has puzzles; the opposition is played out, so practice is on something else.
     expect(s.blocks[2]!.conceptId).not.toBe(id);
+  });
+
+  describe('the topic loop (ADR-083)', () => {
+    const fork = 'tactics.double-attack';
+    const learned = [ev(fork, 'local-completed'), ev(fork, 'check-passed')];
+    const back = { conceptId: fork, notice: '3 forks missed in your last 20 games.' };
+    it('a learned topic is not taught again on its own', () => {
+      const s = plan(learned);
+      expect(s.blocks.find((b) => b.kind === 'learn')!.conceptId).not.toBe(fork);
+    });
+    it('his games bring it back: its lesson takes the place of a new one, with the line that says why, and practice asks it by name', () => {
+      const s = plan(learned, { comeback: back });
+      const learn = s.blocks.find((b) => b.kind === 'learn')!;
+      expect(learn).toMatchObject({ conceptId: fork, comeback: 'games', notice: back.notice });
+      expect(s.blocks.find((b) => b.kind === 'apply')).toMatchObject({ conceptId: fork, topic: true });
+    });
+    it('a topic without a task line is practised as before, not by name', () => {
+      const s = plan([]);
+      expect(s.blocks.find((b) => b.kind === 'apply')!.topic).toBeUndefined();
+    });
+    it('a test missed comes before his games', () => {
+      const id = 'endgame.opposition';
+      const at = (type: LessonEvent['type'], ts: number): LessonEvent => ({ ...ev(id, type), ts });
+      const s = plan([...learned, at('local-completed', T0 - 10 * 86_400_000), at('check-failed', T0 - 86_400_000)], { comeback: back });
+      expect(s.blocks.find((b) => b.kind === 'learn')).toMatchObject({ conceptId: id, comeback: 'test' });
+    });
   });
 
   it('a day of the rules for someone new to chess: the lesson has the whole day and no position is asked (ADR-067)', () => {

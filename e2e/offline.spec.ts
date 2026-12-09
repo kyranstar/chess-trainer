@@ -40,6 +40,14 @@ test('after one online visit the app runs with no network: launch, practise, per
   await expect(page.getByTestId('more-lessons').locator('summary')).toContainText('need a connection');
   await page.getByTestId('more-lessons').locator('summary').click();
   await expect(page.getByTestId('offline-links')).toBeVisible();
+  // The lesson in today's words (ADR-083) is on the device too: its reading and its guided forks.
+  await page.getByTestId('start-lesson').filter({ hasText: 'Start the lesson' }).click();
+  await expect(page.getByTestId('topic-read')).toContainText('The attacker usually aims to capture one of the forked pieces.');
+  await page.getByTestId('lesson-next').click();
+  await expect(page.getByTestId('lesson-try')).toContainText('Find the fork.');
+  await page.goto('./#/today');
+  await page.goto('./#/learn/tactics.double-attack');
+  await page.getByTestId('more-lessons').locator('summary').click();
   await page.getByTestId('start-lesson').filter({ hasText: 'How the different men cooperate' }).click();
   await expect(page.getByTestId('lesson')).toContainText('There are two kinds of elementary attack.');
 

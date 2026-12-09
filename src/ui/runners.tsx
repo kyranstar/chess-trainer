@@ -6,6 +6,7 @@ import type { Attempt, AttemptContext, ReviewState } from '../db/types';
 import { CHECK, checkBand, checkRubric, checkTarget, gradeCheck, KPK_CHECK } from '../learn/curriculum';
 import type { Aim } from '../puzzles/ladder';
 import { drawCheck, selectPuzzles } from '../puzzles/select';
+import { topicAim, topicPuzzles } from '../puzzles/topicLadder';
 import type { Puzzle } from '../puzzles/types';
 import { type Learner, useDb, usePool } from '../app/store';
 import { reviewOrder } from '../schedule/mix';
@@ -42,6 +43,8 @@ export function PuzzleStream(props: {
   onAttempt?: (a: Attempt) => void;
   onFinished: (reason: 'limit' | 'stopped' | 'exhausted') => void;
   nextLabel?: string;
+  /** The topic's task line: each position is asked by name (ADR-083). */
+  task?: string;
 }) {
   const pool = usePool();
   const shown = useRef(new Set<string>());
@@ -95,6 +98,7 @@ export function PuzzleStream(props: {
       stepsAfterMs={props.stepsAfterMs}
       onRecorded={props.onAttempt}
       nextLabel={props.nextLabel}
+      task={props.task}
       onNext={() => {
         const n = count + 1;
         setCount(n);
@@ -112,6 +116,13 @@ export function conceptPicker(pool: Puzzle[], concept: Concept, aim: number | Ai
   const how = typeof aim === 'number' ? { target: aim } : aim;
   return (exclude, i) =>
     selectPuzzles(pool, { themes: conceptThemes(concept), openings: conceptOpenings(concept), ...how, count: 1, exclude, seed: `${seed}|${i}` })[0] ?? null;
+}
+
+/** Picker for the named practice after a topic's lesson (ADR-083): its own puzzles, from easy, on the topic ladder. */
+export function topicPicker(pool: Puzzle[], concept: Concept, level: number, attempts: Attempt[], seed: string): Picker {
+  const own = topicPuzzles(pool, concept);
+  const aim = topicAim(concept, level, pool, attempts);
+  return (exclude, i) => selectPuzzles(own, { ...aim, count: 1, exclude, seed: `${seed}|${i}` })[0] ?? null;
 }
 
 /** The check for concepts assessed by exact endgame play-outs. */

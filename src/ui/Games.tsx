@@ -343,7 +343,9 @@ export function GameEventView({ gameId, ply, ask = false }: { gameId: string; pl
  * After the answer the three moves stand side by side: the one just tried, the one played in
  * the game and the best one, each with what follows it (see ./Lines.tsx).
  */
-export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'review', onRecorded }: { drill: DrillPosition; sessionId: string | null; onDone: () => void;
+export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'review', onRecorded, topic }: { drill: DrillPosition; sessionId: string | null; onDone: () => void;
+  /** Asked by the topic's name after its lesson (ADR-083): the task and the game it is from are said before the move; the answer is kept as named, with the topic. */
+  topic?: { conceptId: string; task: string };
   /** Where it is asked: the day's practice part asks it as new ('apply', ADR-074); elsewhere it is recorded as it always was. */
   context?: AttemptContext; onRecorded?: (a: Attempt) => void; /** What the button after the result says when something other than the next position follows. */ nextLabel?: string }) {
   const db = useDb();
@@ -391,8 +393,9 @@ export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'r
     recorded.current = true;
     const a = await recordAttempt(db, {
       sessionId, context, exerciseId: drill.id, exerciseKind: 'own-game', contentVersion: game.analysisKey ?? 'unanalysed',
-      conceptId: null, themes: [], rating: null, ts: Date.now(), elapsedMs: Date.now() - started.current, firstMove: uci, played: uci ? [uci] : [],
+      conceptId: topic?.conceptId ?? null, themes: [], rating: null, ts: Date.now(), elapsedMs: Date.now() - started.current, firstMove: uci, played: uci ? [uci] : [],
       mistakes: other === 'worse' ? 1 : 0, hints: shown ? 1 : 0, outcome: shown ? 'assisted' : ok ? 'success' : other === 'worse' ? 'fail' : 'skipped', acceptedAlternative: false,
+      ...(topic ? { named: true as const } : {}),
     });
     onRecorded?.(a);
   }
@@ -433,7 +436,7 @@ export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'r
   useFlaggable(result ? { id: drill.id, kind: 'own-game' } : null);
 
   return (
-    <section className="puzzle" data-testid="own-drill" data-expected={result ? '' : event.best} data-done={!!result}>
+    <section className="puzzle" data-testid="own-drill" data-expected={result ? '' : event.best} data-done={!!result} data-named={topic ? 'true' : undefined}>
       <Board
         fen={shown.board ? shown.board.fen : event.fen} orientation={game.color} movable={result ? shown.board?.turn ?? null : checking ? null : game.color}
         lastMove={shown.board ? shown.board.lastMove : null} marks={shown.board?.marks ?? []} arrows={shown.board?.arrows ?? []} line={shown.board?.line ?? null}
@@ -442,12 +445,17 @@ export function OwnGameDrill({ drill, sessionId, onDone, nextLabel, context = 'r
         onMove={(u) => (result ? shown.play(u) : void record(u, false))} resetKey={resetKey} flash={result && !result.shown ? `${result.ok ? 'right' : other === 'worse' ? 'wrong' : 'none'}:${drill.id}:${retrying}` : null}
       />
       <div className="say" aria-live="polite">
-        {!result && (
+        {!result && (topic ? (
+          <Ask
+            title={topic.task}
+            meta={checking ? 'Checking your move with the engine' : <>{`${game.color === 'white' ? 'White' : 'Black'} to move. ${gameRef(game.endDate, event.ply, game.timeClass)}.`}{retrying && <span data-testid="own-retry-note"> Second go.</span>}</>}
+          />
+        ) : (
           <Ask
             title={`${game.color === 'white' ? 'White' : 'Black'} to move`}
             meta={checking ? 'Checking your move with the engine' : retrying ? <span data-testid="own-retry-note">Second go.</span> : undefined}
           />
-        )}
+        ))}
         {result && head && (
           <div className="result" data-testid="own-verdict" data-ok={result.ok}>
             <p className="result-head">

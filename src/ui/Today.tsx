@@ -13,6 +13,7 @@ import { dayLine } from '../schedule/dayLine';
 import { DAY_POSITIONS, streakOf } from '../progress/streak';
 import { levelBefore } from '../metrics/metrics';
 import { learnedCount } from '../learn/labels';
+import { gameComeback } from '../learn/comeback';
 import { courseSize } from '../content';
 import { type Learner, useDb, useDueReviews, useFocusMode, useJournal, useAppCached, useNow, useOnline, usePack, usePool, useRecentSessions, useTodaySession } from '../app/store';
 import { CONCEPT_BY_ID } from '../content';
@@ -21,14 +22,15 @@ import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db'
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, completeBlock, endEarly, isLessonAgain, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, completeBlock, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
 import { ladderAim, levelAim, stretchAim } from '../puzzles/ladder';
-import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner } from './runners';
+import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner, topicPicker } from './runners';
+import { topicDrills, type TopicTurn, topicTurn } from '../schedule/topicPractice';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
 import { clockFor, runOpen } from '../schedule/pace';
@@ -142,7 +144,15 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
   const minutes = Math.max(1, Math.round(total / 60));
   const run = trained ? streakOf(trained, now).current : 0;
   const gained = learner.level.n > 0 ? learner.level.level - levelBefore(learner.attempts, learner.levelStart, session.createdAt) : 0;
-  const levelMoved = mine.some((a) => a.exerciseKind === 'puzzle' && a.fresh && a.rating !== null && (a.outcome === 'success' || a.outcome === 'fail'));
+  // Named answers (asked with the topic's name, ADR-083) never move the level.
+  const levelMoved = mine.some((a) => a.exerciseKind === 'puzzle' && !a.named && a.fresh && a.rating !== null && (a.outcome === 'success' || a.outcome === 'fail'));
+  // The topic's practice after its lesson: how many of its own positions were solved, and the hardest.
+  const named = (kind: 'puzzle' | 'own-game') => mine.filter((a) => a.named && a.exerciseKind === kind && a.conceptId === concept?.concept.id && a.outcome !== 'skipped');
+  const onOwn = named('puzzle');
+  const onOwnSolved = onOwn.filter((a) => a.outcome === 'success');
+  const upTo = onOwnSolved.reduce((r, a) => Math.max(r, a.rating ?? 0), 0);
+  const fromGames = named('own-game');
+  const readToday = !!concept && ((concept.stage === 'taught' && !concept.again) || (!!learn?.comeback && (concept.lastTaughtAt ?? 0) >= session.createdAt));
   const passedNow = checks.filter((c) => c.type === 'check-passed').length;
   const learned = learnedCount(learner.statuses);
   const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -171,8 +181,11 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
             <p><strong>{CONCEPT_BY_ID.get(c.conceptId)?.title}</strong> {c.type === 'check-passed' ? 'learned: test passed' : 'test missed'}</p>
           </li>
         ))}
-        {concept && concept.stage === 'taught' && !concept.again && (
-          <li className="is-read"><span className="done-mark" aria-hidden="true"><Tick size={15} /></span><p><strong>{concept.concept.title}</strong> read</p></li>
+        {concept && readToday && (
+          <li className="is-read" data-testid="done-read"><span className="done-mark" aria-hidden="true"><Tick size={15} /></span><p><strong>{concept.concept.title}</strong> read{onOwn.length > 0 && ` · ${onOwnSolved.length} of ${onOwn.length} on your own${upTo > 0 ? `, up to ${upTo}` : ''}`}</p></li>
+        )}
+        {concept && fromGames.length > 0 && (
+          <li className="is-read" data-testid="done-games"><span className="done-mark" aria-hidden="true">♞</span><p><strong>{fromGames.filter((a) => a.outcome === 'success').length} of {fromGames.length}</strong> from your games</p></li>
         )}
         {left.map((b) => (
           <li key={b.kind} className="is-read" data-testid="done-left"><span className="done-mark" aria-hidden="true">→</span><p><strong>{CONCEPT_BY_ID.get(b.conceptId!)?.title}</strong> {b.kind === 'learn' ? 'lesson not read' : 'test not taken'}</p></li>
@@ -235,9 +248,11 @@ export function Today({ learner }: { learner: Learner }) {
   // Own games are promised only when the device holds some that have been looked at.
   const ownGames = (myGames ?? []).some((g) => g.analysis !== null);
 
+  // A learned topic his games bring back (ADR-083 §6a), with the line that says why.
+  const comeback = useMemo(() => gameComeback({ games: myGames ?? [], statuses: learner.statuses, sessions: history, now }), [myGames, learner.statuses, history, now]);
   const preview = useMemo(
-    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess }),
-    [now, length, learner.statuses, due.length, online, ownGames],
+    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback }),
+    [now, length, learner.statuses, due.length, online, ownGames, comeback],
   );
 
   const trained = useTrainedDays(learner);
@@ -254,7 +269,7 @@ export function Today({ learner }: { learner: Learner }) {
     starting.current = true;
     const s = kind === 'play'
       ? planPlaySession({ id: newUuid(), now: Date.now(), dueCount: due.length })
-      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess });
+      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback });
     try {
       await saveSession(db, s);
       bumpTally('started');
@@ -482,6 +497,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const senseLatch = useRef<{ index: number; item: SenseItem | null } | null>(null);
   const moveLatch = useRef<{ index: number; pick: MovePick | null } | null>(null);
   const drillLatch = useRef<{ index: number; pick: DrillPosition | null } | null>(null);
+  const topicLatch = useRef<{ index: number; turn: TopicTurn | null } | null>(null);
+  /** The topic's own puzzles have run out today (the stream said so). */
+  const topicPuzzlesOut = useRef(false);
   // Review items due when the block started; kept stable for the whole block.
   const dueAtStart = useRef<typeof dueNow | null>(null);
   if (block?.kind === 'review' && dueAtStart.current === null && learner.ready) dueAtStart.current = dueNow;
@@ -568,11 +586,30 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // never asked as new here: of 57 such positions in the owner's games, 11 had been asked.
   const ownSlot = Math.floor(testIndex / 2) % 4;
   const ownTurn = !(testIndex % 2 === 1 && concept);
+  // A topic day (ADR-083): the lesson's topic asked by its name, from the pack from easy for two
+  // thirds of the part, then the same pattern from his games, then his own moves; no questions of sense.
+  const topicTask = block.kind === 'apply' && block.topic && concept?.task ? concept.task : null;
+  const topicNow: TopicTurn | null = (() => {
+    if (!topicTask || leaving || stretch) return null;
+    if (topicLatch.current?.index === testIndex) return topicLatch.current.turn;
+    const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
+    const drillsLeft = !!games && topicDrills(games, concept!).some((d) => !tried.has(d.id) && !senseShown.current.has(d.id));
+    const moves = games ? movesToAsk(moveItems(games), learner.attempts, senseShown.current) : null;
+    const turn = topicTurn({ spentSec: block.spentSec, budgetSec: block.budgetSec, puzzlesLeft: !topicPuzzlesOut.current, drillsLeft, movesLeft: !!moves && moves.owed.length + moves.fresh.length > 0 });
+    topicLatch.current = { index: testIndex, turn };
+    return turn;
+  })();
   const drillTurn: DrillPosition | null = (() => {
     if (block.kind !== 'apply' || !games || leaving || stretch) return null;
     if (drillLatch.current?.index === testIndex) return drillLatch.current.pick;
     let pick: DrillPosition | null = null;
-    if (ownTurn && ownSlot === 1 && !runOpen()) {
+    if (topicTask) {
+      if (topicNow === 'games') {
+        const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
+        const met = seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
+        pick = topicDrills(games, concept!).find((d) => !tried.has(d.id) && !senseShown.current.has(d.id) && !met.has(positionOf(d.id) ?? '')) ?? null;
+      }
+    } else if (ownTurn && ownSlot === 1 && !runOpen()) {
       // Not one already tried, and not a position met in another exercise (see src/schedule/position.ts).
       const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
       const met = seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
@@ -589,7 +626,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     const inRun = runOpen();
     let pick: MovePick | null = null;
     // The slot of a missed move falls to his own move when no missed move is left to ask.
-    if (inRun || (ownTurn && ownSlot !== 3)) {
+    if (topicTask ? inRun || topicNow === 'move' : inRun || (ownTurn && ownSlot !== 3)) {
       // A position already met in another exercise is not asked again as a new one (see
       // src/schedule/position.ts); one that was shown and left without an answer is asked
       // first (ADR-060); then the newest games, with some variety among them.
@@ -601,7 +638,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return pick;
   })();
   const senseTurn: SenseItem | null = (() => {
-    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn) return null;
+    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn || topicTask) return null;
     // With no concept to practise, every turn of the practice block comes from the learner's games.
     if (testIndex % 2 === 1 && !(block.kind === 'apply' && !concept)) return null;
     const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
@@ -678,7 +715,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {block.kind === 'learn' && concept && (
         <>
           {/* Over the lesson only what is about it: a topic waiting for a connection is said in the day's plan (flag of 4 December). */}
-          {isLessonAgain(block.notice) && <p className="note">{block.notice}</p>}
+          {isComeback(block) && block.notice && <p className="note" data-testid="comeback-notice">{block.notice}</p>}
           {learnStatus && learnStatus.stage === 'taught' && concept.audience && (
             // A rules lesson is done (ADR-067, on the board since ADR-079): the next one can follow at once, or the day ends here. No practice follows on a day of the rules.
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
@@ -691,16 +728,16 @@ export function SessionRun({ learner }: { learner: Learner }) {
               </div>
             </div>
           )}
-          {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && !learnStatus.again && !concept.audience && (
+          {learnStatus && (learnStatus.stage === 'taught' || learnStatus.stage === 'demonstrated') && !learnStatus.again && !concept.audience && (block.comeback !== 'games' || (learnStatus.lastTaughtAt ?? 0) >= session.createdAt) && (
             <div className="return-card" data-testid="learn-complete" ref={(el) => { if (el && !learnShown.current) { learnShown.current = true; el.scrollIntoView({ block: 'start' }); } }}>
-              <p><strong>{learnStatus.stage === 'demonstrated' ? 'Already demonstrated.' : 'Lesson studied.'}</strong></p>
+              <p><strong>{learnStatus.stage === 'demonstrated' && !block.comeback ? 'Already demonstrated.' : 'Lesson studied.'}</strong></p>
               <div className="actions">
                 {!last && <button data-testid="enough" disabled={!armed} onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
                 <button className="primary" data-testid="learn-continue" disabled={!armed} onClick={() => void finish()}>{last ? 'Finish' : session.blocks.slice(idx + 1).find((b) => b.status === 'pending')?.kind === 'apply' ? 'Continue to practice' : 'Continue'}</button>
               </div>
             </div>
           )}
-          <ConceptStudy key={concept.id} concept={concept} learner={learner} sessionId={session.id} embedded />
+          <ConceptStudy key={concept.id} concept={concept} learner={learner} sessionId={session.id} embedded comeback={!!block.comeback} />
         </>
       )}
 
@@ -709,12 +746,27 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {block.kind === 'apply' && !leaving && !stretch && (
         <KeepLast>
           {drillTurn ? (
-            <OwnGameDrill key={drillTurn.id} drill={drillTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
+            <OwnGameDrill key={drillTurn.id} drill={drillTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} topic={topicTask ? { conceptId: concept!.id, task: topicTask } : undefined} />
           ) : moveTurn ? (
             <OwnMoveDrill key={moveTurn.item.id} item={moveTurn.item} sessionId={session.id} context="apply" pace={moveTurn.pace} bank={moveTurn.bank} onRecorded={onAttempt} onDone={nextTestItem} />
           ) : senseTurn ? (
             <SenseDrill key={senseTurn.id} item={senseTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
-          ) : concept ? (pool ? (
+          ) : topicTask && topicNow === null ? (
+            <div className="empty" data-testid="practice-empty">
+              <p>No unseen positions are left on this topic.</p>
+              <div className="actions"><button className="primary" onClick={() => void finish()}>Continue</button></div>
+            </div>
+          ) : topicTask && concept ? (pool ? (
+            <PuzzleStream
+              key={`topic-${concept.id}-${testIndex}`}
+              limit={1}
+              task={topicTask}
+              pick={topicPicker(pool.puzzles, concept, learner.level.level, learner.attempts, `${seed}|${testIndex}`)}
+              context="apply" conceptId={concept.id} sessionId={session.id} allowHints seen={learner.seen}
+              onAttempt={onAttempt}
+              onFinished={(why) => { if (why === 'exhausted') topicPuzzlesOut.current = true; nextTestItem(); }}
+            />
+          ) : null) : concept ? (pool ? (
             <PuzzleStream
               key={`apply-${concept.id}-${testIndex}`}
               limit={1}

@@ -31,6 +31,8 @@ export function dayLine(session: SessionRecord): DayLine {
     const title = topic(learn.conceptId) ?? 'A lesson';
     if (isRulesFirst(apply?.reason)) return { title, line: '', parts };
     if (isLessonAgain(learn.notice)) return { title, line: first ? `${first} Then this lesson again.` : 'Its test was missed: the lesson again.', parts };
+    // Back from his games (ADR-083 §6a): the reason, with its numbers, so the lesson is not a surprise.
+    if (learn.comeback === 'games' && learn.notice) return { title, line: first ? `${first} ${learn.notice}` : learn.notice, parts };
     return { title, line: first, parts };
   }
   return { title: topic(apply?.conceptId) ?? 'Practice', line: first, parts };

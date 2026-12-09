@@ -34,12 +34,16 @@ function Credit({ lesson }: { lesson: Lesson }) {
  * one tap away ("Read again"). The lesson is finished, and recorded so, after the last guided
  * position; under it, folded, the other lessons on the topic and the links to read more.
  */
-export function TopicLesson({ lesson, sessionId, start, set, onFinished, onExit, showExit = true, onOpenLesson }: {
+export function TopicLesson({ lesson, sessionId, start: startAsked, set: setAsked, onFinished, onExit, showExit = true, onOpenLesson }: {
   lesson: Lesson; sessionId: string | null; start: 'read' | 'guided'; set: 'first' | 'again';
   onFinished: () => void; onExit: () => void; showExit?: boolean; onOpenLesson?: (id: string) => void;
 }) {
   const db = useDb();
   useFocusMode();
+  // Where it opens is settled when it opens: finishing it changes the topic's state (a test no
+  // longer missed, this lesson now read), which must not reopen it on the reading or the other set.
+  const [start] = useState(startAsked);
+  const [set] = useState(setAsked);
   const concept = CONCEPT_BY_ID.get(lesson.conceptId)!;
   const screens = useMemo(() => topicScreens(lesson), [lesson]);
   const guided = (set === 'again' ? lesson.guidedAgain : lesson.guided) ?? lesson.guided ?? [];
