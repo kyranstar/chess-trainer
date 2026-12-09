@@ -108,19 +108,29 @@ export async function failPuzzle(page: Page) {
   await expect(page.getByTestId('verdict-wrong')).toBeVisible();
 }
 
-/** Writes lesson events into the guest's database (as if those lessons and tests had been done), then reloads. */
+/** Writes lesson events into the app's database (as if those lessons and tests had been done), then reloads. */
 export async function seedLessonEvents(page: Page, events: { conceptId: string; lessonId: string | null; type: string; ts: number }[]) {
-  await page.evaluate((rows) => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open('chess-trainer');
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction('lessonEvents', 'readwrite');
-      const store = tx.objectStore('lessonEvents');
-      rows.forEach((r, i) => store.put({ uuid: `seed-${i}-${r.conceptId}-${r.type}`, deviceId: 'seed', tzOffsetMin: 0, url: null, ...r }));
-      tx.oncomplete = () => { open.result.close(); resolve(); };
-      tx.onerror = () => reject(tx.error);
-    };
-  }), events);
+  await page.evaluate(async (rows) => {
+    // The guest's database is "chess-trainer"; after the tour it can have a name of its own: the one that holds lesson events.
+    const names = (await indexedDB.databases()).map((d) => d.name ?? '').filter((n) => n.startsWith('chess-trainer'));
+    for (const name of names) {
+      const done = await new Promise<boolean>((resolve, reject) => {
+        const open = indexedDB.open(name);
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('lessonEvents')) { db.close(); return resolve(false); }
+          const tx = db.transaction('lessonEvents', 'readwrite');
+          const store = tx.objectStore('lessonEvents');
+          rows.forEach((r, i) => store.put({ uuid: `seed-${i}-${r.conceptId}-${r.type}`, deviceId: 'seed', tzOffsetMin: 0, url: null, ...r }));
+          tx.oncomplete = () => { db.close(); resolve(true); };
+          tx.onerror = () => reject(tx.error);
+        };
+      });
+      if (done) return;
+    }
+    throw new Error(`no database with lesson events among ${names.join(', ')}`);
+  }, events);
   await page.reload();
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
 }
