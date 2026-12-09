@@ -162,7 +162,9 @@ test('daily session: linked lesson -> apply -> mixed test (no check on the lesso
 test('local lesson: read the public-domain text, play its moves, and it is recorded as studied', async ({ page }) => {
   await openApp(page, '#/learn/tactics.double-attack');
   await expect(page.getByTestId('concept-stage')).toHaveText('Not started');
-  await page.getByTestId('start-lesson').click();
+  // The book's chapter, beside the topic's lesson in today's words (ADR-083).
+  const lasker = page.getByTestId('start-lesson').filter({ hasText: 'How the different men cooperate' });
+  await lasker.click();
   const lesson = page.getByTestId('lesson');
   await expect(lesson).toContainText('Edward Lasker');
   await expect(lesson).toContainText('There are two kinds of elementary attack.');
@@ -186,11 +188,11 @@ test('local lesson: read the public-domain text, play its moves, and it is recor
   await expect(page.getByTestId('start-check')).toHaveText('Take the test');
 
   // A lesson can be left and resumed part-way.
-  await page.getByTestId('start-lesson').click();
+  await lasker.click();
   await page.getByTestId('lesson-next').click();
   await expect(page.getByTestId('lesson')).toHaveAttribute('data-step', '2');
   await page.reload();
-  await page.getByTestId('start-lesson').click();
+  await lasker.click();
   await expect(page.getByTestId('lesson')).toHaveAttribute('data-step', '2');
 });
 

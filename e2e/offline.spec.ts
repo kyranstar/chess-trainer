@@ -40,7 +40,7 @@ test('after one online visit the app runs with no network: launch, practise, per
   await expect(page.getByTestId('more-lessons').locator('summary')).toContainText('need a connection');
   await page.getByTestId('more-lessons').locator('summary').click();
   await expect(page.getByTestId('offline-links')).toBeVisible();
-  await page.getByTestId('start-lesson').click();
+  await page.getByTestId('start-lesson').filter({ hasText: 'How the different men cooperate' }).click();
   await expect(page.getByTestId('lesson')).toContainText('There are two kinds of elementary attack.');
 
   // Restart while still offline: attempts survived.
