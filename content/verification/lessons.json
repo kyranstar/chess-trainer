@@ -1335,21 +1335,6 @@
         },
         {
           "step": "guided 1",
-          "fen": "8/6p1/2q3kp/p2R1p2/2p2P2/P1P3P1/3R1K2/8 w - - 1 43",
-          "puzzle": "nDRLk",
-          "moves": [
-            {
-              "uci": "d5d6",
-              "verdict": "the fork; best by a clear margin",
-              "cp": 794,
-              "bestCp": 794,
-              "nextCp": -99,
-              "depth": 18
-            }
-          ]
-        },
-        {
-          "step": "guided 2",
           "fen": "8/p7/Pp3k1n/8/5p2/3P4/5K1R/8 b - - 1 45",
           "puzzle": "SJBMU",
           "moves": [
@@ -1364,7 +1349,7 @@
           ]
         },
         {
-          "step": "guided 3",
+          "step": "guided 2",
           "fen": "8/8/2p1k3/3n1r2/1p1P2QP/8/PPK5/8 b - - 4 42",
           "puzzle": "MBDx3",
           "moves": [
@@ -1379,7 +1364,7 @@
           ]
         },
         {
-          "step": "again 1",
+          "step": "guided 3",
           "fen": "8/8/5kpn/8/5KPP/8/5P2/8 w - - 1 55",
           "puzzle": "pTKKn",
           "moves": [
@@ -1394,7 +1379,7 @@
           ]
         },
         {
-          "step": "again 2",
+          "step": "again 1",
           "fen": "6k1/p5pp/2r5/2pN4/p7/2P2K1P/1P6/8 w - - 0 44",
           "puzzle": "bPpQR",
           "moves": [
@@ -1409,7 +1394,7 @@
           ]
         },
         {
-          "step": "again 3",
+          "step": "again 2",
           "fen": "6k1/3r3p/p5p1/2p5/PpP1Np2/8/1P5P/5K2 w - - 0 43",
           "puzzle": "C9csw",
           "moves": [
@@ -1419,6 +1404,21 @@
               "cp": 621,
               "bestCp": 621,
               "nextCp": -602,
+              "depth": 18
+            }
+          ]
+        },
+        {
+          "step": "again 3",
+          "fen": "8/2b5/8/p2p2kp/P2N4/2P2KP1/8/8 w - - 9 44",
+          "puzzle": "YnM69",
+          "moves": [
+            {
+              "uci": "d4e6",
+              "verdict": "the fork; best by a clear margin",
+              "cp": 628,
+              "bestCp": 628,
+              "nextCp": 16,
               "depth": 18
             }
           ]
