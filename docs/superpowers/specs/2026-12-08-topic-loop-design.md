@@ -1,6 +1,6 @@
 # The topic loop: lessons in modern words, practice that follows the lesson
 
-Status: design, awaiting the owner's approval (2026-12-08). First of three projects; the
+Status: approved by the owner on 2026-12-08 ("Otherwise looks good", after the mockups and his answer in §6a). First of three projects; the
 other two (Progress by topic, with a replay of the weeks; beginner polish of the session bar
 and topic page) get their own design later.
 
@@ -252,6 +252,23 @@ Guided and on-your-own positions need a Lichess theme for the topic; topics with
 (opening principles, piece activity, pawn structure, the Caro-Kann, the Italian) get Read
 only, and their practice stays as today (opening puzzles where the concept has them).
 
+### 6a. Topics already read, and a topic that comes back
+
+The owner, 2026-12-08: "Generally only new topics, unless we need to relearn a lesson
+(shown by data) and this should be explained so it doesn't feel repetitive."
+
+- A topic already taught with a book lesson is not taught again because its lesson changed.
+- A topic comes back only on evidence, one at a time, in the lesson's place in the day:
+  1. its test was not passed (as today, ADR-067);
+  2. in the person's analysed rated games, the topic's motif (`motifs.ts`) was missed at
+     least 3 times in the last 20 games, and more often missed than taken (builder's call on
+     the numbers; never more than one topic a week from this rule).
+- It says why in one line of fact, over the run and in "What is in it": "Its test was not
+  passed." or "3 forks missed in your last 20 games." No other sentence.
+- It does not repeat itself: it opens on the guided positions, new ones (not the ones of
+  the first time); the reading is one tap away ("Read again"), not shown; then on your own
+  and from your games, as a new topic. Its test follows on a later day as usual.
+
 ### 7. Content pipeline and checks
 
 - A new source kind `wikipedia` in `content/sources.json`: article title, pinned revision
@@ -277,7 +294,10 @@ only, and their practice stays as today (opening puzzles where the concept has t
 - ADR-074 (missed moves in the day's practice): kept, moved to the end of the practice part
   and matched to the topic first.
 - ADR-076, ADR-078 (book lessons first for their topics): the book chapters become
-  "Read more" where an open text passes the gate.
+  "Read more" where an open text passes the gate. A topic already taught with a book
+  lesson is not taught again for it (§6a).
+- ADR-067 (a test not passed brings the lesson back first): the lesson comes back as in
+  §6a, from the guided positions, with its reason in one line.
 - `docs/CONTENT_POLICY.md` and `docs/CONTENT_INVENTORY.md`: CC BY-SA added as a source
   class (cut, never reworded; share-alike by the file's licence).
 
@@ -285,7 +305,9 @@ only, and their practice stays as today (opening puzzles where the concept has t
 
 - Unit: the topic ladder (start, steps, top, later sitting); `named` answers out of the
   level and the evidence; target rings from the rules library; the planner's new practice
-  composition; the excerpt and diagram checks.
+  composition; the excerpt and diagram checks; a topic already taught is not offered again
+  for its new lesson, and comes back only on a failed test or the game rule of §6a, with
+  its one line of fact and new guided positions.
 - Pipeline: `uv run python -m trainer_pipeline.lessons` passes for every new lesson.
 - Browser: a new guest who knows the moves goes through a fork day end to end (read, three
   guided, named practice starting under 900, the summary); a guest without games; offline
@@ -301,13 +323,16 @@ pipeline gate, marked `ownerReview: pending` like the lessons of ADR-076 and ADR
 
 ## Left to the builder
 
-The exact ladder numbers within the aims above; which one to three diagrams and sentences
+The exact ladder numbers within the aims above; the numbers of the game rule in §6a; which one to three diagrams and sentences
 each excerpt takes (judged against the anti-goals); file and component names; how the
 attribution link opens; the order the 20 topics are converted in (fork first, as the
 mockup).
 
-## Mockups before building
+## Mockups
 
-A row "The topic loop" on the owner's design canvas: Today with a fork day; Read (screen 1
-with the real Wikipedia excerpt); a "Your turn" from the article; Guided with rings; On
-your own, named; From your games; the end of the day.
+A row "The topic loop" on the owner's design canvas (2026-12-08): Today with a fork day;
+Read (screen 1 with the real Wikipedia excerpt); a "Your turn" from the article; Guided with
+rings; On your own, named; From your games; the end of the day. Its four points to decide
+(Wikipedia's text good enough; named practice after a lesson; a position from your games
+says so in this stretch; six topics keep their lesson) were accepted with "Otherwise looks
+good".
