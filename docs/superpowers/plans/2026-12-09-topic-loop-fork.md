@@ -99,7 +99,7 @@ it with this plan.
   - `TOPIC_LADDER = { version: 'topic-ladder-v1', UNDER: 600, CAP: 900, EARLY: 8, EARLY_UP: 150, UP: 50, DOWN: 100, HI: 150, WINDOW: 60, BELOW: 200 }`
   - `TOPIC_TEST: Record<string, (fen: string, uci: string) => boolean>` — `{ 'tactics.double-attack': isForkMove }` (the other topics join in the next plan).
   - `solverStart(p: Puzzle): { fen: string; first: string }` — the position after the setup move and the solver's first move.
-  - `topicPuzzles(pool: Puzzle[], concept: Concept): Puzzle[]` — theme match (`conceptThemes`) and, where `TOPIC_TEST` has the topic, a first move that passes it; minus `LESSON_PUZZLES` (Task 5; until then an empty set). Memoised per pool array and concept id (`WeakMap`).
+  - `topicPuzzles(pool: Puzzle[], concept: Concept): Puzzle[]` — theme match (`conceptThemes`) and, where `TOPIC_TEST` has the topic, a first move that passes it. Memoised per pool array and concept id (`WeakMap`).
   - `namedAnswers(attempts: Attempt[], conceptId: string): Attempt[]` — `named`, `exerciseKind === 'puzzle'`, that concept, outcome not `skipped`, by `ts`.
   - `topicRung(level: number, bottom: number, answers: Attempt[]): number`
   - `topicAim(concept: Concept, level: number, pool: Puzzle[], attempts: Attempt[]): Aim` — `{ target: rung, window: WINDOW, floor: rung - BELOW }`, `bottom` = lowest rating in `topicPuzzles`.
@@ -161,7 +161,7 @@ it with this plan.
   - `Source.permission` gains `'cc-by-sa'`.
   - `LESSON_PUZZLES: Set<string>` — every `puzzle` id in any lesson's `byHand`, `guided`, `guidedAgain`.
   - `topicLesson(c: Concept): Lesson | null` — the first of `c.localLessons` that has `guided`.
-  - In `store.ts`, `seen` also holds `LESSON_PUZZLES` (a lesson's positions are never asked again as unseen); `topicPuzzles` drops them too.
+  - In `store.ts`, `seen` also holds `LESSON_PUZZLES`: a lesson's positions are never asked again as unseen (every picker already excludes `seen`).
 
 - [ ] **Step 1: Pin the revision.** `curl -s -A 'chess-trainer-pipeline/0.1' 'https://en.wikipedia.org/w/api.php?action=query&prop=revisions&titles=Fork_(chess)&rvprop=ids|timestamp&format=json'` → `revid`, timestamp. Source entry `wikipedia-fork-chess`: `title` "Fork (chess)", `author` "Wikipedia contributors", `provider` "Wikipedia", `url` `https://en.wikipedia.org/w/index.php?title=Fork_(chess)&oldid=<revid>`, `sourceType` "wikipedia", `permission` "cc-by-sa", `licenseUrl` `https://creativecommons.org/licenses/by-sa/4.0/`, `licenseNotes` "CC BY-SA 4.0. Cut, never reworded; the lesson file is under the same licence.", `fetchUrl` `https://en.wikipedia.org/w/index.php?title=Fork_(chess)&oldid=<revid>&action=raw`, `localFile` `wikipedia-fork-chess-<revid>.wiki`, `sha256` (of the fetched file: `shasum -a 256`), `onlineRequired` false. Run `uv run python -m trainer_pipeline.fetch_sources` → `ok` for every source.
 - [ ] **Step 2: Pick the guided positions.** `uv run python -m trainer_pipeline.guided --theme fork --task "Find the fork." --count 6`; the first three are `guided`, the next three `guidedAgain`. Positions 3 and 6 lose their `rings` (the spec rings positions 1 and 2 only).
@@ -193,7 +193,7 @@ it with this plan.
 - Consumes: Task 5 types, `attackedTargets` (Task 2).
 - Produces:
   - `topicScreens(lesson: Lesson): TopicScreen[]` where `TopicScreen = { kind: 'read'; board: PositionStep; paragraphs: string[]; step: number } | { kind: 'ask'; step: number }` — a `board` step and the `text` step after it make one read screen; a `try` step is an ask screen.
-  - `topicStart(o: { stage: Stage; again: boolean; comeback: boolean; finished: Set<string>; lessonId: string }): { start: 'read' | 'guided'; set: 'first' | 'again' }` — `start` is `'guided'` when `again || comeback`; `set` is `'again'` when this lesson was finished before.
+  - `topicStart(o: { again: boolean; comeback: boolean; finished: Set<string>; lessonId: string }): { start: 'read' | 'guided'; set: 'first' | 'again' }` — `start` is `'guided'` when `again || comeback`; `set` is `'again'` when this lesson was finished before.
   - `TopicLesson(props: { lesson: Lesson; sessionId: string | null; start: 'read' | 'guided'; set: 'first' | 'again'; onFinished: () => void; onExit: () => void; showExit?: boolean; onOpenLesson?: (id: string) => void })`. Progress under meta `topicProgress:<id>@<revision>` = `{ part: 'read' | 'guided'; index: number }`. Records `local-started` on first open and `local-completed` after the last guided position.
   - `HandLesson` gains `steps?: HandStep[]` (default `lesson.byHand`), `progressKey?: string`, `record?: boolean` (default true). A step with `reply`: after the asked move (or "Show me") the reply is played 400 ms later, then arrows (`who: 'best'`) go from the moved piece's square to `attackedTargets(fenAfterReply, to)`; no sentence.
   - `LessonTry` gains `prompt?: string` (used for "Find the fork."; default as now).
