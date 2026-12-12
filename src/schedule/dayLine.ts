@@ -19,14 +19,19 @@ const LABEL: Record<BlockKind, string> = { review: 'Review', learn: 'Lesson', ap
 export function dayLine(session: SessionRecord): DayLine {
   const parts = session.blocks
     .filter((b) => b.status !== 'skipped' && b.budgetSec > 0)
-    .map((b) => ({ kind: b.kind, label: LABEL[b.kind], minutes: Math.max(1, Math.round(b.budgetSec / 60)), done: b.status === 'done' }));
+    .map((b) => ({ kind: b.kind, label: b.carry ? 'Yesterday' : LABEL[b.kind], minutes: Math.max(1, Math.round(b.budgetSec / 60)), done: b.status === 'done' }));
   if (session.kind === 'play') return { title: 'A rapid game', line: 'One game, then a note on where it turned.', parts };
   const block = (k: BlockKind) => session.blocks.find((b) => b.kind === k && b.status !== 'skipped');
   const learn = block('learn');
-  const apply = session.blocks.find((b) => b.kind === 'apply');
+  const apply = session.blocks.find((b) => b.kind === 'apply' && !b.carry);
+  // Yesterday's practice, stopped partway, comes first (ADR-085), and the line says so.
+  const carry = session.blocks.find((b) => b.carry && b.status !== 'skipped');
   const topic = (id: string | null | undefined) => (id ? CONCEPT_BY_ID.get(id)?.title ?? null : null);
   // A test that is due leads the day (planner v4) and is named, so the day's first thing is no surprise.
-  const first = testFirst(session) ? `First the test on “${topic(block('test')?.conceptId) ?? 'an earlier topic'}”.` : '';
+  const first = [
+    carry?.positions ? `First yesterday’s last ${carry.positions}.` : '',
+    testFirst(session) ? `${carry?.positions ? 'Then' : 'First'} the test on “${topic(block('test')?.conceptId) ?? 'an earlier topic'}”.` : '',
+  ].filter(Boolean).join(' ');
   if (learn?.conceptId) {
     const title = topic(learn.conceptId) ?? 'A lesson';
     if (isRulesFirst(apply?.reason)) return { title, line: '', parts };

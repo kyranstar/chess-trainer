@@ -11,6 +11,32 @@ import { FlagButton, type Flaggable, ScreenFlag } from './Flag';
 import { currentRole, isAdminLike } from '../account/role';
 
 const RunNoteContext = createContext<(note: string | null) => void>(() => {});
+const RunProgressContext = createContext<(p: { done: number; total: number } | null) => void>(() => {});
+
+/**
+ * How far a part that ends on a count has come (ADR-085), as dots beside its name: "2 of 5".
+ * Set by whatever runs inside the bar; a part that runs on its clock sets none.
+ */
+export function useRunProgress(done: number | null, total: number | null): void {
+  const set = useContext(RunProgressContext);
+  useEffect(() => {
+    set(done === null || total === null || total <= 0 ? null : { done, total });
+  }, [done, total, set]);
+  useEffect(() => () => set(null), [set]);
+}
+
+/** The dots: one for each position, filled when answered, ringed for the one on screen. */
+export function RunDots({ done, total }: { done: number; total: number }) {
+  const at = Math.min(done + 1, total);
+  return (
+    <span className="run-dots" data-testid="run-progress" data-done={done} data-total={total} aria-label={done >= total ? `${total} of ${total} done` : `${at} of ${total}`}>
+      <span className="run-dots-row" aria-hidden="true">
+        {Array.from({ length: total }, (_, k) => <i key={k} className={k < done ? 'is-done' : k === done ? 'is-now' : ''} />)}
+      </span>
+      <span className="run-dots-text" aria-hidden="true">{done >= total ? `${total} of ${total}` : `${at} of ${total}`}</span>
+    </span>
+  );
+}
 
 /** A short count for the run bar ("6 left", "Check 2 of 5"), set by whatever is running inside it. */
 export function useRunNote(note: string | null): void {
@@ -156,6 +182,10 @@ export function RunFrame({ back, title, clock, side, testid, attrs, children }: 
   children: ReactNode;
 }) {
   const [note, setNote] = useState<string | null>(null);
+  const [progress, setProgressRaw] = useState<{ done: number; total: number } | null>(null);
+  const setProgress = useCallback((p: { done: number; total: number } | null) => {
+    setProgressRaw((was) => (was?.done === p?.done && was?.total === p?.total ? was : p));
+  }, []);
   const [has, setHas] = useState(false);
   const [viewing, setViewingRaw] = useState(false);
   const setViewing = useCallback((v: boolean) => {
@@ -184,11 +214,12 @@ export function RunFrame({ back, title, clock, side, testid, attrs, children }: 
     <FlagContext.Provider value={setFlag}>
     <LastContext.Provider value={last}>
     <RunNoteContext.Provider value={setNote}>
+    <RunProgressContext.Provider value={setProgress}>
       <div className="page run" data-testid={testid} {...attrs}>
         <header className="run-bar">
           {/* On a phone the way out is its arrow alone, so the part's name has the room (flag of 10 December, ADR-084). */}
           <a className="back" href={back.href} data-testid="run-back" aria-label={back.label} onClick={back.onClick ? (e) => { e.preventDefault(); back.onClick!(); } : undefined}><span className="back-label">{back.label}</span></a>
-          <p className="run-title"><span className="run-name">{title}</span>{clock}</p>
+          <p className="run-title"><span className="run-name">{title}</span>{clock ?? (progress && <RunDots done={progress.done} total={progress.total} />)}</p>
           <span className="run-side">
             {has && (
               <button className="last-item" data-testid="last-item" aria-pressed={viewing} aria-label={viewing ? 'Back to where you were' : 'The last position again'} onClick={() => setViewing(!viewing)}>{'\u21A9\uFE0E'}</button>
@@ -202,6 +233,7 @@ export function RunFrame({ back, title, clock, side, testid, attrs, children }: 
         </header>
         {children}
       </div>
+    </RunProgressContext.Provider>
     </RunNoteContext.Provider>
     </LastContext.Provider>
     </FlagContext.Provider>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../db/types';
 import type { GameEvent, GameRecord } from '../games/types';
-import { activityDays, byClock, byColour, byPhase, byType, chanceList, earlyRate, errorRatio, markBlocks, momentsOf, nextAction, ownMoveMarks, puzzleMarks, rapidRows, rollingErrors, senseMarks, timelineOf, trainingIndex, trainingStartOf } from './series';
+import { activityDays, byClock, byColour, byPhase, byType, chanceList, earlyRate, errorRatio, type GameRow, markBlocks, momentsOf, nextAction, ownMoveMarks, puzzleMarks, rapidRows, ratingSinceStart, rollingErrors, senseMarks, timelineOf, trainingIndex, trainingStartOf } from './series';
 
 const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 function ev(ply: number, over: Partial<GameEvent> = {}): GameEvent {
@@ -187,5 +187,18 @@ describe('activity by day', () => {
     expect(days[1]).toMatchObject({ firstLooks: 1, other: 1 });
     expect(days[3]).toMatchObject({ firstLooks: 1, other: 0 });
     expect(days[2]).toMatchObject({ firstLooks: 0, other: 0, tracked: true });
+  });
+});
+
+describe('rapid rating since training began (ADR-085)', () => {
+  const row = (endDate: string, rating: number | null, index: number) => ({ game: { endDate, playerRating: rating }, index }) as unknown as GameRow;
+  it('from the last rated game before the first day of training to the latest', () => {
+    const rows = [row('2026-09-20', 470, 1), row('2026-09-26', 457, 2), row('2026-11-12', 500, 3), row('2026-12-05', 585, 4), row('2026-12-06', null, 5)];
+    expect(ratingSinceStart(rows, '2026-11-10')).toEqual({ from: 457, fromDate: '2026-09-26', to: 585, toDate: '2026-12-05', change: 128 });
+  });
+  it('nothing until a rated game since, or without one before', () => {
+    expect(ratingSinceStart([row('2026-09-26', 457, 1)], '2026-11-10')).toBeNull();
+    expect(ratingSinceStart([row('2026-11-12', 500, 1)], '2026-11-10')).toBeNull();
+    expect(ratingSinceStart([row('2026-09-26', 457, 1), row('2026-11-12', 500, 2)], null)).toBeNull();
   });
 });

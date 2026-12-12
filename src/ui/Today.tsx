@@ -22,7 +22,7 @@ import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db'
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, completeBlock, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -37,7 +37,9 @@ import { type MoveItem, moveItems } from '../games/ownmove';
 import { clockFor, runOpen } from '../schedule/pace';
 import { OwnMoveDrill } from './OwnMove';
 import { Takeaways } from './Takeaways';
-import { KeepLast, RunFrame } from './Stage';
+import { KeepLast, RunDots, RunFrame, shortDate } from './Stage';
+import { rapidRows, ratingSinceStart, trainingStartOf } from '../progress/series';
+import { dayReview } from '../schedule/review';
 import { movesToAsk, positionOf, seenPositions } from '../schedule/position';
 import { type DrillPosition, drillPositions } from '../games/metrics';
 
@@ -76,6 +78,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 function blockSubject(b: SessionBlock, ownGames: boolean): string {
   const c = b.conceptId ? CONCEPT_BY_ID.get(b.conceptId) : null;
   if (b.kind === 'review') return 'Positions you missed before';
+  if (b.carry) return `Yesterday’s last ${b.positions}`;
   if (b.kind === 'learn') return c ? c.title : 'No new lesson today';
   if (b.kind === 'apply') return ownGames ? (c ? `${c.title}, and your own games` : 'Your own games') : (c ? c.title : 'New positions');
   if (b.kind === 'play') return 'One rapid game';
@@ -88,7 +91,7 @@ function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { se
   return (
     <ol className="scoresheet" data-testid="scoresheet">
       {session.blocks.map((b, i) => (
-        <li key={b.kind} className={`sheet-row is-${b.status}${i === activeIndex ? ' is-current' : ''}`} data-testid={`block-${b.kind}`} data-status={b.status}>
+        <li key={`${b.kind}-${i}`} className={`sheet-row is-${b.status}${i === activeIndex ? ' is-current' : ''}`} data-testid={`block-${b.carry ? 'carry' : b.kind}`} data-status={b.status}>
           <span className="sheet-no">{i + 1}</span>
           <div className="sheet-main">
             <p className="sheet-title">
@@ -98,7 +101,7 @@ function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { se
             {b.notice && <p className="sheet-notice" data-testid={`notice-${b.kind}`}>{b.notice}</p>}
           </div>
           <span className="sheet-time">
-            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : isRulesFirst(b.reason) ? 'after the rules' : b.reason === LEFT_FOR_LATER ? 'another day' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : `${Math.round(b.budgetSec / 60)} min`}
+            {b.status === 'skipped' ? (b.kind === 'review' && b.budgetSec === 0 ? 'nothing due' : isRulesFirst(b.reason) ? 'after the rules' : b.reason === LEFT_FOR_LATER ? 'another day' : 'skipped') : b.status === 'done' ? `${Math.max(1, Math.round(b.spentSec / 60))} min` : b.positions ? positionsText(b.positions) : `${Math.round(b.budgetSec / 60)} min`}
           </span>
         </li>
       ))}
@@ -107,6 +110,8 @@ function Scoresheet({ session, activeIndex, why = false, ownGames = true }: { se
 }
 
 const RESULT_TEXT = { win: 'won', draw: 'drew', loss: 'lost' } as const;
+/** A part that ends on a count (ADR-085) is planned in positions, not minutes. */
+const positionsText = (n: number) => `${n} position${n === 1 ? '' : 's'}`;
 
 function PlaySummary({ session, entry }: { session: SessionRecord; entry: GameJournalEntry | undefined }) {
   const total = session.blocks.reduce((t, b) => t + b.spentSec, 0);
@@ -159,6 +164,9 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
   const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
   // Closed with "Enough for today": what was not reached, said as what comes first next time (ADR-070).
   const left = session.endedEarly ? session.blocks.filter((b) => b.status === 'skipped' && b.reason === LEFT_FOR_LATER && (b.kind === 'learn' || b.kind === 'test') && b.conceptId) : [];
+  // His rapid rating since training began, where the day ends (ADR-085): what the training is for.
+  const games = useGames();
+  const rating = useMemo(() => (games ? ratingSinceStart(rapidRows(games), trainingStartOf(learner.attempts)) : null), [games, learner.attempts]);
   return (
     <>
       <section className="done-card" data-testid="summary">
@@ -173,6 +181,12 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
           {levelMoved && <div className="done-stat is-level" data-testid="done-level"><strong>{gained > 0 ? signed(gained) : learner.level.level}</strong><span>{gained > 0 ? `level, now ${learner.level.level}` : 'puzzle level'}</span></div>}
           <div className="done-stat is-course" data-testid="done-course"><strong>{passedNow > 0 ? signed(passedNow) : learned}</strong><span>{passedNow > 0 ? `topic${passedNow === 1 ? '' : 's'}, now ${learned}` : `of ${courseSize(isAdminLike())} topics`}</span></div>
         </div>
+        {rating && (
+          <p className="done-rating" data-testid="done-rating">
+            Rapid rating <strong>{rating.to}</strong>, {rating.change === 0 ? 'the same as' : `${signed(rating.change)} since`} you started training
+            <span className="done-rating-from"> ({rating.from} on {shortDate(rating.fromDate)})</span>
+          </p>
+        )}
         {trained && <WeekRow days={trained} now={now} big />}
       </section>
       <ul className="done-rows" data-testid="done-rows">
@@ -251,9 +265,11 @@ export function Today({ learner }: { learner: Learner }) {
 
   // A learned topic his games bring back (ADR-083 §6a), with the line that says why.
   const comeback = useMemo(() => gameComeback({ games: myGames ?? [], statuses: learner.statuses, sessions: history, now }), [myGames, learner.statuses, history, now]);
+  // The practice an earlier day stopped partway through: its last positions come first (ADR-085).
+  const carry = useMemo(() => carryFrom(history, localDate(now)), [history, now]);
   const preview = useMemo(
-    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback }),
-    [now, length, learner.statuses, due.length, online, ownGames, comeback],
+    () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback, carry }),
+    [now, length, learner.statuses, due.length, online, ownGames, comeback, carry],
   );
 
   const trained = useTrainedDays(learner);
@@ -270,7 +286,7 @@ export function Today({ learner }: { learner: Learner }) {
     starting.current = true;
     const s = kind === 'play'
       ? planPlaySession({ id: newUuid(), now: Date.now(), dueCount: due.length })
-      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback });
+      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback, carry });
     try {
       await saveSession(db, s);
       bumpTally('started');
@@ -506,7 +522,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const partStart = useRef<{ idx: number; at: number; lessonOutAt: number | null } | null>(null);
   // Review items due when the block started; kept stable for the whole block.
   const dueAtStart = useRef<typeof dueNow | null>(null);
-  if (block?.kind === 'review' && dueAtStart.current === null && learner.ready) dueAtStart.current = dueNow;
+  // The day's review is a fixed few, own games first (ADR-085); the rest of the pile waits.
+  if (block?.kind === 'review' && dueAtStart.current === null && learner.ready) dueAtStart.current = dayReview(dueNow, Date.now());
   if (block?.kind !== 'review') dueAtStart.current = null;
 
   useEffect(() => {
@@ -525,10 +542,12 @@ export function SessionRun({ learner }: { learner: Learner }) {
     if (study && seenIdx !== null && seenIdx >= 0 && idx > seenIdx && leftByHand !== seenIdx && session.blocks[seenIdx]?.kind !== 'learn') { pausedAt.current = idx; setBetween({ at: idx, from: seenIdx }); }
   }
   const untimed = block.kind === 'play' || block.kind === 'reflect';
+  // Review, and practice planned since ADR-085, end on a count of positions: no clock, dots in the bar.
+  const counted = block.kind === 'review' || (block.kind === 'apply' && !!block.positions);
   // The last part to be done: nothing after it is still to come (on a day of the rules the lesson is the last, ADR-067).
   const last = session.blocks.slice(idx + 1).every((b) => b.status === 'done' || b.status === 'skipped');
   const left = Math.max(0, block.budgetSec - spent);
-  const timeUp = !untimed && left === 0;
+  const timeUp = !untimed && !counted && left === 0;
   const finish = (how: 'done' | 'skipped' = 'done') => updateSession(db, session.id, (s) => (s.blocks[idx]?.status === 'done' || s.blocks[idx]?.status === 'skipped' ? s : completeBlock(s, idx, Date.now(), how)));
   const onAttempt = (a: Attempt) => void updateSession(db, session.id, (s) => addAttempt(s, idx, a.uuid, Date.now()));
   const concept = block.conceptId ? CONCEPT_BY_ID.get(block.conceptId) ?? null : null;
@@ -565,7 +584,10 @@ export function SessionRun({ learner }: { learner: Learner }) {
     // answered would still be the current one when the next block starts, and be asked again.
     senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? drillTurn?.id ?? '');
     setTestIndex((n) => n + 1);
-    if (timeUp) {
+    // Practice of a set number of positions (ADR-085): this one counts, and the last one ends the part.
+    const reached = block.kind === 'apply' && !!block.positions && !stretch && (block.positionsDone ?? 0) + 1 >= block.positions;
+    if (block.kind === 'apply' && block.positions && !stretch) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now()));
+    if (timeUp || reached) {
       // The day does not end on whatever came up last: one harder position closes it. It follows
       // the last part, which is the practice when a topic's test led the day (ADR-070).
       if (last && (block.kind === 'test' || block.kind === 'apply') && !stretch) return setStretch(true);
@@ -603,7 +625,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
     const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
     const drillsLeft = !!games && topicDrills(games, concept!).some((d) => !tried.has(d.id) && !senseShown.current.has(d.id));
     const moves = games ? movesToAsk(moveItems(games), learner.attempts, senseShown.current) : null;
-    const turn = topicTurn({ spentSec: block.spentSec, budgetSec: block.budgetSec, puzzlesLeft: !topicPuzzlesOut.current, drillsLeft, movesLeft: !!moves && moves.owed.length + moves.fresh.length > 0 });
+    // Counted practice (ADR-085) shares its positions as the timed one shared its minutes.
+    const turn = topicTurn({ spentSec: block.positions ? block.positionsDone ?? 0 : block.spentSec, budgetSec: block.positions ?? block.budgetSec, puzzlesLeft: !topicPuzzlesOut.current, drillsLeft, movesLeft: !!moves && moves.owed.length + moves.fresh.length > 0 });
     topicLatch.current = { index: testIndex, turn };
     return turn;
   })();
@@ -669,7 +692,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
       ? learner.events.filter((e) => e.conceptId === prev.conceptId && (e.type === 'check-passed' || e.type === 'check-failed') && e.ts >= session.createdAt).pop() ?? null
       : null;
     const answeredNow = answeredToday(learner.attempts, now);
-    const nextTitle = block.kind === 'learn' ? `Lesson: ${concept?.title ?? ''}` : block.kind === 'test' ? (concept ? `Test: ${concept.title}` : 'Test') : block.kind === 'apply' ? 'Practice' : BLOCK_NAME[block.kind];
+    const nextTitle = block.kind === 'learn' ? `Lesson: ${concept?.title ?? ''}` : block.kind === 'test' ? (concept ? `Test: ${concept.title}` : 'Test') : block.carry ? 'Yesterday’s practice' : block.kind === 'apply' ? 'Practice' : BLOCK_NAME[block.kind];
     const nextLine = block.kind === 'test' ? 'Positions you have not seen, no hints.' : '';
     const go2 = () => { pausedAt.current = null; setBetween(null); };
     return (
@@ -689,7 +712,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
             {result?.type === 'check-passed' && <div className="done-stat is-course"><strong>{learnedCount(learner.statuses)}</strong><span>of {courseSize(isAdminLike())} topics learned</span></div>}
           </section>
           <section className="hero">
-            <div className="hero-head"><p className="hero-kicker">Next</p><span>{block.kind === 'learn' ? '' : `${Math.max(1, Math.round(block.budgetSec / 60))} min`}</span></div>
+            <div className="hero-head"><p className="hero-kicker">Next</p><span>{block.kind === 'learn' ? '' : block.positions ? positionsText(block.positions) : `${Math.max(1, Math.round(block.budgetSec / 60))} min`}</span></div>
             <h2>{nextTitle}</h2>
             {nextLine && <p className="hero-line">{nextLine}</p>}
             <button className="hero-go" data-testid="between-continue" disabled={!armed} onClick={go2}>Continue</button>
@@ -704,8 +727,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
   }
   return (
     <RunFrame testid="session-run" attrs={{ 'data-block': block.kind }} back={{ href: href('today'), label: 'Today' }}
-      title={`${idx + 1}. ${BLOCK_NAME[block.kind]}`}
-      clock={stretch ? undefined : <span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
+      title={`${idx + 1}. ${block.carry ? 'Yesterday' : BLOCK_NAME[block.kind]}`}
+      clock={stretch ? undefined : counted ? (block.kind === 'apply' && block.positions ? <RunDots done={Math.min(block.positionsDone ?? 0, block.positions)} total={block.positions} /> : undefined) : <span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
       side={<button className="quiet" data-testid="end-block" disabled={!armed} onClick={() => (last ? setConfirmEnd(true) : leave())}>{last ? 'End' : 'Next part'}</button>}>
       {confirmEnd && (
         <div className="run-confirm" data-testid="end-confirm">
@@ -718,7 +741,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
       )}
 
       {block.kind === 'review' && dueAtStart.current && (
-        <ReviewRunner due={dueAtStart.current} sessionId={session.id} stop={timeUp} uncounted onAttempt={onAttempt} onFinished={() => void finish()} />
+        <ReviewRunner due={dueAtStart.current} sessionId={session.id} counted onAttempt={onAttempt} onFinished={() => void finish()} />
       )}
 
       {block.kind === 'learn' && concept && (

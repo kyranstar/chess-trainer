@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyUci, fenOf, positionFromFen } from '../chess/rules';
 import { attackedTargets, isForkMove } from '../games/motifs';
+import { keepingMoves, probeKpk } from '../endgames/kpk';
 import { CONCEPT_BY_ID, LESSON_PUZZLES, LESSONS, topicLesson } from '.';
 
 const guidedOf = (l: (typeof LESSONS)[number]) => [...(l.guided ?? []), ...(l.guidedAgain ?? [])];
@@ -50,5 +51,59 @@ describe('the topic loop content (ADR-083), held against the rules library', () 
       expect(l.attribution?.revision).toBeGreaterThan(0);
       expect(l.attribution?.url).toContain(String(l.attribution?.revision));
     }
+  });
+});
+
+describe('the opposition and Italian Game lessons (ADR-085), held against the table and the rules', () => {
+  const square = (fen: string, piece: 'K' | 'k') => {
+    const rows = fen.split(' ')[0]!.split('/');
+    for (const [r, row] of rows.entries()) {
+      let f = 0;
+      for (const ch of row) {
+        if (/\d/.test(ch)) f += Number(ch);
+        else { if (ch === piece) return { file: f, rank: 7 - r }; f++; }
+      }
+    }
+    throw new Error(`no ${piece} in ${fen}`);
+  };
+  const name = (s: { file: number; rank: number }) => `${'abcdefgh'[s.file]}${s.rank + 1}`;
+
+  it('opens each topic before the 1918 chapter, which stays under "Read more"', () => {
+    expect(topicLesson(CONCEPT_BY_ID.get('endgame.opposition')!)!.id).toBe('wikipedia-opposition');
+    expect(topicLesson(CONCEPT_BY_ID.get('opening.italian')!)!.id).toBe('wikipedia-italian-game');
+    expect(CONCEPT_BY_ID.get('endgame.opposition')!.localLessons).toContain('lasker-opposition');
+    expect(CONCEPT_BY_ID.get('opening.italian')!.localLessons).toContain('lasker-giuoco-piano');
+  });
+  it('the diagram is what its caption says: Black to move loses, White to move draws', () => {
+    const l = topicLesson(CONCEPT_BY_ID.get('endgame.opposition')!)!;
+    const first = l.steps[0]!;
+    const fen = first.type === 'board' ? first.fen : '';
+    expect(probeKpk(fen)).toBe('win');
+    expect(probeKpk(fen.replace(' b ', ' w '))).toBe('draw');
+  });
+  it('each guided move is the only winning move and takes the direct opposition; the reply keeps the win', () => {
+    const l = topicLesson(CONCEPT_BY_ID.get('endgame.opposition')!)!;
+    for (const s of guidedOf(l)) {
+      const accept = s.accept as string[];
+      expect(keepingMoves(s.fen), s.fen).toEqual(accept);
+      const after = fenOf(applyUci(positionFromFen(s.fen), accept[0]!));
+      const w = square(after, 'K');
+      const b = square(after, 'k');
+      const direct = (w.file === b.file && Math.abs(w.rank - b.rank) === 2) || (w.rank === b.rank && Math.abs(w.file - b.file) === 2);
+      expect(direct, s.fen).toBe(true);
+      if (s.rings) expect(s.rings).toEqual([name(square(s.fen, 'k'))]);
+      expect(probeKpk(fenOf(applyUci(positionFromFen(after), s.reply!)))).toBe('win');
+    }
+  });
+  it('the Italian is played move by move, each position following from the one before', () => {
+    const l = topicLesson(CONCEPT_BY_ID.get('opening.italian')!)!;
+    let pos = positionFromFen(l.guided![0]!.fen);
+    for (const s of l.guided!) {
+      expect(fenOf(pos), s.task).toBe(s.fen);
+      pos = applyUci(applyUci(pos, (s.accept as string[])[0]!), s.reply!);
+    }
+    const first = l.steps[0]!;
+    const shown = first.type === 'board' ? first.fen : '';
+    expect(fenOf(applyUci(positionFromFen(l.guided![2]!.fen), 'f1c4'))).toBe(shown);
   });
 });

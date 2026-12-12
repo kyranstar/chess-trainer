@@ -154,6 +154,42 @@
       "accessRequirement": "none",
       "onlineRequired": false,
       "lastReviewedAt": "2026-12-09"
+    },
+    {
+      "id": "wikipedia-opposition-chess",
+      "title": "Opposition (chess)",
+      "author": "Wikipedia contributors",
+      "provider": "Wikipedia",
+      "url": "https://en.wikipedia.org/w/index.php?title=Opposition_(chess)&oldid=1356336308",
+      "sourceType": "wikipedia",
+      "permission": "cc-by-sa",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "licenseNotes": "CC BY-SA 4.0. The revision of 27 May 2026 (1356336308), pinned by its id; its sha1 is the one Wikipedia's API reports for that revision. Cut, never reworded (ADR-083); the lesson file that holds the excerpt is under the same licence, attributed on screen.",
+      "contentVersion": "Wikipedia revision 1356336308 of 2026-05-27, revision sha1 3d8cd0fd8234172267b21db5a9b5f9fe2dc0c1f6 (Wikipedia's API)",
+      "fetchUrl": "https://en.wikipedia.org/w/index.php?title=Opposition_(chess)&oldid=1356336308&action=raw",
+      "teachingLevel": "beginner",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-12",
+      "sha1": "3d8cd0fd8234172267b21db5a9b5f9fe2dc0c1f6"
+    },
+    {
+      "id": "wikipedia-italian-game",
+      "title": "Italian Game",
+      "author": "Wikipedia contributors",
+      "provider": "Wikipedia",
+      "url": "https://en.wikipedia.org/w/index.php?title=Italian_Game&oldid=1386466646",
+      "sourceType": "wikipedia",
+      "permission": "cc-by-sa",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "licenseNotes": "CC BY-SA 4.0. The revision of 18 November 2026 (1386466646), pinned by its id; its sha1 is the one Wikipedia's API reports for that revision. Cut, never reworded (ADR-083); the lesson file that holds the excerpt is under the same licence, attributed on screen.",
+      "contentVersion": "Wikipedia revision 1386466646 of 2026-11-18, revision sha1 e014968b79b79e85cb798b708e3c92bce9ccabb2 (Wikipedia's API)",
+      "fetchUrl": "https://en.wikipedia.org/w/index.php?title=Italian_Game&oldid=1386466646&action=raw",
+      "teachingLevel": "beginner",
+      "accessRequirement": "none",
+      "onlineRequired": false,
+      "lastReviewedAt": "2026-12-12",
+      "sha1": "e014968b79b79e85cb798b708e3c92bce9ccabb2"
     }
   ]
 }

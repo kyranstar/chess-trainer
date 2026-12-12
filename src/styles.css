@@ -167,6 +167,12 @@ button:disabled { opacity: 0.45; cursor: default; }
 .run-side .flip-bar { text-decoration: none; font-size: 1.2rem; min-width: 2rem; }
 .page.run:not(:has(.board)) .flip-bar { display: none; }
 .run-note { font-variant-numeric: tabular-nums; }
+/* A part that ends on a count (ADR-085): a dot for each position, then "2 of 5". */
+.run-dots { display: inline-flex; align-items: center; gap: 0.45rem; margin-left: 0.55rem; font-variant-numeric: tabular-nums; font-size: 0.9rem; font-weight: 500; color: var(--muted); vertical-align: middle; }
+.run-dots-row { display: inline-flex; gap: 0.22rem; }
+.run-dots-row i { width: 0.5rem; height: 0.5rem; border-radius: 99px; background: var(--rule, #E6E9EF); display: inline-block; }
+.run-dots-row i.is-done { background: var(--felt, #2453D8); }
+.run-dots-row i.is-now { background: transparent; box-shadow: inset 0 0 0 1.5px var(--felt, #2453D8); }
 .run-bar .back { white-space: nowrap; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
 .run-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .run-side .last-item { min-width: 2.4rem; min-height: 2.4rem; padding: 0; border-radius: 99px; font-size: 1.25rem; font-weight: 600; line-height: 1; color: var(--ink); }
@@ -181,6 +187,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   .run-title { display: flex; flex-direction: column; line-height: 1.2; }
   .run-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .run-title .run-clock { margin-left: 0; font-size: 0.85rem; }
+  .run-title .run-dots { margin-left: 0; font-size: 0.85rem; gap: 0.35rem; }
+  .run-dots-row i { width: 0.42rem; height: 0.42rem; }
   .run-side { gap: 0.45rem; }
 }
 /* "Flag this one": in the bar once a position is answered (see Flag.tsx). */
@@ -966,6 +974,10 @@ button.hero-go:disabled { opacity: 0.6; }
 .done-stat { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.6rem 0.4rem; border-radius: 14px; text-align: center; }
 .done-stat strong { font-size: 1.4rem; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
 .done-stat span { font-size: 0.75rem; line-height: 1.3; }
+/* His rapid rating since training began (ADR-085): one line under the day's numbers. */
+.done-rating { align-self: stretch; margin: 0; text-align: center; font-size: 0.9rem; color: var(--ink); }
+.done-rating strong { font-variant-numeric: tabular-nums; }
+.done-rating-from { color: var(--muted); font-variant-numeric: tabular-nums; }
 .done-stat.is-streak { background: var(--streak-soft); color: var(--streak-ink); }
 .done-stat.is-level { background: var(--level-soft); color: var(--level-ink); }
 .done-stat.is-course { background: var(--course-soft); color: var(--course-ink); }

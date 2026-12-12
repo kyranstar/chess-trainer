@@ -1,0 +1,79 @@
+{
+  "id": "wikipedia-italian-game",
+  "conceptId": "opening.italian",
+  "sourceId": "wikipedia-italian-game",
+  "title": "Italian Game",
+  "locator": "the lead",
+  "revision": 1,
+  "estMinutes": 3,
+  "licence": "CC-BY-SA-4.0",
+  "attribution": {
+    "article": "Italian Game",
+    "revision": 1386466646,
+    "date": "2026-11-18",
+    "url": "https://en.wikipedia.org/w/index.php?title=Italian_Game&oldid=1386466646",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "review": {
+    "textCheck": "verbatim against the pinned revision, whitespace-insensitive",
+    "moveCheck": "the guided moves and replies legal and the article's own moves (rules library)",
+    "ownerReview": "pending"
+  },
+  "steps": [
+    {
+      "type": "board",
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+      "orientation": "white",
+      "diagram": 1,
+      "caption": "1.e4 e5 2.Nf3 Nc6 3.Bc4"
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "The Italian Game is a chess opening beginning with the moves: 1. e4 e5 2. Nf3 Nc6 3. Bc4",
+        "White develops the bishop to the active square c4 (the so-called \"Italian bishop\"), where it attacks Black's pawn on f7, protected only by the king. Black usually responds with 3...Bc5 (the Giuoco Piano) or 3...Nf6 (the Two Knights Defense).",
+        "One of the oldest recorded chess openings, the Italian Game was developed in the 16th century by players such as Pedro Damiano and Giulio Polerio. It featured prominently in the game collections of Gioachino Greco, dating to between 1620 and 1625. It has been extensively analyzed and is frequently taught to beginners."
+      ]
+    }
+  ],
+  "guided": [
+    {
+      "orientation": "white",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "say": [],
+      "task": "Play the Italian.",
+      "accept": [
+        "e2e4"
+      ],
+      "rings": [
+        "e2"
+      ],
+      "reply": "e7e5"
+    },
+    {
+      "orientation": "white",
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+      "say": [],
+      "task": "Play the Italian.",
+      "accept": [
+        "g1f3"
+      ],
+      "rings": [
+        "g1"
+      ],
+      "lastMove": "e7e5",
+      "reply": "b8c6"
+    },
+    {
+      "orientation": "white",
+      "fen": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3",
+      "say": [],
+      "task": "Play the Italian.",
+      "accept": [
+        "f1c4"
+      ],
+      "lastMove": "b8c6",
+      "reply": "f8c5"
+    }
+  ]
+}

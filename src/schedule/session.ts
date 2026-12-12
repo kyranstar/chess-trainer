@@ -21,8 +21,11 @@
  */
 import type { BlockKind, SessionBlock, SessionRecord, StudyBlockKind } from '../db/types';
 import { awaitingCheck, checkForSession, type ConceptStatus, nextToLearn } from '../learn/curriculum';
+import { DAY_REVIEW } from './review';
 
-export const PLANNER_VERSION = 'planner-v4';
+export const PLANNER_VERSION = 'planner-v5';
+/** The practice part: this many positions, then it is done (ADR-085). */
+export const PRACTICE_POSITIONS = 8;
 export const BLOCK_MINUTES: Record<StudyBlockKind, number> = { review: 4, learn: 6, apply: 16, test: 4 };
 export const PLAY_MINUTES = { review: 5, play: 25, reflect: 5 };
 export const SESSION_LENGTHS = [10, 15, 20, 30, 45, 60] as const;
@@ -58,6 +61,38 @@ export interface PlanInput {
   newToChess?: boolean;
   /** A learned topic his games bring back (learn/comeback.ts), with the line that says why. */
   comeback?: { conceptId: string; notice: string } | null;
+  /** The practice left partway on an earlier day (`carryFrom`): asked first (ADR-085). */
+  carry?: Carry | null;
+}
+
+/** Practice positions left over from an earlier day, and what they were on. */
+export interface Carry {
+  left: number;
+  conceptId: string | null;
+  topic?: true;
+}
+
+/**
+ * The practice that the last study day stopped partway through (ADR-085): stopped after one
+ * position or more and before the last. Only the practice of the day itself is carried, once;
+ * what is left of a carried part is not carried again. Days planned before kept a clock and
+ * carry nothing.
+ */
+export function carryFrom(sessions: SessionRecord[], today: string): Carry | null {
+  const last = sessions.filter((s) => (s.kind ?? 'study') === 'study' && s.date < today).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const apply = last?.blocks.find((b) => b.kind === 'apply' && !b.carry);
+  if (!apply?.positions) return null;
+  const done = apply.positionsDone ?? 0;
+  if (done <= 0 || done >= apply.positions) return null;
+  return { left: apply.positions - done, conceptId: apply.conceptId, ...(apply.topic ? { topic: true as const } : {}) };
+}
+
+/** One more position answered in a part that ends on a count; the part is done with the last (ADR-085). */
+export function countPosition(s: SessionRecord, i: number, now: number): SessionRecord {
+  const b = s.blocks[i];
+  if (!b?.positions || b.status === 'done' || b.status === 'skipped') return s;
+  const done = Math.min(b.positions, (b.positionsDone ?? 0) + 1);
+  return withBlock(s, i, now, (x) => ({ ...x, positionsDone: done, ...(done >= x.positions! ? { status: 'done' as const } : {}) }));
 }
 
 function budgets(totalMin: number): Record<StudyBlockKind, number> {
@@ -98,7 +133,9 @@ export function planSession(input: PlanInput): SessionRecord {
   // Review
   let review: SessionBlock;
   if (dueCount > 0) {
-    review = block('review', { reason: `${dueCount} position${dueCount === 1 ? '' : 's'} you missed before ${dueCount === 1 ? 'is' : 'are'} due again.` });
+    // A fixed few (ADR-085): the part ends every day, and the rest of the pile waits.
+    const n = Math.min(dueCount, DAY_REVIEW);
+    review = block('review', { positions: n, reason: `${n} position${n === 1 ? '' : 's'} you missed before, from your own games first.` });
   } else {
     b.apply += b.review;
     b.review = 0;
@@ -139,6 +176,7 @@ export function planSession(input: PlanInput): SessionRecord {
   const applyTarget =
     (pick?.assessable && puzzleBacked(pick) ? pick : null) ?? waiting[waiting.length - 1] ?? practiceFallback(statuses);
   const apply = block('apply', {
+    positions: PRACTICE_POSITIONS,
     conceptId: applyTarget?.concept.id ?? null,
     // The lesson's topic, asked by its name (ADR-083), when it has a task line.
     ...(applyTarget && applyTarget === pick && applyTarget.concept.task ? { topic: true as const } : {}),
@@ -171,6 +209,18 @@ export function planSession(input: PlanInput): SessionRecord {
     for (const later of [apply, test]) Object.assign(later, { budgetSec: 0, status: 'skipped', conceptId: null, reason: RULES_FIRST });
   }
 
+  // Yesterday's practice, stopped partway: its last few come first, before anything new (ADR-085).
+  const carried = input.carry && input.carry.left > 0 && pick?.concept.audience !== 'new-to-chess'
+    ? [block('apply', {
+      carry: true,
+      positions: input.carry.left,
+      budgetSec: Math.max(30, Math.round((b.apply * input.carry.left) / PRACTICE_POSITIONS / 30) * 30),
+      conceptId: input.carry.conceptId,
+      ...(input.carry.topic ? { topic: true as const } : {}),
+      reason: `Finish yesterday’s ${input.carry.left}.`,
+    })]
+    : [];
+
   return {
     id: input.id,
     kind: 'study',
@@ -180,14 +230,14 @@ export function planSession(input: PlanInput): SessionRecord {
     budgetMin: input.budgetMin,
     plannerVersion: PLANNER_VERSION,
     status: 'active',
-    blocks: due && test.status !== 'skipped' ? [review, test, learn, apply] : [review, learn, apply, test],
+    blocks: [...carried, ...(due && test.status !== 'skipped' ? [review, test, learn, apply] : [review, learn, apply, test])],
   };
 }
 
 /** True when the topic's test is placed before the lesson (planner v4). */
 export function testFirst(s: SessionRecord): boolean {
   const t = s.blocks.findIndex((b) => b.kind === 'test' && b.status !== 'skipped');
-  const l = s.blocks.findIndex((b) => b.kind === 'learn' || b.kind === 'apply');
+  const l = s.blocks.findIndex((b) => b.kind === 'learn' || (b.kind === 'apply' && !b.carry));
   return t >= 0 && l >= 0 && t < l && !!s.blocks[t]!.conceptId;
 }
 

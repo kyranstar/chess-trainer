@@ -21,7 +21,7 @@ import { modernLesson } from '../learn/notation';
 import { OpeningDrill, useOpeningBook, useOpeningPrefs, useStoredRepertoire } from './Openings';
 import { SenseDrill } from './Sense';
 import { PuzzlePlayer } from './PuzzlePlayer';
-import { Ask, KeepLast, useRunNote } from './Stage';
+import { Ask, KeepLast, useRunNote, useRunProgress } from './Stage';
 
 export type Picker = (exclude: Set<string>, index: number) => Puzzle | null;
 
@@ -274,7 +274,7 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
 }
 
 /** Works through review items that are due, oldest first. */
-export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, single, uncounted }: {
+export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, single, uncounted, counted }: {
   due: ReviewState[]; sessionId: string | null; stop?: boolean; onAttempt?: (a: Attempt) => void; onFinished: (reason: 'done' | 'stopped') => void;
   /** One item inside one-button practice: no count is shown (it does not say what kind of item this is), and no "queue cleared" screen. */
   single?: boolean;
@@ -284,6 +284,11 @@ export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, sing
    * (owner's flag of 10 December, ADR-084).
    */
   uncounted?: boolean;
+  /**
+   * The review part of the day as a fixed few (ADR-085): `due` is already the day's pick, in
+   * its order; the bar shows "2 of 5" as dots, and the part ends when the last is answered.
+   */
+  counted?: boolean;
 }) {
   const pool = usePool();
   const book = useOpeningBook();
@@ -293,16 +298,17 @@ export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, sing
   // Snapshot at start: items answered now get a new due date and must not re-enter this run.
   // Own-game positions first: review minutes are few and that is where the rating is lost.
   // A position from his own games is asked in the form it was last answered in (see src/schedule/position.ts).
-  const queue = useRef(reviewOrder(due).map((d) => d.ask ?? d.itemId));
+  const queue = useRef((counted ? due : reviewOrder(due)).map((d) => d.ask ?? d.itemId));
   const held = useRef<{ id: string; own: OwnReview | null } | null>(null);
   const [i, setI] = useState(0);
   const leftNow = queue.current.length - i;
-  useRunNote(single || uncounted || leftNow <= 0 ? null : `${leftNow} left`);
+  useRunNote(single || uncounted || counted || leftNow <= 0 ? null : `${leftNow} left`);
+  useRunProgress(counted ? Math.min(i, queue.current.length) : null, counted ? queue.current.length : null);
   if (!pool) return <p className="muted">Loading positions</p>;
 
   const advance = () => {
     if (stop) return onFinished('stopped');
-    if (single && i + 1 >= queue.current.length) return onFinished('done');
+    if ((single || counted) && i + 1 >= queue.current.length) return onFinished('done');
     setI((x) => x + 1);
   };
   const itemId = queue.current[i];

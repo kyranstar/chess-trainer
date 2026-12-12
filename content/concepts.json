@@ -815,6 +815,7 @@
    "descriptionTheme": null,
    "themes": [],
    "localLessons": [
+    "wikipedia-italian-game",
     "lasker-giuoco-piano"
    ],
    "links": [
@@ -1089,6 +1090,7 @@
    "descriptionTheme": null,
    "themes": [],
    "localLessons": [
+    "wikipedia-opposition",
     "lasker-opposition"
    ],
    "links": [

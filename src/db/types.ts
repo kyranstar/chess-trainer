@@ -91,6 +91,8 @@ export interface ReviewState {
    * not offered again, and an answer recorded for it later puts it back.
    */
   retired?: 'graduated' | 'set-aside' | 'gone';
+  /** Successful answers in a row, counting back from the last one (ADR-085). Absent on states built before. */
+  streak?: number;
 }
 
 export interface SerializedCard {
@@ -126,6 +128,15 @@ export interface SessionBlock {
   topic?: true;
   /** Lesson: a topic already learned is back, on the evidence named in `notice` (ADR-083 §6a). */
   comeback?: 'test' | 'games';
+  /**
+   * Review and practice that end on a count of positions, not on the clock (ADR-085): how many
+   * the part asks. Absent on days planned before, which keep their clock.
+   */
+  positions?: number;
+  /** How many of `positions` were answered. */
+  positionsDone?: number;
+  /** Practice: the positions left over from the day before, asked first (ADR-085). */
+  carry?: true;
 }
 
 export interface SessionRecord {

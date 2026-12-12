@@ -77,6 +77,22 @@ export function trainingIndex(rows: GameRow[], start: string | null): number | n
   return r ? r.index : null;
 }
 
+/**
+ * The rapid rating since training began (ADR-085), for the done card: the rating after the last
+ * rated rapid game before the first day of training, and after the latest one. Null until a
+ * rated game has been played since training began, or when none was played before it.
+ */
+export function ratingSinceStart(rows: GameRow[], start: string | null): { from: number; fromDate: string; to: number; toDate: string; change: number } | null {
+  if (!start) return null;
+  const rated = rows.filter((r) => r.game.playerRating !== null);
+  const before = rated.filter((r) => r.game.endDate < start).pop();
+  const last = rated[rated.length - 1];
+  if (!before || !last || last.game.endDate < start) return null;
+  const from = before.game.playerRating!;
+  const to = last.game.playerRating!;
+  return { from, fromDate: before.game.endDate, to, toDate: last.game.endDate, change: to - from };
+}
+
 /** Early blunders over a set of rows: measured games only. */
 export function earlyRate(rows: GameRow[]): Rate {
   const m = rows.filter((r) => r.early.measured);

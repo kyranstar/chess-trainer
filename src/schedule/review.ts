@@ -23,8 +23,16 @@ import { reviewKey } from './position';
 export const GRADUATE_AFTER_DAYS = 14;
 /** Misses after which an item is set aside. */
 export const SET_ASIDE_AFTER_MISSES = 4;
+/**
+ * A puzzle from the pack leaves the queue once it has been solved this many times in a row in
+ * review (ADR-085): the owner's pile held 101 puzzles, many of them solved again and again.
+ * Positions from his own games, lesson examples and endings stay until they graduate.
+ */
+export const PUZZLE_SOLVED_TIMES = 3;
+/** The review part of the day: this many positions, then it is done (ADR-085). */
+export const DAY_REVIEW = 5;
 
-export const SCHEDULER_VERSION = `review-v3/ts-fsrs-${FSRSVersion}`;
+export const SCHEDULER_VERSION = `review-v4/ts-fsrs-${FSRSVersion}`;
 
 const scheduler = fsrs(
   generatorParameters({ request_retention: 0.9, maximum_interval: 365, enable_fuzz: false, enable_short_term: false }),
@@ -71,10 +79,13 @@ export function applyAttempt(state: ReviewState | undefined, a: Attempt): Review
   const key = reviewKey(a.exerciseId);
   const out: ReviewState = { itemId: key, algo: SCHEDULER_VERSION, due: next.due.getTime(), card: serialize(next), lastAttemptUuid: a.uuid };
   if (key !== a.exerciseId) out.ask = a.exerciseId;
+  out.streak = a.outcome === 'success' ? (state?.streak ?? 0) + 1 : 0;
   if (!recall) {
     // Graduation: recalled after two weeks or more. The item leaves active review (its history
     // stays; a later miss brings it back). This says nothing about the skill being mastered.
     if (a.outcome === 'success' && (a.daysSinceLast ?? 0) >= GRADUATE_AFTER_DAYS) out.retired = 'graduated';
+    // A pack puzzle solved again and again: it has nothing more to teach (ADR-085).
+    else if (a.outcome === 'success' && key.startsWith('lichess:') && out.streak >= PUZZLE_SOLVED_TIMES) out.retired = 'graduated';
     // Set aside: missed again and again. Daily repetition is not helping; it stops coming back.
     else if (a.outcome !== 'success' && next.lapses + 1 >= SET_ASIDE_AFTER_MISSES /* the miss that put it in the queue is not counted as a lapse */) out.retired = 'set-aside';
   }
@@ -120,6 +131,25 @@ export function isLegacyOpeningId(itemId: string): boolean {
 
 export function dueItems(states: ReviewState[], now: number): ReviewState[] {
   return states.filter((s) => isDue(s, now) && !s.retired && !isLegacyOpeningId(s.itemId)).sort((a, b) => a.due - b.due || (a.itemId < b.itemId ? -1 : 1));
+}
+
+/** A position from the learner's own games, in whatever form it is asked. */
+export const isOwnGameItem = (itemId: string): boolean => /^(pos|move|sense|game):/.test(itemId);
+
+/**
+ * The day's review (ADR-085): a fixed few, so the part ends every day. Positions from his own
+ * games first (that is where his rating is lost), longest overdue first; then whatever is
+ * closest to being forgotten by FSRS's own prediction. The rest of the pile waits.
+ * `due` is what `dueItems` returns.
+ */
+export function dayReview(due: ReviewState[], now: number, n = DAY_REVIEW): ReviewState[] {
+  const own = due.filter((s) => isOwnGameItem(s.itemId)).sort((a, b) => a.due - b.due || (a.itemId < b.itemId ? -1 : 1));
+  const rest = due
+    .filter((s) => !isOwnGameItem(s.itemId))
+    .map((s) => ({ s, r: predictedRecall(s, now) }))
+    .sort((a, b) => a.r - b.r || a.s.due - b.s.due || (a.s.itemId < b.s.itemId ? -1 : 1))
+    .map((x) => x.s);
+  return [...own, ...rest].slice(0, n);
 }
 
 /** FSRS's predicted probability of recall for an item at `now` (0..1). */

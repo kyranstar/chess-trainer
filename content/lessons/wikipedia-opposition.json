@@ -1,0 +1,114 @@
+{
+  "id": "wikipedia-opposition",
+  "conceptId": "endgame.opposition",
+  "sourceId": "wikipedia-opposition-chess",
+  "title": "Opposition",
+  "locator": "the first paragraph of the lead, and the diagram \"Direct opposition\" with the paragraph after it",
+  "revision": 1,
+  "estMinutes": 4,
+  "licence": "CC-BY-SA-4.0",
+  "attribution": {
+    "article": "Opposition (chess)",
+    "revision": 1356336308,
+    "date": "2026-05-27",
+    "url": "https://en.wikipedia.org/w/index.php?title=Opposition_(chess)&oldid=1356336308",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "review": {
+    "textCheck": "verbatim against the pinned revision, whitespace-insensitive",
+    "moveCheck": "the diagram's caption held against the exact king-and-pawn table; each guided move is the only winning move by the table and puts the kings in direct opposition; each reply is the table's",
+    "ownerReview": "pending"
+  },
+  "steps": [
+    {
+      "type": "board",
+      "fen": "8/1k6/8/1K6/1P6/8/8/8 b - - 0 1",
+      "orientation": "white",
+      "diagram": 1,
+      "caption": "Direct opposition. If Black is to move, White has the opposition and wins. If White is to move, Black has the opposition and draws."
+    },
+    {
+      "type": "text",
+      "paragraphs": [
+        "In chess, opposition (or direct opposition) is a situation in which both kings are two squares apart on the same rank or file. Since kings cannot move adjacent to each other, each king prevents the other's advance, creating a mutual blockade. In this situation, the player not having to move is said to have the opposition. It is a special type of zugzwang and most often occurs in endgames with only kings and pawns. The side with the move may have to move their king away, potentially allowing the opposing king access to important squares. Taking the opposition is a means to an end, normally to force the opponent's king to move to a weaker position, and is not always the best thing to do.",
+        "In order to ensure correct play in situations like in the diagram, it may be helpful to remember that each time the pawn steps forward, it must be without giving check. If the pawn checks the opponent's king, the opposition will be lost and the game drawn."
+      ]
+    }
+  ],
+  "guided": [
+    {
+      "orientation": "white",
+      "fen": "1k6/8/2K5/1P6/8/8/8/8 w - - 0 1",
+      "say": [],
+      "task": "Take the opposition.",
+      "accept": [
+        "c6b6"
+      ],
+      "rings": [
+        "b8"
+      ],
+      "reply": "b8a8"
+    },
+    {
+      "orientation": "white",
+      "fen": "3k4/8/8/2P1K3/8/8/8/8 w - - 0 1",
+      "say": [],
+      "task": "Take the opposition.",
+      "accept": [
+        "e5d6"
+      ],
+      "rings": [
+        "d8"
+      ],
+      "reply": "d8c8"
+    },
+    {
+      "orientation": "white",
+      "fen": "8/8/3k4/8/4K3/3P4/8/8 w - - 0 1",
+      "say": [],
+      "task": "Take the opposition.",
+      "accept": [
+        "e4d4"
+      ],
+      "reply": "d6c6"
+    }
+  ],
+  "guidedAgain": [
+    {
+      "orientation": "white",
+      "fen": "2k5/8/3K4/2P5/8/8/8/8 w - - 0 1",
+      "say": [],
+      "task": "Take the opposition.",
+      "accept": [
+        "d6c6"
+      ],
+      "rings": [
+        "c8"
+      ],
+      "reply": "c8b8"
+    },
+    {
+      "orientation": "white",
+      "fen": "8/4k3/8/5K2/3P4/8/8/8 w - - 0 1",
+      "say": [],
+      "task": "Take the opposition.",
+      "accept": [
+        "f5e5"
+      ],
+      "rings": [
+        "e7"
+      ],
+      "reply": "e7d7"
+    },
+    {
+      "orientation": "white",
+      "fen": "8/2k5/8/1K6/3P4/8/8/8 w - - 0 1",
+      "say": [],
+      "task": "Take the opposition.",
+      "accept": [
+        "b5c5"
+      ],
+      "reply": "c7d7"
+    }
+  ]
+}
