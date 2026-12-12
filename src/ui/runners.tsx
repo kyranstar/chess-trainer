@@ -274,10 +274,16 @@ function PuzzleCheckRunner({ concept, learner, sessionId, onDone }: { concept: C
 }
 
 /** Works through review items that are due, oldest first. */
-export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, single }: {
+export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, single, uncounted }: {
   due: ReviewState[]; sessionId: string | null; stop?: boolean; onAttempt?: (a: Attempt) => void; onFinished: (reason: 'done' | 'stopped') => void;
   /** One item inside one-button practice: no count is shown (it does not say what kind of item this is), and no "queue cleared" screen. */
   single?: boolean;
+  /**
+   * The review part of the day, which runs on its clock: no count of what is due beside it. A
+   * count of hundreds said nothing the clock does not and pushed the part's name out of the bar
+   * (owner's flag of 10 December, ADR-084).
+   */
+  uncounted?: boolean;
 }) {
   const pool = usePool();
   const book = useOpeningBook();
@@ -291,7 +297,7 @@ export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, sing
   const held = useRef<{ id: string; own: OwnReview | null } | null>(null);
   const [i, setI] = useState(0);
   const leftNow = queue.current.length - i;
-  useRunNote(single || leftNow <= 0 ? null : `${leftNow} left`);
+  useRunNote(single || uncounted || leftNow <= 0 ? null : `${leftNow} left`);
   if (!pool) return <p className="muted">Loading positions</p>;
 
   const advance = () => {

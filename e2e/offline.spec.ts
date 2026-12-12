@@ -115,7 +115,8 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await expect(page.getByTestId('sync-status')).toContainText('offline');
   await expect(page.getByTestId('games-count')).toHaveText('6 games on this device, 6 analysed.');
 
-  // A whole session: a lesson stored on the device, then practice that starts from the learner's own games.
+  // A whole session: a lesson stored on the device, then practice that opens with the lesson's
+  // own positions and then takes turns with the learner's games (ADR-084).
   await page.goto('./#/today');
   await page.getByTestId('start-session').click();
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'learn');
@@ -123,6 +124,11 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await expect(page.getByTestId('hand-lesson')).toBeVisible();
   await page.getByTestId('end-block').click();
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'apply');
+  for (let i = 0; i < 3; i++) {
+    await expect(page.getByTestId('puzzle').locator('.say')).toHaveText(/^(White|Black) to move$/);
+    await solvePuzzle(page);
+    await page.getByTestId('next').click();
+  }
   const sense = page.getByTestId('sense-drill');
   // Where the position is from is said after the answer, not before (ADR-054).
   await expect(sense).not.toContainText('Your game,');

@@ -272,7 +272,8 @@ export const GRADE_MARK: Record<MoveGrade, { text: string; tone: 'good' | 'mid' 
 export function gradeHeadline(x: { grade: MoveGrade; late: number | null }): string {
   const late = x.late ? ` Flag fell at ${x.late} s.` : '';
   if (x.grade === 'unrated') return `Not rated: the engine did not answer.${late}`;
-  return `${{ best: 'Best move', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' }[x.grade]}.${late}`;
+  // A move rated good is one the engine cannot tell from its first choice (ADR-060): it is said to be correct (owner's flag of 12 December).
+  return `${{ best: 'Best move', good: 'Correct', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' }[x.grade]}.${late}`;
 }
 
 export interface MoveItem {

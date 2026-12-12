@@ -171,6 +171,18 @@ button:disabled { opacity: 0.45; cursor: default; }
 .run-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .run-side .last-item { min-width: 2.4rem; min-height: 2.4rem; padding: 0; border-radius: 99px; font-size: 1.25rem; font-weight: 600; line-height: 1; color: var(--ink); }
 .run-side .last-item[aria-pressed='true'] { background: var(--pencil-soft); border-color: var(--pencil); }
+/* A phone: the way out is its arrow alone and the part's clock sits under its name, so the name
+   is read whole beside the bar's buttons (owner's flag of 10 December, ADR-084). */
+@media (max-width: 430px) {
+  .run-bar { gap: 0.5rem; }
+  .run-bar .back { min-width: 2rem; min-height: 2.4rem; display: inline-flex; align-items: center; font-size: 1.35rem; line-height: 1; }
+  .run-bar .back::before { content: '‹'; }
+  .run-bar .back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .run-title { display: flex; flex-direction: column; line-height: 1.2; }
+  .run-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-title .run-clock { margin-left: 0; font-size: 0.85rem; }
+  .run-side { gap: 0.45rem; }
+}
 /* "Flag this one": in the bar once a position is answered (see Flag.tsx). */
 .run-side .flag-item { min-width: 2.4rem; min-height: 2.4rem; padding: 0; border-radius: 99px; font-size: 1.15rem; line-height: 1; color: var(--muted); }
 .run-side .flag-item[aria-pressed='true'] { background: var(--flag-soft); border-color: var(--flag); color: var(--flag); }

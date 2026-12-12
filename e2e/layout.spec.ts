@@ -56,6 +56,7 @@ test('the board stays in one place through every phase of a puzzle and on to the
   expect(await bottomGap(page, 'replay')).toBe(tryGap);
   // A shown solution can be flagged (ADR-059), and so can the solved position; the flag in the bar moves nothing.
   await page.getByTestId('flag-item').click();
+  await page.getByTestId('flag-save').click();
   await expect(page.getByTestId('flag-item')).toHaveAttribute('aria-pressed', 'true');
   expect(await boardBox(page)).toEqual(asked);
   await page.getByTestId('replay').click();

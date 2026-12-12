@@ -58,7 +58,11 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
   const [longHere, setLongHere] = useState(false);
   const [stepsOn, setStepsOn] = useState(false);
   const stepTags = useRef<string[]>([]);
+  const takenBack = useRef(0);
   const decisionMs = useRef(0);
+  // Time already spent on the move before it was taken back (owner's flag of 12 December: a
+  // misplaced move could not be undone). It keeps counting from there: a take-back is not a new clock.
+  const spentBefore = useRef(0);
   const replyMs = useRef<number | null>(null);
   // Time is measured, not counted in ticks: the milliseconds the app has been on screen in
   // this phase. A slow tick cannot give extra time, and time in the background is not counted.
@@ -79,7 +83,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
       if (phase === 'ready' && visibleMs.current >= ANNOUNCE_MS) setPhase('move');
       if (phase === 'move' && !timed && !retrying && visibleMs.current >= STEPS_AFTER_MS) setLongHere(true);
       if (phase === 'move' && timed && !retrying) {
-        const remaining = Math.max(0, pace - visibleMs.current / 1000);
+        const remaining = Math.max(0, pace - (spentBefore.current + visibleMs.current) / 1000);
         if (remaining === 0) timedOut.current = true;
         setLeft(remaining);
       }
@@ -223,6 +227,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
         ...stepTags.current,
         ...(timedOut.current ? ['late'] : []),
         ...(interrupted.current ? ['interrupted'] : []),
+        ...(takenBack.current ? [`taken-back:${takenBack.current}`] : []),
         ...(shownBefore.current ? ['shown-before'] : []),
         ...(replyMs.current !== null ? [`reply-ms:${replyMs.current}`] : []),
         ...[freeTag(f, my.uci, bestUci ?? null)].filter((t): t is NonNullable<typeof t> => !!t),
@@ -240,10 +245,11 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
     if (phase === 'move') {
       const my = { uci, san: sanOf(positionFromFen(item.fen), uci) };
       const f = movePicture(item.fen, uci);
-      decisionMs.current = elapsedInPhase();
+      const now = spentBefore.current + elapsedInPhase();
+      // In a run the time this move took is gone from the clock the next positions share (after a take-back, only what is new).
+      if (bank && !retrying) spendClock((now - decisionMs.current) / 1000);
+      decisionMs.current = now;
       if (timed && !retrying && decisionMs.current > pace * 1000) timedOut.current = true;
-      // In a run the time this move took is gone from the clock the next positions share.
-      if (bank && !retrying) spendClock(decisionMs.current / 1000);
       setMine(my);
       setFacts(f);
       setFen(f.afterFen);
@@ -259,10 +265,23 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
     }
   }
 
+  /** The move just played, taken back before the reply is named: nothing has been rated or recorded yet. */
+  function takeBack() {
+    if (phase !== 'predict') return;
+    spentBefore.current = decisionMs.current;
+    takenBack.current += 1;
+    setPhase('move');
+    setFen(item.fen);
+    setLastMove(null);
+    setMine(null);
+    setFacts(null);
+  }
+
   function retry() {
     setRetrying(true);
     // The streak belongs to the first answer, the one recorded.
     setRunNote(null);
+    spentBefore.current = 0;
     setPhase('move');
     setFen(item.fen);
     setLastMove(null);
@@ -278,10 +297,12 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
     { who: 'you', uci: mine.uci, score: result.wp, pv: result.pv },
     { who: 'game', uci: item.played, score: result.game.wp, pv: result.game.pv },
     // A move rated good is within what the engine can tell apart from its own first choice
-    // (ADR-060): that choice is then "also good", not "best", which claimed a difference.
-    ...(result.best ? [{ who: 'best' as const, uci: result.best.uci, score: result.best.wp, pv: result.best.pv, ...(result.verdict === 'good' ? { label: 'Also good' } : {}) }] : []),
+    // (ADR-060). It was shown beside it as "Also good", often with a lower number than his
+    // (owner's flag of 12 December: "why did it show me also good for a move that's worse?
+    // just say correct"): a correct move now stands alone, with the game's move if it differs.
+    ...(result.best && result.verdict !== 'good' ? [{ who: 'best' as const, uci: result.best.uci, score: result.best.wp, pv: result.best.pv }] : []),
   ]) : []), [phase, result, mine, item.fen, item.played]);
-  const shownLines = useResultLines(phase === 'done' && lines.length ? item.fen : null, lines, { me: item.color, compare: true, nodes: RATE_NODES, testid: 'own-move-line' });
+  const shownLines = useResultLines(phase === 'done' && lines.length ? item.fen : null, lines, { me: item.color, compare: true, nodes: RATE_NODES, testid: 'own-move-line', others: result?.verdict !== 'good' });
   const onMine = !!shownLines.selected?.who.includes('you') && shownLines.step === 1;
   // A piece of his that can now be taken is ringed on the board, with a thin arrow from what
   // takes it, while his move stands there: only if it is really hanging (see reallyLoose).
@@ -365,6 +386,7 @@ export function OwnMoveDrill({ item, sessionId, context, pace = 0, bank = null, 
       </div>
       <div className="actions dock">
         {phase === 'move' && !timed && !retrying && (longHere || stepTags.current.length > 0) && <button data-testid="steps-offer" disabled={!armed} onClick={() => { stepTags.current = ['steps']; setStepsOn(true); }}>Try a move</button>}
+        {phase === 'predict' && facts && mine && <button data-testid="own-move-take-back" disabled={!armed} onClick={takeBack}>Take back {mine.san}</button>}
         {phase === 'predict' && facts && mine && <button data-testid="own-move-no-reply" disabled={!armed} onClick={() => void conclude(facts, mine, null)}>No particular reply</button>}
         {phase === 'done' && <button className="primary" data-testid="own-move-next" disabled={!armed} onClick={stage.next}>{stage.nextLabel ?? 'Next'}</button>}
       </div>

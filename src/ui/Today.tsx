@@ -30,6 +30,7 @@ import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
 import { ladderAim, levelAim, stretchAim } from '../puzzles/ladder';
 import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner, topicPicker } from './runners';
+import { practiceTurn } from '../schedule/practiceTurns';
 import { topicDrills, type TopicTurn, topicTurn } from '../schedule/topicPractice';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
@@ -500,6 +501,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const topicLatch = useRef<{ index: number; turn: TopicTurn | null } | null>(null);
   /** The topic's own puzzles have run out today (the stream said so). */
   const topicPuzzlesOut = useRef(false);
+  // Where this part's turns start, and the turn where the lesson's positions ran out: from there
+  // on the practice goes on with his games (ADR-084).
+  const partStart = useRef<{ idx: number; at: number; lessonOutAt: number | null } | null>(null);
   // Review items due when the block started; kept stable for the whole block.
   const dueAtStart = useRef<typeof dueNow | null>(null);
   if (block?.kind === 'review' && dueAtStart.current === null && learner.ready) dueAtStart.current = dueNow;
@@ -584,8 +588,12 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // Practice part, the turns that come from his own games, four by four (ADR-074): his move,
   // a move he missed in a game, his move, a question of sense. Until then a missed move was
   // never asked as new here: of 57 such positions in the owner's games, 11 had been asked.
-  const ownSlot = Math.floor(testIndex / 2) % 4;
-  const ownTurn = !(testIndex % 2 === 1 && concept);
+  // The lesson's own positions come first, then his games and the lesson by turns (ADR-084).
+  // Counted from the start of this part: the turns of a test earlier in the day do not count here.
+  if (partStart.current?.idx !== idx) partStart.current = { idx, at: testIndex, lessonOutAt: null };
+  const practice = practiceTurn(testIndex - partStart.current.at, !!concept, partStart.current.lessonOutAt);
+  const ownSlot = concept ? practice.ownBefore % 4 : Math.floor(testIndex / 2) % 4;
+  const ownTurn = practice.own;
   // A topic day (ADR-083): the lesson's topic asked by its name, from the pack from easy for two
   // thirds of the part, then the same pattern from his games, then his own moves; no questions of sense.
   const topicTask = block.kind === 'apply' && block.topic && concept?.task ? concept.task : null;
@@ -640,9 +648,10 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const senseTurn: SenseItem | null = (() => {
     if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn || topicTask) return null;
     // With no concept to practise, every turn of the practice block comes from the learner's games.
-    if (testIndex % 2 === 1 && !(block.kind === 'apply' && !concept)) return null;
+    if (block.kind === 'apply' ? !ownTurn : testIndex % 2 === 1) return null;
     const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
-    const kind = Math.floor(testIndex / 2) % 2 === 0 ? 'safe-or-not' : 'chance-or-not';
+    // In practice a question of sense comes every fourth turn from his games: the two kinds take turns.
+    const kind = (block.kind === 'apply' && concept ? Math.floor(practice.ownBefore / 4) : Math.floor(testIndex / 2)) % 2 === 0 ? 'safe-or-not' : 'chance-or-not';
     if (senseLatch.current?.index === testIndex) return senseLatch.current.item;
     const met = seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
     const all = senseItemsFrom(games).filter((x) => !met.has(`${x.gameId}:${x.ply}`));
@@ -709,7 +718,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
       )}
 
       {block.kind === 'review' && dueAtStart.current && (
-        <ReviewRunner due={dueAtStart.current} sessionId={session.id} stop={timeUp} onAttempt={onAttempt} onFinished={() => void finish()} />
+        <ReviewRunner due={dueAtStart.current} sessionId={session.id} stop={timeUp} uncounted onAttempt={onAttempt} onFinished={() => void finish()} />
       )}
 
       {block.kind === 'learn' && concept && (
@@ -766,18 +775,22 @@ export function SessionRun({ learner }: { learner: Learner }) {
               onAttempt={onAttempt}
               onFinished={(why) => { if (why === 'exhausted') topicPuzzlesOut.current = true; nextTestItem(); }}
             />
-          ) : null) : concept ? (pool ? (
+          ) : null) : concept && partStart.current?.lessonOutAt == null ? (pool ? (
             <PuzzleStream
               key={`apply-${concept.id}-${testIndex}`}
               limit={1}
               pick={conceptPicker(pool.puzzles, concept, ladderAim(learner.level.level, learner.attempts, Date.now()), `${seed}|${testIndex}`)}
               context="apply" conceptId={concept.id} sessionId={session.id} allowHints seen={learner.seen}
               onAttempt={onAttempt}
-              onFinished={(why) => (why === 'exhausted' ? void finish() : nextTestItem())}
+              onFinished={(why) => {
+                // No unseen position of the lesson is left: the part goes on with his games, and ends when they are used up too.
+                if (why === 'exhausted' && partStart.current) partStart.current.lessonOutAt = testIndex + 1 - partStart.current.at;
+                nextTestItem();
+              }}
             />
           ) : null) : (
             <div className="empty" data-testid="practice-empty">
-              <p>{games && games.length > 0 ? 'No unseen questions from your games are left.' : block.reason}</p>
+              <p>{concept ? 'No unseen positions are left for this practice.' : games && games.length > 0 ? 'No unseen questions from your games are left.' : block.reason}</p>
               <div className="actions"><button className="primary" onClick={() => void finish()}>Continue</button></div>
             </div>
           )}

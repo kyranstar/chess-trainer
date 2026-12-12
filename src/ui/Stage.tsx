@@ -186,8 +186,9 @@ export function RunFrame({ back, title, clock, side, testid, attrs, children }: 
     <RunNoteContext.Provider value={setNote}>
       <div className="page run" data-testid={testid} {...attrs}>
         <header className="run-bar">
-          <a className="back" href={back.href} data-testid="run-back" onClick={back.onClick ? (e) => { e.preventDefault(); back.onClick!(); } : undefined}>{back.label}</a>
-          <p className="run-title">{title}{clock}</p>
+          {/* On a phone the way out is its arrow alone, so the part's name has the room (flag of 10 December, ADR-084). */}
+          <a className="back" href={back.href} data-testid="run-back" aria-label={back.label} onClick={back.onClick ? (e) => { e.preventDefault(); back.onClick!(); } : undefined}><span className="back-label">{back.label}</span></a>
+          <p className="run-title"><span className="run-name">{title}</span>{clock}</p>
           <span className="run-side">
             {has && (
               <button className="last-item" data-testid="last-item" aria-pressed={viewing} aria-label={viewing ? 'Back to where you were' : 'The last position again'} onClick={() => setViewing(!viewing)}>{'\u21A9\uFE0E'}</button>

@@ -366,11 +366,12 @@ test('the day\'s practice asks a move missed in a game as one of its own-game tu
     }).toPass({ timeout: 20_000 });
   }
   await expect(run).toHaveAttribute('data-block', 'apply');
-  // The turns from his own games go four by four: his move (none in these games, so a question
-  // of sense), a move he missed, his move, a question of sense. A puzzle on the topic stands between them.
+  // The lesson's positions come first (ADR-084). Then the turns from his own games go four by four:
+  // his move (none in these games, so a question of sense), a move he missed, his move, a question
+  // of sense. A puzzle on the topic stands between them.
   const holder = page.locator('[data-testid=puzzle][data-phase=solving],[data-testid=sense-drill][data-phase=ask],[data-testid=own-drill][data-done=false]');
   const seen: string[] = [];
-  for (let turn = 0; turn < 5; turn++) {
+  for (let turn = 0; turn < 8; turn++) {
     await expect(holder).toBeVisible();
     const kind = (await holder.getAttribute('data-testid'))!;
     seen.push(kind);
@@ -410,7 +411,7 @@ test('the day\'s practice asks a move missed in a game as one of its own-game tu
     expect(seen).not.toContain('own-drill');
     return;
   }
-  expect(seen).toEqual(['sense-drill', 'puzzle', 'own-drill']);
+  expect(seen).toEqual(['puzzle', 'puzzle', 'puzzle', 'sense-drill', 'puzzle', 'own-drill']);
   const drill = page.getByTestId('own-drill');
   await playMove(page, (await drill.getAttribute('data-expected'))!);
   await expect(drill).toHaveAttribute('data-done', 'true');
@@ -488,14 +489,17 @@ test('your move: play your own move in a position from your game and see exactly
   await expect(flag).toHaveAttribute('aria-pressed', 'false');
   expect(await flags()).toEqual([]);
   const boardBefore = await drill.locator('.board').boundingBox();
+  // A tap opens the note (owner's flag of 12 December); "Flag" keeps it with the note.
   await flag.click();
+  await page.getByTestId('flag-note').fill('why this rating?');
+  await page.getByTestId('flag-save').click();
   await expect(flag).toHaveAttribute('aria-pressed', 'true');
   await expect(flag).toHaveAttribute('aria-label', /^Flagged/);
   expect(await drill.locator('.board').boundingBox()).toEqual(boardBefore);
   const kept = await flags();
   expect(kept).toHaveLength(1);
   expect(kept[0]!.key).toMatch(/^flag:move:[^:]+:18$/);
-  expect(kept[0]!.value).toMatchObject({ kind: 'own-move', fen: asked, state: { phase: 'done' } });
+  expect(kept[0]!.value).toMatchObject({ kind: 'own-move', fen: asked, state: { phase: 'done' }, note: 'why this rating?' });
   expect(kept[0]!.value.said).toMatch(/(Mistake|Blunder)\./);
   expect(kept[0]!.value.said).toContain('Nxe5');
   expect(['mistake', 'blunder']).toContain(kept[0]!.value.state.verdict);
@@ -845,11 +849,14 @@ test('your move on the clock: it is announced over a covered board and starts wh
   await page.getByTestId('own-move-no-reply').click();
   await expect(drill).toHaveAttribute('data-phase', 'done', { timeout: 30_000 });
   await expect(page.getByTestId('own-move-grade')).not.toContainText('Flag fell');
-  // A move rated good is not set beside a "best" one: the engine's choice is "also good" (ADR-060).
+  // A move rated good is said to be correct and is not set beside the engine's choice (ADR-060, ADR-084).
   const rated = (await drill.getAttribute('data-verdict'))!;
-  if (rated === 'good') await expect(page.getByTestId('line-best')).toContainText('Also good');
+  if (rated === 'good') {
+    await expect(page.getByTestId('own-move-grade')).toContainText('Correct.');
+    await expect(page.getByTestId('line-best')).toHaveCount(0);
+  }
   if (['inaccuracy', 'mistake', 'blunder'].includes(rated)) await expect(page.getByTestId('line-best')).toContainText('Best');
-  await expect(page.getByTestId('line-best')).not.toContainText(rated === 'good' ? 'Best' : 'Also good');
+  if (rated !== 'good') await expect(page.getByTestId('line-best')).not.toContainText('Also good');
   // A sound move in time starts the streak; anything else says nothing of one.
   const sound = ['best', 'good', 'inaccuracy'].includes((await drill.getAttribute('data-verdict'))!);
   if (sound) await expect(page.getByTestId('own-move-run')).toHaveText(' Streak 1.');
