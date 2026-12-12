@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1f3b2c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Trainer" />
+    <meta name="description" content="Ten minutes of chess a day: a short lesson, positions to solve, and a check on what stuck. Free, works offline." />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>Chess Trainer</title>
+      <script>
+      // The look is painted before the app's code loads (ADR-064): ground colour and scheme only.
+      (function () {
+        try {
+          var l = localStorage.getItem('ct.look');
+          if (l !== 'studio' && l !== 'night') l = 'clubroom';
+          var dark = l === 'night' || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var bg = { clubroom: dark ? '#0f1713' : '#F3F1EA', studio: dark ? '#0E1116' : '#F7F8FA', night: '#111315' }[l];
+          var d = document.documentElement;
+          d.setAttribute('data-look', l);
+          d.style.setProperty('--paper', bg);
+          d.style.background = bg;
+          d.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-CwTn7aw9.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-F_Zwjeu8.css">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Chess Trainer">
+    <meta property="og:title" content="Chess Trainer">
+    <meta property="og:description" content="Ten minutes of chess a day: a short lesson, positions to solve, and a check on what stuck. Free, works offline.">
+    <meta property="og:url" content="https://kyranstar.github.io/chess-trainer/">
+    <meta property="og:image" content="https://kyranstar.github.io/chess-trainer/share.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Chess Trainer: a chess position on a green and buff board">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Chess Trainer">
+    <meta name="twitter:description" content="Ten minutes of chess a day: a short lesson, positions to solve, and a check on what stuck. Free, works offline.">
+    <meta name="twitter:image" content="https://kyranstar.github.io/chess-trainer/share.png">
+  <link rel="manifest" href="./manifest.webmanifest"></head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
