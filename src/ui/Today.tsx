@@ -30,7 +30,7 @@ import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
 import { ladderAim, levelAim, stretchAim } from '../puzzles/ladder';
 import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner, topicPicker } from './runners';
-import { practiceTurn } from '../schedule/practiceTurns';
+import { LESSON_LEAD, practiceTurn } from '../schedule/practiceTurns';
 import { topicDrills, type TopicTurn, topicTurn } from '../schedule/topicPractice';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
@@ -42,6 +42,8 @@ import { rapidRows, ratingSinceStart, trainingStartOf } from '../progress/series
 import { dayReview } from '../schedule/review';
 import { movesToAsk, positionOf, seenPositions } from '../schedule/position';
 import { type DrillPosition, drillPositions } from '../games/metrics';
+import { type PlayoutPick, playoutForDay } from '../games/playout';
+import { PlayoutDrill } from './Playout';
 
 /** A small stable hash for choosing among a few candidates by turn. */
 function hashOf(text: string): number {
@@ -514,6 +516,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const senseLatch = useRef<{ index: number; item: SenseItem | null } | null>(null);
   const moveLatch = useRef<{ index: number; pick: MovePick | null } | null>(null);
   const drillLatch = useRef<{ index: number; pick: DrillPosition | null } | null>(null);
+  const playoutLatch = useRef<{ index: number; pick: PlayoutPick | null } | null>(null);
   const topicLatch = useRef<{ index: number; turn: TopicTurn | null } | null>(null);
   /** The topic's own puzzles have run out today (the stream said so). */
   const topicPuzzlesOut = useRef(false);
@@ -630,8 +633,19 @@ export function SessionRun({ learner }: { learner: Learner }) {
     topicLatch.current = { index: testIndex, turn };
     return turn;
   })();
+  // The day's play-out from one of his games (ADR-086): six of his moves, each checked for
+  // safety, as the first turn from his games in practice, once a day. Not in yesterday's
+  // carried-over part, and not while a run on one clock is open.
+  const playoutTurn: PlayoutPick | null = (() => {
+    if (block.kind !== 'apply' || block.carry || !games || leaving || stretch) return null;
+    if (playoutLatch.current?.index === testIndex) return playoutLatch.current.pick;
+    const first = testIndex - partStart.current!.at === (concept ? LESSON_LEAD : 0);
+    const pick = first && !runOpen() ? playoutForDay(games, learner.attempts, localDate(Date.now()), localDate, `${session.id}|${testIndex}`) : null;
+    playoutLatch.current = { index: testIndex, pick };
+    return pick;
+  })();
   const drillTurn: DrillPosition | null = (() => {
-    if (block.kind !== 'apply' || !games || leaving || stretch) return null;
+    if (block.kind !== 'apply' || !games || leaving || stretch || playoutTurn) return null;
     if (drillLatch.current?.index === testIndex) return drillLatch.current.pick;
     let pick: DrillPosition | null = null;
     if (topicTask) {
@@ -650,7 +664,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return pick;
   })();
   const moveTurn: MovePick | null = (() => {
-    if (block.kind !== 'apply' || !games || leaving || stretch || drillTurn) return null;
+    if (block.kind !== 'apply' || !games || leaving || stretch || drillTurn || playoutTurn) return null;
     if (moveLatch.current?.index === testIndex) return moveLatch.current.pick;
     // While a run on one clock is open (ADR-073) its next position comes now, whatever this
     // turn would have been: a puzzle between two positions of one clock would break the run.
@@ -669,7 +683,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return pick;
   })();
   const senseTurn: SenseItem | null = (() => {
-    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn || topicTask) return null;
+    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn || playoutTurn || topicTask) return null;
     // With no concept to practise, every turn of the practice block comes from the learner's games.
     if (block.kind === 'apply' ? !ownTurn : testIndex % 2 === 1) return null;
     const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
@@ -777,7 +791,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {/* One exercise at a time; the one before it stays reachable through "Last" in the bar. */}
       {block.kind === 'apply' && !leaving && !stretch && (
         <KeepLast>
-          {drillTurn ? (
+          {playoutTurn ? (
+            <PlayoutDrill key={playoutTurn.item.id} item={playoutTurn.item} game={playoutTurn.game} start={playoutTurn.start} level={playoutTurn.level} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
+          ) : drillTurn ? (
             <OwnGameDrill key={drillTurn.id} drill={drillTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} topic={topicTask ? { conceptId: concept!.id, task: topicTask } : undefined} />
           ) : moveTurn ? (
             <OwnMoveDrill key={moveTurn.item.id} item={moveTurn.item} sessionId={session.id} context="apply" pace={moveTurn.pace} bank={moveTurn.bank} onRecorded={onAttempt} onDone={nextTestItem} />

@@ -32,6 +32,8 @@ export const PUZZLE_SOLVED_TIMES = 3;
 /** The review part of the day: this many positions, then it is done (ADR-085). */
 export const DAY_REVIEW = 5;
 
+/** Clean runs, on different days, that retire a play-out (ADR-086). */
+export const PLAYOUT_CLEAN_TIMES = 2;
 export const SCHEDULER_VERSION = `review-v4/ts-fsrs-${FSRSVersion}`;
 
 const scheduler = fsrs(
@@ -86,6 +88,8 @@ export function applyAttempt(state: ReviewState | undefined, a: Attempt): Review
     if (a.outcome === 'success' && (a.daysSinceLast ?? 0) >= GRADUATE_AFTER_DAYS) out.retired = 'graduated';
     // A pack puzzle solved again and again: it has nothing more to teach (ADR-085).
     else if (a.outcome === 'success' && key.startsWith('lichess:') && out.streak >= PUZZLE_SOLVED_TIMES) out.retired = 'graduated';
+    // A play-out from his game run clean twice, on different days (ADR-086).
+    else if (a.outcome === 'success' && key.startsWith('playout:') && out.streak >= PLAYOUT_CLEAN_TIMES && (a.daysSinceLast ?? 0) >= 1) out.retired = 'graduated';
     // Set aside: missed again and again. Daily repetition is not helping; it stops coming back.
     else if (a.outcome !== 'success' && next.lapses + 1 >= SET_ASIDE_AFTER_MISSES /* the miss that put it in the queue is not counted as a lapse */) out.retired = 'set-aside';
   }
@@ -134,7 +138,7 @@ export function dueItems(states: ReviewState[], now: number): ReviewState[] {
 }
 
 /** A position from the learner's own games, in whatever form it is asked. */
-export const isOwnGameItem = (itemId: string): boolean => /^(pos|move|sense|game):/.test(itemId);
+export const isOwnGameItem = (itemId: string): boolean => /^(pos|move|sense|game|playout):/.test(itemId);
 
 /**
  * The day's review (ADR-085): a fixed few, so the part ends every day. Positions from his own

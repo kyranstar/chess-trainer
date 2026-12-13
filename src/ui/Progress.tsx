@@ -8,6 +8,8 @@ import { CONCEPT_BY_ID, courseSize, LESSON_BY_ID, THEMES } from '../content';
 import { getMeta } from '../db/db';
 import type { Attempt } from '../db/types';
 import { clockLeft } from '../games/metrics';
+import { lossRateLines } from '../games/playout';
+import type { GameRecord } from '../games/types';
 import { withdrawnControls } from '../games/sense';
 import { retention, unseenAccuracy } from '../metrics/metrics';
 import { startRun } from '../puzzles/run';
@@ -237,6 +239,7 @@ export function ProgressAll({ learner }: { learner: Learner }) {
           <MistakesCard rows={rows} tIdx={tIdx} />
           <ChancesCard rows={rows} />
           <HowCard rows={rows} />
+          {games && <LossRateCard games={games} />}
         </Section>
       )}
       {rows.length > 0 && (
@@ -394,6 +397,22 @@ function MistakesCard({ rows, tIdx }: { rows: GameRow[]; tIdx: number | null }) 
       range={r && r.se !== null ? `95% range ${per100(r.lo)}–${per100(r.hi)}` : null}>
       {roll.length > 1 && <LineChart points={roll.map((p) => ({ x: p.index, y: 100 * p.rate }))} band={roll.map((p) => ({ x: p.index, lo: 100 * p.lo, hi: 100 * p.hi }))} xMin={roll[0]!.index} xMax={roll[roll.length - 1]!.index} yMin={0} format={(y) => y.toFixed(1)} xLabel="games" vline={tIdx !== null ? { x: tIdx, label: 'Training' } : null} title="Big mistakes per 100 moves over each run of 20 rated rapid games, with the 95% range as a band." height={104} />}
     </Card>
+  );
+}
+
+function LossRateCard({ games }: { games: GameRecord[] }) {
+  const lines = lossRateLines(games);
+  if (!lines.length) return null;
+  return (
+    <section className="pcard is-static" data-testid="card-loss-rate">
+      <span className="pcard-head"><span className="pcard-title">Material lost to a move</span></span>
+      {lines.map(({ tc, recent, before }) => (
+        <span key={tc} className="pcard-sub" data-testid={`loss-rate-${tc}`}>
+          <strong>{recent.per40!.toFixed(1)}</strong> per 40 moves in your last {recent.games} rated {tc === 'blitz' ? '5-minute' : '10-minute'} games
+          {before.per40 !== null && before.games > 0 ? ` (${before.per40.toFixed(1)} in the ${before.games} before)` : ''}
+        </span>
+      ))}
+    </section>
   );
 }
 
@@ -582,7 +601,7 @@ export function PositionView({ uuid, learner }: { uuid: string; learner: Learner
     );
   }
   if (a.exerciseKind !== 'puzzle') {
-    const what: Record<string, string> = { opening: 'Repertoire move', endgame: 'King and pawn ending', 'own-game': 'Position from your own game', sense: 'Question from your own game', 'own-move': 'Your own move in a position from your game' };
+    const what: Record<string, string> = { opening: 'Repertoire move', endgame: 'King and pawn ending', 'own-game': 'Position from your own game', sense: 'Question from your own game', 'own-move': 'Your own move in a position from your game', playout: 'Play-out from your own game' };
     return (
       <div className="page" data-testid="attempt-other">{back}
         <h1>{what[a.exerciseKind] ?? 'Exercise'}</h1>

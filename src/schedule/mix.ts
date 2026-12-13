@@ -67,6 +67,8 @@ export interface RunSummary {
   puzzles: Tally;
   /** Own missed moves found. */
   missed: Tally;
+  /** Play-outs from his games run with six safe moves (ADR-086). */
+  playouts: Tally;
   /** Things due again that were recalled. */
   reviews: Tally;
   /** Everything that was scored, and how much of it passed. */
@@ -77,7 +79,7 @@ export interface RunSummary {
 export function runSummary(attempts: Attempt[]): RunSummary {
   const out: RunSummary = {
     moves: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, unrated: 0 },
-    questions: { right: 0, n: 0 }, puzzles: { right: 0, n: 0 }, missed: { right: 0, n: 0 }, reviews: { right: 0, n: 0 }, passed: 0, scored: 0,
+    questions: { right: 0, n: 0 }, puzzles: { right: 0, n: 0 }, missed: { right: 0, n: 0 }, playouts: { right: 0, n: 0 }, reviews: { right: 0, n: 0 }, passed: 0, scored: 0,
   };
   const count = (t: Tally, a: Attempt) => {
     t.n++;
@@ -95,6 +97,8 @@ export function runSummary(attempts: Attempt[]): RunSummary {
       if (scored) count(out.questions, a);
     } else if (a.exerciseKind === 'own-game') {
       if (scored) count(out.missed, a);
+    } else if (a.exerciseKind === 'playout') {
+      if (scored) count(out.playouts, a);
     } else if (a.exerciseKind === 'puzzle' || a.exerciseKind === 'lesson-try' || a.exerciseKind === 'endgame' || a.exerciseKind === 'opening') {
       if (scored) count(out.puzzles, a);
     }

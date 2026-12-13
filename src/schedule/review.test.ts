@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../db/types';
-import { applyAttempt, dueItems, rebuildReviewStates, reviewCalibration, SCHEDULER_VERSION } from './review';
+import { applyAttempt, dueItems, isOwnGameItem, rebuildReviewStates, reviewCalibration, SCHEDULER_VERSION } from './review';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 10, 10, 12, 0, 0);
@@ -177,6 +177,15 @@ describe('what enters the review queue, and what leaves it (policy v2)', () => {
   it('a repertoire move is never graduated: recalling it is the point', () => {
     const s = run([[0, 'success'], [3, 'success'], [30, 'success']], { exerciseId: 'opening:white|k:e2e4', exerciseKind: 'opening' })!;
     expect(s.retired).toBeUndefined();
+  });
+
+  it('a play-out from his game that stopped leaves review after two clean runs on different days (ADR-086)', () => {
+    const base = { exerciseId: 'playout:g1:24', exerciseKind: 'playout' as const };
+    expect(run([[0, 'success']], base)).toBeUndefined(); // a clean first run is not reviewed
+    expect(run([[0, 'fail'], [1, 'success']], base)!.retired).toBeUndefined();
+    expect(run([[0, 'fail'], [1, 'success'], [4, 'success']], base)!.retired).toBe('graduated');
+    expect(run([[0, 'fail'], [1, 'success'], [4, 'fail'], [6, 'success']], base)!.retired).toBeUndefined();
+    expect(isOwnGameItem('playout:g1:24')).toBe(true);
   });
 
   it('a position missed four times is set aside instead of coming back every day', () => {
