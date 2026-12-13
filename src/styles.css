@@ -1196,3 +1196,16 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .week-day.is-rest { background: transparent; box-shadow: none; border: 2px dashed var(--streak); color: var(--streak-ink); }
 .weeks-grid span.is-rest { background: transparent; border: 2px dashed var(--streak); }
 .streak-rest { font-weight: 500; opacity: 0.85; }
+
+/* Since you started training (ADR-095): wins as a bar, the ratings' prediction as a mark. */
+.since-row { margin-top: 0.7rem; }
+.since-head { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; font-size: 0.95rem; }
+.since-head span { color: var(--muted); }
+.since-head b { color: var(--ink); }
+.since-few { font-size: 0.78rem; padding: 0 0.4rem; border-radius: 999px; border: 1px solid var(--rule); }
+.since-bar { margin-top: 0.35rem; }
+.since-bar small { font-size: 0.8rem; color: var(--muted); }
+.since-track { position: relative; height: 10px; border-radius: 5px; background: var(--rule); margin-bottom: 0.15rem; }
+.since-track i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--felt); }
+.since-bar.is-was .since-track i { opacity: 0.45; }
+.since-track b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }

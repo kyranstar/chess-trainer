@@ -24,6 +24,7 @@ import { GameCards, useGames, useLiveRatings } from './Games';
 import { MORE_PAGES } from './ProgressMore';
 import { useTrainedDays } from './Home';
 import { lastDays, streakOf } from '../progress/streak';
+import { SINCE, type SinceRow, sinceStart, type Tally } from '../progress/since';
 import { learnedCount } from '../learn/labels';
 import { levelBefore } from '../metrics/metrics';
 import { DeepSection } from './ProgressDeep';
@@ -53,6 +54,40 @@ export function useProgress(learner: Learner) {
   const start = useMemo(() => trainingStartOf(learner.attempts), [learner.attempts]);
   const withdrawn = useMemo(() => withdrawnControls(games ?? []), [games]);
   return { games, rows, start, tIdx: trainingIndex(rows, start), now, withdrawn };
+}
+
+const CLASS_NAME: Record<string, string> = { rapid: 'Rapid', blitz: 'Blitz', bullet: 'Bullet', daily: 'Daily', unknown: 'Other' };
+const half = (x: number) => `${Math.floor(x)}${x % 1 ? '½' : ''}`.replace(/^0½$/, '½');
+
+/** Games won against what the ratings predicted (ADR-095): a bar for the wins, a mark for the prediction. */
+function SinceBar({ label, t, was }: { label: string; t: Tally; was?: boolean }) {
+  const text = `${label}: won ${half(t.won)} of ${t.games} · ratings said ${t.predicted.toFixed(1)}`;
+  return (
+    <div className={`since-bar${was ? ' is-was' : ''}`} data-won={t.won} data-predicted={t.predicted.toFixed(1)} data-games={t.games}>
+      <div className="since-track" aria-hidden="true"><i style={{ width: `${(t.won / t.games) * 100}%` }} /><b style={{ left: `${(t.predicted / t.games) * 100}%` }} /></div>
+      <small>{text}</small>
+    </div>
+  );
+}
+
+/** Since you started training (ADR-095): every time control played since, both ways. */
+function SinceCard({ rows, start }: { rows: SinceRow[]; start: string }) {
+  return (
+    <section className="pcard is-static since" data-testid="since-card">
+      <div className="weeks-head"><span className="pcard-title">Since you started training</span><span className="pcard-sub">{shortDate(start)}</span></div>
+      {rows.map((r) => (
+        <div key={r.timeClass} className="since-row" data-testid={`since-${r.timeClass}`}>
+          <p className="since-head">
+            <strong>{CLASS_NAME[r.timeClass]}</strong>
+            <span data-testid={`since-rating-${r.timeClass}`}>{r.from !== null && `${r.from} → `}<b>{r.to}</b>{r.from !== null && ` ${signed(r.to - r.from)}`}</span>
+            {r.since.games < SINCE.FEW && <span className="since-few">few games</span>}
+          </p>
+          <SinceBar label="Since" t={r.since} />
+          {r.before && <SinceBar label={`${r.before.games} before`} t={r.before} was />}
+        </div>
+      ))}
+    </section>
+  );
 }
 
 /** The squares of the early-blunder strip for some rows. */
@@ -133,7 +168,8 @@ const clockName = (base: number) => (base % 60 === 0 ? `${base / 60}-minute` : `
  * statistics" (ProgressAll below), unchanged.
  */
 export function ProgressHome({ learner }: { learner: Learner }) {
-  const { games, rows, now } = useProgress(learner);
+  const { games, rows, now, start } = useProgress(learner);
+  const since = useMemo(() => sinceStart(games ?? [], start), [games, start]);
   const db = useDb();
   const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
   const due = useDueReviews(learner.reviews, now);
@@ -175,6 +211,7 @@ export function ProgressHome({ learner }: { learner: Learner }) {
           )}
         </a>
       )}
+      {start && since.length > 0 && <SinceCard rows={since} start={start} />}
       {games && games.length === 0 && !isAdminLike() && username !== undefined && <GamesRow linked={!!username} />}
       {practised && (
         <div className="ptiles" data-testid="overview-tiles">

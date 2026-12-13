@@ -90,5 +90,9 @@ A play-out and an opening run count two of his moves to a position, 1 to 3, in t
 
 The app looks for a new version each time it comes into view and takes it at once when nothing is on the board; each answer records its version. Real games played was skipped: his games show 5 to 22 a week in November and games on both play days. Next from the review: an honest "since you started" panel; a lighter first load; a gentler first week.
 
+## Since you started training — BUILT 2026-12-13 (ADR-095)
+
+A card on Progress: every time control played since training began, its rating then and now, and games won against what the ratings predicted, since and in the 20 games before. The done card's rapid line is unchanged (the owner's to change). Next from the review: a lighter first load; a gentler first week; accessibility quick wins.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.
