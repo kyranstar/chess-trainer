@@ -35,11 +35,15 @@ test('a new device opens a shared position on the board, solves it, and goes on 
   await expect(arrival).toContainText('Not that one. Try another move.');
   await expect(board).toHaveAttribute('data-fen', start!);
   // The line: each right move, then the other side's reply by itself.
+  const solver = page.getByTestId('find-move');
+  await expect(solver).toHaveAttribute('data-locked', 'false');
   await playMove(arrival, 'f2g1');
+  await expect(solver).toHaveAttribute('data-ply', '3');
   await expect(arrival).toContainText('Right. Find the next move.');
-  await expect(board).toHaveAttribute('data-movable', 'black');
+  await expect(solver).toHaveAttribute('data-locked', 'false');
   await playMove(arrival, 'f4e2');
-  await expect(board).toHaveAttribute('data-movable', 'black');
+  await expect(solver).toHaveAttribute('data-ply', '5');
+  await expect(solver).toHaveAttribute('data-locked', 'false');
   await playMove(arrival, 'f8f1');
   await expect(page.getByTestId('find-move-solved')).toHaveText('Solved.');
   await page.getByTestId('find-move-next').click();
@@ -74,6 +78,7 @@ test('someone using the app gets the position on its own page, unrecorded, and g
   }
   await expect(page.getByTestId('find-move-solved')).toHaveText('Solved.');
   await page.getByTestId('find-move-next').click();
-  await expect(page.getByTestId('greeting')).toBeVisible();
+  await expect(page.getByTestId('try-page')).toHaveCount(0);
+  expect(await page.evaluate(() => window.location.hash)).toBe('#/today');
   expect(await storedAttempts(page)).toEqual([]);
 });

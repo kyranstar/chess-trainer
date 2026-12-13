@@ -64,7 +64,7 @@ export function FindTheMove({ puzzle, nextLabel, onNext }: { puzzle: Puzzle; nex
   }
 
   return (
-    <div className="find-move" data-testid="find-move" data-solved={run.done}>
+    <div className="find-move" data-testid="find-move" data-solved={run.done} data-ply={run.ply} data-locked={locked}>
       <div className="tour-board">
         <Board fen={fen} orientation={run.solver} movable={run.done || locked ? null : run.solver} lastMove={last} onMove={play} resetKey={resetKey} flash={flash} label={`Chess board. ${positionInWords(fen)}`} />
       </div>
