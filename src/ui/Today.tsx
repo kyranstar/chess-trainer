@@ -24,7 +24,7 @@ import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db'
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, positionWeight, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, positionWeight, practiceWorth, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -608,7 +608,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? drillTurn?.id ?? '');
     setTestIndex((n) => n + 1);
     // Practice of a set number of positions (ADR-085): this one counts, and the last one ends the part.
-    const worth = runWorth.current ?? 1;
+    const worth = practiceWorth(runWorth.current ?? 1, !!concept);
     runWorth.current = null;
     const reached = block.kind === 'apply' && !!block.positions && !stretch && (block.positionsDone ?? 0) + worth >= block.positions;
     if (block.kind === 'apply' && block.positions && !stretch) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now(), worth));

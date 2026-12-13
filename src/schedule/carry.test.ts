@@ -4,7 +4,7 @@ import type { Attempt, SessionBlock, SessionRecord } from '../db/types';
 import { conceptStatuses } from '../learn/curriculum';
 import { dayLine } from './dayLine';
 import { trainedDays } from '../progress/streak';
-import { carryFrom, countPosition, planSession, positionWeight, PRACTICE_POSITIONS, RUN_MOST } from './session';
+import { carryFrom, countPosition, planSession, positionWeight, practiceWorth, PRACTICE_POSITIONS, RUN_MOST } from './session';
 
 const T0 = new Date(2026, 11, 12, 9, 0, 0).getTime();
 const blk = (over: Partial<SessionBlock>): SessionBlock => ({ kind: 'apply', budgetSec: 480, spentSec: 0, status: 'pending', conceptId: null, reason: '', notice: null, attemptUuids: [], ...over });
@@ -86,6 +86,12 @@ describe('a run counts by the moves it asked (ADR-093)', () => {
     expect(s.blocks[0]!.positionsDone).toBe(5);
     s = countPosition(countPosition(s, 0, T0, 2), 0, T0, 3);
     expect(s.blocks[0]).toMatchObject({ positionsDone: 8, status: 'done' });
+  });
+
+  it('on a day with a lesson every practice turn fills one, so the practice after the lesson keeps its eight', () => {
+    expect(practiceWorth(3, false)).toBe(3);
+    expect(practiceWorth(3, true)).toBe(1);
+    expect(practiceWorth(1, true)).toBe(1);
   });
 
   it('a day counts by the same worth: a full play-out is three of the five, repertoire moves in a run none', () => {

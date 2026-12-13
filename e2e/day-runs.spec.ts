@@ -81,7 +81,7 @@ test('a day\'s practice from his games: the play-out, then the opening run from 
       all.onsuccess = () => { open.result.close(); resolve(all.result); };
     };
   }));
-  // Each run filled its worth: its moves (a play-out's of his, an opening run's past the repertoire), two to a dot, 1 to 3.
+  // Each run's worth: its moves (a play-out's of his, an opening run's past the repertoire), two to a position, 1 to 3.
   const worth = (r: { exerciseKind: string; played: string[]; themes: string[] }) => {
     const moves = r.exerciseKind === 'playout' ? Math.ceil(r.played.length / 2) : Number(r.themes.find((t) => t.startsWith('past:'))!.slice(5));
     return Math.min(3, Math.max(1, Math.ceil(moves / 2)));
@@ -89,7 +89,9 @@ test('a day\'s practice from his games: the play-out, then the opening run from 
   const runs = rows.filter((r) => r.exerciseKind === 'playout' || r.exerciseKind === 'opening-run') as unknown as { exerciseKind: string; played: string[]; themes: string[] }[];
   const filled = runs.reduce((n, r) => n + worth(r), 0);
   console.log(`runs: ${runs.map((r) => `${r.exerciseKind} ${r.themes.join(' ')} -> ${worth(r)}`).join('; ')}`);
-  await expect(dots).toHaveAttribute('data-done', String(Math.min(8, before + filled)));
+  // On a day with a lesson (its positions come first) every turn fills one, so the lesson's practice keeps its eight.
+  const lessonDay = before > 0;
+  await expect(dots).toHaveAttribute('data-done', String(Math.min(8, before + (lessonDay ? runs.length : filled))));
   for (const kind of ['playout', 'opening-run']) {
     const mine = rows.filter((r) => r.exerciseKind === kind);
     expect(mine.length, kind).toBeGreaterThanOrEqual(1);
