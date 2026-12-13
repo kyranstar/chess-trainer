@@ -87,26 +87,8 @@ const PLAYED = [
   { id: 'often', start: LEVEL_STARTS.often, name: 'I play often' },
 ] as const;
 
-const PIECE_NAME: Record<string, string> = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
-
-/** The position in words, read off the FEN: "White: king g2, queen e2, …. Black: …". For someone who cannot see the board. */
-export function positionInWords(fen: string): string {
-  const side: Record<'White' | 'Black', string[]> = { White: [], Black: [] };
-  fen.split(' ')[0]!.split('/').forEach((row, r) => {
-    let file = 0;
-    for (const ch of row) {
-      if (/\d/.test(ch)) {
-        file += Number(ch);
-        continue;
-      }
-      side[ch === ch.toUpperCase() ? 'White' : 'Black'].push(`${PIECE_NAME[ch.toLowerCase()]} ${'abcdefgh'[file]}${8 - r}`);
-      file++;
-    }
-  });
-  // By kind, kings first; within a kind by square, a to h.
-  const order = (list: string[]) => ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'].flatMap((n) => list.filter((p) => p.startsWith(n)).sort((x, y) => x.slice(-2).localeCompare(y.slice(-2))));
-  return `White: ${order(side.White).join(', ')}. Black: ${order(side.Black).join(', ')}.`;
-}
+/** The position in words, for someone who cannot see the board (ADR-098 moved it to src/chess/words.ts). */
+export { positionInWords } from '../chess/words';
 
 function Position({ onNext }: { onNext: () => void }) {
   const start = TOUR_POSITION.fen;
@@ -150,7 +132,7 @@ function Position({ onNext }: { onNext: () => void }) {
   return (
     <>
       <div className="tour-board">
-        <Board fen={fen} orientation="white" movable={solved || locked ? null : 'white'} lastMove={last} onMove={play} resetKey={resetKey} flash={flash} label={`Chess board. ${positionInWords(fen)}`} />
+        <Board fen={fen} orientation="white" movable={solved || locked ? null : 'white'} lastMove={last} onMove={play} resetKey={resetKey} flash={flash} />
       </div>
       {/* Said aloud as it changes: the board gives a screen reader nothing by itself. */}
       <div className="tour-say" role="status">

@@ -6,6 +6,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Who } from '../chess/line';
 import { type Color, isCheck, legalDests, needsPromotion, positionFromFen, type Uci } from '../chess/rules';
+import { moveInWords, positionInWords, typedMove } from '../chess/words';
 
 /**
  * The colours of the three moves compared after an answer, on the board. The engine's move is
@@ -73,6 +74,27 @@ export function Board({ fen, orientation, movable, lastMove, marks, arrow, arrow
   const remeasure = () => api.current?.state.dom.bounds.clear();
   const shapes = JSON.stringify([marks ?? [], arrow ?? null, arrows ?? [], rings ?? [], badge ?? null]);
   const shown: Color = flipped ? (orientation === 'white' ? 'black' : 'white') : orientation;
+  const turnName = pos.turn === 'white' ? 'White' : 'Black';
+  const lastWords = lastMove ? moveInWords(fen, lastMove) : null;
+  // The board in words for a screen reader (ADR-098): whose move, the last move, every piece.
+  const words = `Chess board, ${pos.turn} to move.${lastWords ? ` Last move: ${lastWords}.` : ''} ${positionInWords(fen)}`;
+  // Each new move said aloud once, by the side that played it.
+  const [said, setSaid] = useState('');
+  const firstMove = useRef(true);
+  useEffect(() => {
+    if (firstMove.current) { firstMove.current = false; return; }
+    if (lastWords) setSaid(`${pos.turn === 'white' ? 'Black' : 'White'}: ${lastWords}.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastMove, fen]);
+  const canType = !!onMove && !!movable && movable === pos.turn;
+  const [typed, setTyped] = useState('');
+  function submitTyped(e: React.FormEvent) {
+    e.preventDefault();
+    const uci = typedMove(fen, typed);
+    if (!uci) { setSaid(`${typed.trim() || 'That'} is not a legal move for ${turnName}.`); return; }
+    setTyped('');
+    onMoveRef.current?.(uci);
+  }
 
   useEffect(() => {
     if (!el.current) return;
@@ -148,7 +170,7 @@ export function Board({ fen, orientation, movable, lastMove, marks, arrow, arrow
     // the board is measured again at the start of every touch, before Chessground sees it.
     <div className="board-wrap" ref={wrap} data-line={line ?? undefined} onTouchStartCapture={remeasure} onMouseDownCapture={remeasure} onPointerDownCapture={remeasure}>
       <div
-        className="board" ref={el} role="img" aria-label={label ?? `Chess board, ${pos.turn} to move`} data-fen={fen} data-turn={pos.turn} data-orientation={shown} data-movable={movable && movable === pos.turn ? movable : 'none'}
+        className="board" ref={el} role="img" aria-label={label ?? words} data-fen={fen} data-turn={pos.turn} data-orientation={shown} data-movable={movable && movable === pos.turn ? movable : 'none'}
         data-arrows={(arrows ?? []).map((a) => `${a.who}:${a.uci}`).join(' ')} data-rings={(rings ?? []).map((r) => r.square).join(' ')} data-badge={badge ? `${badge.text}@${badge.square}` : ''}
       />
       {promo && (
@@ -164,6 +186,13 @@ export function Board({ fen, orientation, movable, lastMove, marks, arrow, arrow
       )}
       {cover}
       {edge}
+      {canType && (
+        <form className="board-type" onSubmit={submitTyped} data-testid="board-type">
+          <label>Type a move <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go" /></label>
+          <button type="submit">Play</button>
+        </form>
+      )}
+      <p className="sr-only" aria-live="polite" data-testid="board-said">{said}</p>
       <button className="flip" onClick={() => setFlipped((f) => !f)} aria-label="Flip board">Flip</button>
     </div>
   );

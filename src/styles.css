@@ -1223,4 +1223,10 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .goal-so { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .goal-met { color: var(--good); }
 .goal-missed { color: var(--ink); }
+/* A move typed on the keyboard (ADR-098): out of sight until it has the focus, then under the board. */
+.board-type { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.board-type:focus-within { clip-path: none; width: auto; height: auto; overflow: visible; }
+.board-type label { display: flex; gap: 0.5rem; align-items: center; flex: 1; }
+.board-type input { flex: 1; min-height: 2.75rem; font: inherit; }
+.board-type button { min-height: 2.75rem; }
 

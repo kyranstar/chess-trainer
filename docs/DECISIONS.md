@@ -967,3 +967,14 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Tests.** `src/progress/goals.test.ts` (10): the goal from the 20 before, open until 20 then reached or not, the first 20 not the latest, the time control with more lost and 10 games needed, never above the long rate; the early-error goal and its line; the start from the first run of each kind. `e2e/goals.spec.ts`: from seeded games and a play-out, the row reads "1.4 → 0.8 per 40 moves" and "3 of 20 games · so far 1.0".
 - **Measure.** The two tests themselves, at 20 games each; for the card, that where each goal stands can be read from Progress alone.
 
+## ADR-098 A board you can hear and type on: the position and last move as its name, each move said, a move typed as text — accepted 2026-12-13
+
+- **Context.** Second item of the second six-role review (the accessibility role). Every board's accessible name was "Chess board, white to move" unless a screen passed its own (only the tour and "Find the move" did, with the pieces in words); moves could be made only by dragging or tapping, which the board library does not offer from the keyboard; the other side's reply was not announced. That fails WCAG 2.2 1.1.1, 2.1.1 and 4.1.3 on the app's main task. The case is the page "A board you can hear and type on".
+- **Decision** (`src/chess/words.ts`, `src/ui/Board.tsx`).
+  - The board's name: whose move, "Last move: knight g1 to f3, check" (castling "castles short/long", a promotion "pawn e7 to e8, promotes to queen"), then every piece by kind, kings first (`positionInWords`, moved from the tour). A screen that passes its own name keeps it; the tour's position and "Find the move" now use the board's.
+  - Each new move is said once in a polite live region: "White: knight g1 to f3."
+  - When it is the player's move, a "Type a move" box and Play under the board, out of sight until it has the focus. It takes SAN with or without a capital, castling with letters or zeros, "e8=Q" or "e8q", and squares ("e2e4"), as the board's own UCI (castling as the king's two squares). A move that is not legal is said to be so and nothing is played.
+- **Alternatives.** Words only (no way to move); arrow keys over the 64 squares (the board library has no focusable squares: a second board); voice moves; a separate accessible mode.
+- **Tests.** `src/chess/words.test.ts` (6): a move in words, check, castling, promotion; typed moves in each form; illegal and empty input. `e2e/board-words.spec.ts`: a puzzle's board name, an illegal typed move said and not played, the solution typed and played, the move said.
+- **Measure.** A puzzle read and solved by keyboard alone in both browsers on every change; one session with VoiceOver on a phone is still to be done.
+
