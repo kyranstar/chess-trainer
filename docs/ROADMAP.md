@@ -103,7 +103,7 @@ A first visit measured on GitHub in Chromium with the phone's CPU slowed four ti
 After ADR-089 to ADR-095. Three faults fixed first (ADR-096). The ideas, best first, each still to be argued on its own page before it is built; those marked (owner) change the training or what strangers see and wait for his yes:
 1. "Share today" and the climb on Today once the day counts, and one main button on the done card (he finished 14 of 32 sessions, so the done card is seldom reached).
 2. The board for a screen reader and a keyboard: the position in words and the last move as the board's name, the reply announced, a typed move.
-3. The training goals on the Progress overview: the play-out and opening measures, each with the games counted toward its 20.
+3. The training goals on the Progress overview: the play-out and opening measures, each with the games counted toward its 20. BUILT (ADR-097).
 4. A warm-up before review (owner): 9 of his 18 unfinished days stopped in or just after review, where he answers 41 to 51%.
 5. The king-and-pawn practice as a ladder by distance to queening (owner): 5 wins in 28 starts, most lost on the first move; the test unchanged.
 6. "Find the move" as a loop: pass a solved position on; a page of its own for the link preview (owner, for the words strangers see).

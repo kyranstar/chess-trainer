@@ -25,6 +25,8 @@ import { MORE_PAGES } from './ProgressMore';
 import { useTrainedDays } from './Home';
 import { lastDays, streakOf } from '../progress/streak';
 import { SINCE, type SinceRow, sinceStart, type Tally } from '../progress/since';
+import { GOALS, type Goal, goalsOf } from '../progress/goals';
+import { localDate } from '../schedule/session';
 import { learnedCount } from '../learn/labels';
 import { levelBefore } from '../metrics/metrics';
 import { DeepSection } from './ProgressDeep';
@@ -67,6 +69,38 @@ function SinceBar({ label, t, was }: { label: string; t: Tally; was?: boolean })
       <div className="since-track" aria-hidden="true"><i style={{ width: `${(t.won / t.games) * 100}%` }} /><b style={{ left: `${(t.predicted / t.games) * 100}%` }} /></div>
       <small>{text}</small>
     </div>
+  );
+}
+
+/** The goals of the play-out and the opening run (ADR-097): the number before, the goal, and the next 20 games toward it. */
+function GoalsCard({ goals }: { goals: Goal[] }) {
+  return (
+    <section className="pcard is-static goals-card" data-testid="goals-card">
+      <div className="weeks-head"><span className="pcard-title">Your goals</span><span className="pcard-sub">over {GOALS.GAMES} games</span></div>
+      {goals.map((g) => {
+        const n = g.since.games;
+        const so = g.kind === 'loss' ? (g.since.per40 === null ? null : g.since.per40.toFixed(1)) : n > 0 ? `${g.since.early} of ${n}` : null;
+        return (
+          <div key={g.kind} className={`goal-row${g.met === true ? ' is-met' : g.met === false ? ' is-missed' : ''}`} data-testid={`goal-${g.kind}`} data-met={g.met === null ? 'open' : String(g.met)}>
+            <p className="goal-name">
+              <strong>{g.kind === 'loss' ? 'Material lost to a move' : 'Big errors by move 10'}</strong>
+              <span>{g.kind === 'loss' ? `${g.timeClass === 'blitz' ? '5-minute' : '10-minute'} games` : `${g.side === 'white' ? 'White' : 'Black'} after ${movesText(g.prefix)}`}</span>
+            </p>
+            <p className="goal-nums" data-testid={`goal-${g.kind}-nums`}>
+              {g.kind === 'loss'
+                ? <><b>{g.before.per40.toFixed(1)}</b> → <b>{g.target.toFixed(1)}</b> per 40 moves</>
+                : <><b>{g.before.early}</b> → <b>{g.target}</b> of {GOALS.GAMES} games</>}
+            </p>
+            <div className="goal-track" role="img" aria-label={`${n} of ${GOALS.GAMES} games played`}><i style={{ width: `${(100 * Math.min(n, GOALS.GAMES)) / GOALS.GAMES}%` }} /></div>
+            <p className="goal-so" data-testid={`goal-${g.kind}-so`}>
+              {n} of {GOALS.GAMES} games{so !== null && ` · ${g.met === null ? 'so far' : 'in them'} ${so}`}
+              {g.met === true && <b className="goal-met"> · Reached</b>}
+              {g.met === false && <b className="goal-missed"> · Not reached</b>}
+            </p>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -170,6 +204,7 @@ const clockName = (base: number) => (base % 60 === 0 ? `${base / 60}-minute` : `
 export function ProgressHome({ learner }: { learner: Learner }) {
   const { games, rows, now, start } = useProgress(learner);
   const since = useMemo(() => sinceStart(games ?? [], start), [games, start]);
+  const goals = useMemo(() => goalsOf(games ?? [], learner.attempts, localDate), [games, learner.attempts]);
   const db = useDb();
   const username = useLiveQuery(async () => (await getMeta<string>(db, 'chesscom.username')) ?? '', [db]);
   const due = useDueReviews(learner.reviews, now);
@@ -212,6 +247,7 @@ export function ProgressHome({ learner }: { learner: Learner }) {
         </a>
       )}
       {start && since.length > 0 && <SinceCard rows={since} start={start} />}
+      {goals.length > 0 && <GoalsCard goals={goals} />}
       {games && games.length === 0 && !isAdminLike() && username !== undefined && <GamesRow linked={!!username} />}
       {practised && (
         <div className="ptiles" data-testid="overview-tiles">

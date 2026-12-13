@@ -108,6 +108,14 @@ export function movesText(ucis: string[], from = 0, fen = START_FEN): string {
   return out.join(' ');
 }
 
+/** His games in one line (the side and its first four plies), oldest first, as `runTargets` counts them. */
+export function lineGames(games: GameRecord[], side: Side, prefix: string[]): GameRecord[] {
+  return games.filter((g) => counted(g) && g.color === side && prefix.every((m, i) => g.moves[i] === m)).sort(byDate);
+}
+
+/** The plies that name a run's line: its first four. */
+export const linePrefix = (line: string[]) => line.slice(0, PREFIX_PLIES);
+
 /** The measure on Progress: games in the line with a big error by move 10, the last 20 beside the ones before. */
 export function earlyErrorLines(games: GameRecord[]): { side: Side; prefix: string[]; recent: { games: number; early: number }; before: { games: number; early: number } }[] {
   return runTargets(games).map((t) => {

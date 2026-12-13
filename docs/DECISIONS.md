@@ -954,3 +954,16 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Tests.** `src/app/updates.dom.test.ts` (3): focus mode, a board without it, neither. `src/ui/Stage.test.tsx` (1): the dots are an image named by the count. `src/ui/looks.test.ts`: in every look, text on the flag, the two chart colours and the grade marks' fills at 4.5:1 or better.
 - **Measure.** None of the three faults in the next review.
 
+## ADR-097 Your goals on Progress: the play-out's and the opening run's tests, each with the 20 games toward it — accepted 2026-12-13
+
+- **Context.** Third item of the second six-role review (raised by the coach, growth and design roles). ADR-086 and ADR-087 each set a test on his games: material lost to a move in rated 5-minute games, 2.6 per 40 moves in the last 20, down to 1.6 or below over the next 20; games with a big error by move 10 as White after 1.e4 e5 2.Nf3 Nc6, 11 of the last 20, down to 5 or fewer over the next 20. Both numbers were shown only under All statistics, over a sliding last 20, with no goal and no count toward the test. The case is the page "Your two goals, where you can see them".
+- **Decision** (`src/progress/goals.ts`, the card `goals-card` on Progress under "Since you started training").
+  - A goal starts on the local day of the first attempt of its kind (`playout:`, `orun:`) and needs 10 games before that day to be set.
+  - Material lost to a move: the rated time control (5- or 10-minute) where the rate was higher in the 20 games before; the goal is 0.6 of that rate, rounded to a tenth, never above the rate over all the games before (2.6 gives 1.6 for him). Counted over the first 20 games of that time control from the start.
+  - Big errors by move 10: in the line of the first opening run (its side and first four plies); the goal is half the share of such games in the 20 before, of 20, rounded down (11 gives 5). Counted over the first 20 games in the line from the start.
+  - Each row: the measure and where it is counted, before → goal, a bar of games out of 20 (named "n of 20 games played"), the count and the number so far; at 20, "Reached" or "Not reached". Names and numbers only (ADR-081).
+  - `lineGames` and `linePrefix` in `src/openings/run.ts` for the line's games.
+- **Alternatives.** Leave them under All statistics; a goal line on the done card (games are not daily); a rating goal (rating moves for other reasons, ADR-095); badges for runs played (reward the runs, not their effect); a weekly notification (reminders are the owner's); a shareable goal card (his numbers in public: the owner's).
+- **Tests.** `src/progress/goals.test.ts` (10): the goal from the 20 before, open until 20 then reached or not, the first 20 not the latest, the time control with more lost and 10 games needed, never above the long rate; the early-error goal and its line; the start from the first run of each kind. `e2e/goals.spec.ts`: from seeded games and a play-out, the row reads "1.4 → 0.8 per 40 moves" and "3 of 20 games · so far 1.0".
+- **Measure.** The two tests themselves, at 20 games each; for the card, that where each goal stands can be read from Progress alone.
+

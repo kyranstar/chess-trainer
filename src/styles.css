@@ -1211,3 +1211,16 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .since-track i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--felt); }
 .since-bar.is-was .since-track i { opacity: 0.45; }
 .since-track b { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+/* Your goals (ADR-097): the number before, the goal, and the 20 games toward it. */
+.goal-row { margin-top: 0.8rem; }
+.goal-name { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; align-items: baseline; margin: 0; }
+.goal-name span { color: var(--muted); font-size: 0.88rem; }
+.goal-nums { margin: 0.1rem 0 0.35rem; font-size: 0.95rem; color: var(--muted); }
+.goal-nums b { font-size: 1.25rem; color: var(--ink); }
+.goal-track { height: 10px; border-radius: 5px; background: var(--rule); overflow: hidden; }
+.goal-track i { display: block; height: 100%; border-radius: 5px; background: var(--level-ink); }
+.goal-row.is-met .goal-track i { background: var(--good); }
+.goal-so { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.goal-met { color: var(--good); }
+.goal-missed { color: var(--ink); }
+
