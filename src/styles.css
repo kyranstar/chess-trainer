@@ -1185,3 +1185,9 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .page.practice .course-list .concept-meta { font-size: 0.8rem; line-height: 1.35; color: var(--muted); }
 .page.practice .course-list .concept-meta:empty { display: none; }
 .page.practice .group-count { width: auto; white-space: nowrap; }
+
+/* The climb's end (ADR-091): the number, then how it compares with the best. */
+.climb-end { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.5rem 0; }
+.climb-end h1 { margin: 0; font-size: 2rem; }
+.climb-best { margin: 0; color: var(--muted); }
+.climb-best.is-new { color: var(--good, var(--text)); font-weight: 600; }

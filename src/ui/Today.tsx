@@ -8,6 +8,7 @@ import { currentRole, isAdminLike } from '../account/role';
 import { bumpTally, sessionFinished } from '../account/usage';
 import { defaultLength, LENGTH_KEY } from '../app/firstDay';
 import { ShareButton } from './Share';
+import { climbBest } from '../puzzles/climb';
 import { ShareDay } from './ShareDay';
 import { daysInARow, HomeTiles, StreakRow, Tick, useTrainedDays, WeekRow } from './Home';
 import { dayLine } from '../schedule/dayLine';
@@ -173,6 +174,7 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
   // His rapid rating since training began, where the day ends (ADR-085): what the training is for.
   const games = useGames();
   const rating = useMemo(() => (games ? ratingSinceStart(rapidRows(games), trainingStartOf(learner.attempts)) : null), [games, learner.attempts]);
+  const climbTop = useMemo(() => climbBest(learner.attempts)?.top ?? null, [learner.attempts]);
   return (
     <>
       <section className="done-card" data-testid="summary">
@@ -215,6 +217,8 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
       </ul>
       <div className="actions">
         <a className="button big" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
+        {/* A personal best to go after once the day is done (ADR-091). */}
+        <a className="button big" data-testid="summary-climb" href={href('practice/run', { mode: 'climb' })}>Climb{climbTop !== null ? ` · best ${climbTop}` : ''}</a>
         {/* The day itself, to send (ADR-089); the plain link to the app stays on the account page. */}
         <ShareDay attempts={mine} date={session.date} streak={run} />
       </div>

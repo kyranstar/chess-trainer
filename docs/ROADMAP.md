@@ -74,5 +74,9 @@ The done card's "Share today": the day's grid as text and a picture of the day, 
 
 The day's hardest position as a link that opens on the board, before the welcome on a new device. Next from the review: skill runs and personal bests; a rest day for each week trained; the play-out and the opening run counted as about three positions each; real games played; an honest "since you started" panel. Later, perhaps: a "send this position" button after any Lichess puzzle.
 
+## The climb — BUILT 2026-12-13 (ADR-091)
+
+A personal best after the day: harder after each solve, until the third miss. Next from the review: a rest day for each week trained; the play-out and the opening run counted as about three positions each; real games played; an honest "since you started" panel. Held for the owner: climbs in public or in the daily count, leaderboards.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

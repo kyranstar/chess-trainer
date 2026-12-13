@@ -14,7 +14,9 @@ import { SenseRun, senseItemsFrom } from './Sense';
 import { KPK_DRILLS } from '../endgames/kpk';
 import { drillPositions } from '../games/metrics';
 import { moveItems, type MoveItem } from '../games/ownmove';
+import { ClimbRun } from './Climb';
 import { MixRun } from './Mix';
+import { climbBest } from '../puzzles/climb';
 import { OwnMoveRun } from './OwnMove';
 import { ladderAim } from '../puzzles/ladder';
 import { conceptPicker, PuzzleStream, ReviewRunner } from './runners';
@@ -38,6 +40,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
     const seen = new Set(learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId));
     return senseItemsFrom(games).filter((i) => i.truth && !seen.has(i.id)).length;
   }, [games, learner.attempts]);
+  const climbTop = useMemo(() => climbBest(learner.attempts)?.top ?? null, [learner.attempts]);
   const kpkSeen = useMemo(() => new Set(learner.attempts.filter((a) => a.exerciseKind === 'endgame').map((a) => a.exerciseId)).size, [learner.attempts]);
   const remaining = useMemo(() => {
     const out = new Map<string, number>();
@@ -99,6 +102,10 @@ export function PracticeHome({ learner }: { learner: Learner }) {
       <a className="practice-due" data-testid="practice-review" href={href('practice/run', { mode: 'review' })}>
         <span className="concept-name">Review what is due</span>
         <span className="concept-meta"><strong>{due.length}</strong> due now, {learner.reviews.length} in the queue</span>
+      </a>
+      <a className="practice-due" data-testid="practice-climb" href={href('practice/run', { mode: 'climb' })}>
+        <span className="concept-name">Climb</span>
+        <span className="concept-meta">{climbTop !== null ? `Best ${climbTop}` : 'Harder after each solve, until three misses'}</span>
       </a>
 
       {!ownGames ? (
@@ -179,10 +186,11 @@ export function PracticeRun({ route, learner }: { route: Route; learner: Learner
   if (mode === 'review' && dueAtStart.current === null) dueAtStart.current = due;
 
   // The bar says where "back" goes; a title is added only when it says something more.
-  const title = mode === 'review' ? 'Review' : mode === 'openings' ? 'Recall' : mode === 'own' ? 'Missed moves' : mode === 'kpk' ? 'King and pawn' : mode === 'sense' ? 'Your games' : mode === 'move' ? 'Your move' : mode === 'mix' ? '' : concept?.title ?? (theme ? THEMES[theme]?.name : '');
+  const title = mode === 'review' ? 'Review' : mode === 'openings' ? 'Recall' : mode === 'own' ? 'Missed moves' : mode === 'kpk' ? 'King and pawn' : mode === 'sense' ? 'Your games' : mode === 'move' ? 'Your move' : mode === 'mix' ? '' : mode === 'climb' ? 'Climb' : concept?.title ?? (theme ? THEMES[theme]?.name : '');
   return (
     <RunFrame testid="practice-run" back={mode === 'openings' ? { href: href('practice/openings'), label: 'Repertoire' } : { href: href('practice'), label: 'Practice' }} title={title}
       side={mode === 'mix' ? <button className="quiet" data-testid="mix-how" aria-label="How is it going?" onClick={() => setLooking(true)}>{mixCount} done</button> : undefined}>
+      {mode === 'climb' && <ClimbRun learner={learner} />}
       {mode === 'mix' && <MixRun learner={learner} onFinished={() => go('practice')} looking={looking} onLooked={() => setLooking(false)} onCount={setMixCount} />}
       {mode === 'move' && <OwnMoveRunFromGames learner={learner} paceOverride={route.query.get('pace') === 'run' ? 'run' : route.query.get('pace') ? Number(route.query.get('pace')) : null} />}
       {mode === 'sense' && <SenseRun learner={learner} onFinished={() => go('practice')} />}
