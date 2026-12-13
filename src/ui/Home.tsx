@@ -33,11 +33,12 @@ const DAY_NAME = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 export function WeekRow({ days, now, big = false }: { days: Set<string>; now: number; big?: boolean }) {
   const week = weekOf(days, now);
   const said = week.flatMap((d, i) => (d.done ? [DAY_NAME[i]!] : [])).join(', ');
+  const rested = week.flatMap((d, i) => (d.rest ? [DAY_NAME[i]!] : [])).join(', ');
   return (
     <div className={`week${big ? ' is-big' : ''}`} role="img" data-testid="week" data-done={week.filter((d) => d.done).length}
-      aria-label={`This week: ${said ? `${said} trained` : 'no day trained yet'}${week.some((d) => d.today && !d.done) ? '; today is open' : ''}`}>
+      aria-label={`This week: ${said ? `${said} trained` : 'no day trained yet'}${rested ? `; ${rested} a rest day` : ''}${week.some((d) => d.today && !d.done) ? '; today is open' : ''}`}>
       {week.map((d) => (
-        <span key={d.date} className={`week-day${d.done ? ' is-done' : ''}${d.today ? ' is-today' : ''}`}>{d.done ? <Tick size={big ? 16 : 13} /> : d.letter}</span>
+        <span key={d.date} className={`week-day${d.done ? ' is-done' : ''}${d.rest ? ' is-rest' : ''}${d.today ? ' is-today' : ''}`}>{d.done ? <Tick size={big ? 16 : 13} /> : d.letter}</span>
       ))}
     </div>
   );
@@ -49,12 +50,14 @@ export const daysInARow = (n: number) => `${n} day${n === 1 ? '' : 's'} in a row
 export function StreakRow({ days, now }: { days: Set<string>; now: number }) {
   const s: Streak = streakOf(days, now);
   return (
-    <div className="streak-row" data-testid="streak" data-current={s.current}>
+    <div className="streak-row" data-testid="streak" data-current={s.current} data-rest={s.rest}>
       {s.current > 0
         ? (
           <span className="streak-chip">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="var(--streak)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M12 2.5c.8 3.2 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-1.6.6-2.7 1.3-3.6.5 1.4 1.4 2 2 2.1C10.3 8 11 5.5 12 2.5z" /></svg>
             {daysInARow(s.current)}
+            {/* Rest days held (ADR-092): a whole day missed uses one by itself. */}
+            {s.rest > 0 && <span className="streak-rest" data-testid="streak-rest">· {s.rest} rest day{s.rest === 1 ? '' : 's'}</span>}
           </span>
         )
         : <span className="streak-none">{days.size === 0 ? 'Start your run today' : 'Start a new run today'}</span>}

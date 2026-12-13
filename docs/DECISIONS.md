@@ -890,3 +890,15 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **What it does not change.** The day's plan and its count, what is reviewed and how, the level's rule. No leaderboard, no number sent anywhere: held for the owner. No sentence explains the app (ADR-081).
 - **Tests.** `src/puzzles/climb.test.ts` (3): the start, the height and misses over a run of answers, the best across climbs. `e2e/climb.spec.ts`: from Practice, a solve raises the next position by 50, three misses hold it and end the climb, the end names the position solved and "New best.", "Climb again" starts again from the bottom, Practice shows the best and the three misses are in the review queue.
 - **Measure.** Over his next ten climbs the median within about 100 of his practice level, and a new best about once in ten climbs.
+
+## ADR-092 A rest day for each week trained — accepted 2026-12-13
+
+- **Context.** Fourth item of the six-role review (ADR-089). In his 33 days from 10 November to 12 December he trained 23 and averaged 4.9 days a week, but his longest run is 10 and his runs were 4, 10, 1, 1, 5, 1, 1: one missed day ends a run however long it was. Six of the ten missed days were started and stopped (five of them in the review, which ADR-085 has since shortened). The case, with the options, the evidence and his history replayed, is the page "A rest day for each week trained" (artifact 6f305478-4f88-40c0-b093-b352fee8a699).
+- **Decision** (`src/progress/streak.ts`, `restDays`, `REST`).
+  - Every 7 days trained in a run earns one rest day; at most 2 are held. A whole day missed uses one by itself; today is never used, and a run with none held ends as before.
+  - The number counts days trained only: a rest keeps the run going and adds nothing to it.
+  - A rest day is a dashed ring on the week row (and in its spoken label) and in the 28-day grid under Progress; the chip adds "· 1 rest day" while one is held.
+  - Nothing is stored: rests are worked out from the days trained, so they apply to the history (his best becomes 11, with a rest on 25 November) and are the same on every device.
+- **What it does not change.** What makes a day trained (a finished day or 5 answers), the day's plan, the level, review. No notification, no reminder, no purchase or earning of rests by other means: reminders are held for the owner. No sentence explains the rule (ADR-081).
+- **Tests.** `src/progress/streak.test.ts` (4 new): seven days earn one and a missed day uses it without counting it; with none held a missed day ends the run and six days earn nothing; at most two are held and two missed days in a row can use both; today is never used. `e2e/rest-day.spec.ts`: seven finished days give "· 1 rest day"; a missed Monday then a trained Tuesday reads 8 days in a row with Monday ringed and said; two more missed days end the run.
+- **Measure.** Over the next four weeks: at least 4.9 days trained a week; at least one in two rest days followed by a day trained; fewer than 6 in 33 days started and stopped.

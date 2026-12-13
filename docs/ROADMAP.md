@@ -78,5 +78,9 @@ The day's hardest position as a link that opens on the board, before the welcome
 
 A personal best after the day: harder after each solve, until the third miss. Next from the review: a rest day for each week trained; the play-out and the opening run counted as about three positions each; real games played; an honest "since you started" panel. Held for the owner: climbs in public or in the daily count, leaderboards.
 
+## A rest day for each week trained — BUILT 2026-12-13 (ADR-092)
+
+Seven days trained in a run earn a rest day, held up to two; a missed day uses one and the run goes on. Next from the review: the play-out and the opening run counted as about three positions each; real games played; an honest "since you started" panel. Held for the owner: reminders.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

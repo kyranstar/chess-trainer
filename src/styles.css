@@ -1191,3 +1191,8 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 .climb-end h1 { margin: 0; font-size: 2rem; }
 .climb-best { margin: 0; color: var(--muted); }
 .climb-best.is-new { color: var(--good, var(--text)); font-weight: 600; }
+
+/* A rest day (ADR-092): the run went on over it without counting it. */
+.week-day.is-rest { background: transparent; box-shadow: none; border: 2px dashed var(--streak); color: var(--streak-ink); }
+.weeks-grid span.is-rest { background: transparent; border: 2px dashed var(--streak); }
+.streak-rest { font-weight: 500; opacity: 0.85; }

@@ -187,7 +187,7 @@ export function ProgressHome({ learner }: { learner: Learner }) {
         <section className="pcard is-static weeks" data-testid="overview-weeks">
           <div className="weeks-head"><span className="pcard-title">Last four weeks</span><span className="pcard-sub">{four.filter((d) => d.done).length} of 28 days</span></div>
           <div className="weeks-grid" role="img" aria-label={`The last 28 days, ${four.filter((d) => d.done).length} of them trained`}>
-            {four.map((d) => <span key={d.date} className={`${d.done ? 'is-done' : ''}${d.today ? ' is-today' : ''}`} />)}
+            {four.map((d) => <span key={d.date} className={`${d.done ? 'is-done' : ''}${d.rest ? ' is-rest' : ''}${d.today ? ' is-today' : ''}`} />)}
           </div>
         </section>
       )}
