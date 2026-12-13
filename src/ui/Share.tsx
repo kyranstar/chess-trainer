@@ -9,6 +9,11 @@ import { useEffect, useRef, useState } from 'react';
 export const SHARE_TEXT = 'Chess Trainer: ten minutes a day. A short lesson, positions to solve, and a check on what stuck.';
 const PUBLIC_URL: string | undefined = import.meta.env?.VITE_PUBLIC_URL as string | undefined;
 
+/** The address shared: the published one where it is built in, else this page's. */
+export function appAddress(): string {
+  return shareUrl(PUBLIC_URL, window.location);
+}
+
 export function shareUrl(publicUrl: string | undefined, loc: Pick<Location, 'origin' | 'pathname'>): string {
   return publicUrl || `${loc.origin}${loc.pathname}`;
 }

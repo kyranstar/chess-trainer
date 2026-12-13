@@ -8,6 +8,7 @@ import { currentRole, isAdminLike } from '../account/role';
 import { bumpTally, sessionFinished } from '../account/usage';
 import { defaultLength, LENGTH_KEY } from '../app/firstDay';
 import { ShareButton } from './Share';
+import { ShareDay } from './ShareDay';
 import { daysInARow, HomeTiles, StreakRow, Tick, useTrainedDays, WeekRow } from './Home';
 import { dayLine } from '../schedule/dayLine';
 import { DAY_POSITIONS, streakOf } from '../progress/streak';
@@ -214,6 +215,8 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
       </ul>
       <div className="actions">
         <a className="button big" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
+        {/* The day itself, to send (ADR-089); the plain link to the app stays on the account page. */}
+        <ShareDay attempts={mine} date={session.date} streak={run} />
       </div>
       {/* What to take from the day (it was a table of eight rows): see ./Takeaways.tsx. */}
       <details className="done-details" data-testid="summary-details">
@@ -222,7 +225,7 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
         <p><a href={href('progress')}>See progress</a></p>
       </details>
       <KeepProgress where="summary" />
-      <p className="summary-share"><ShareButton quiet /></p>
+      {answered.length === 0 && <p className="summary-share"><ShareButton quiet /></p>}
     </>
   );
 }

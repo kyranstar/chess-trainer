@@ -891,6 +891,7 @@ button.tour-choice .muted { font-weight: 400; }
 /* Sharing the app: a plain button where it is the point of the card, a quiet link under a summary. */
 button.share.link.quiet { color: var(--muted); min-height: 2.75rem; }
 .summary-share { margin: 0; text-align: center; }
+.share-text { width: 100%; margin: 0; white-space: pre-wrap; font: inherit; font-size: 0.95rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 0.6rem 0.75rem; user-select: all; }
 
 /* What is saved (ADR-066): a page to read; short sections, plain headings. */
 .about { display: flex; flex-direction: column; gap: 1.1rem; }

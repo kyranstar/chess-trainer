@@ -66,5 +66,9 @@ His side from move 1 in the line he goes wrong in early, through his repertoire 
 ## Browser tests on every change — BUILT 2026-12-13 (ADR-088, owner request)
 The checks and the browser suite in both browsers run on GitHub on every push; publishing waits for a green run. Gate: no release without a green run (4 of the 4 releases before it had none); each release's line in STATE names its run.
 
+## Share today — BUILT 2026-12-13 (ADR-089, owner request "sharing points ... growth avenues")
+
+The done card's "Share today": the day's grid as text and a picture of the day, made on the device. Next from the same review, in order: "Find the move" links (one Lichess position as a link that opens on the board); skill runs and personal bests; a rest day for each week trained; the play-out and the opening run counted as about three positions each. Held for the owner: his numbers or games in public, counting arrivals from shared links, leaderboards.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.
