@@ -1247,9 +1247,9 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 /* ---- The Upstream Sea (ADR-106): the course as a river; Today is the page torn from the place the pawn is at. ---- */
 :root { --world-paper: var(--paper); --world-ink: #2B3A35; --world-pine: #2F5D4A; --world-scarf: #D2483A; }
 .world-head { margin: calc(-1rem - env(safe-area-inset-top)) -1rem 0; display: flex; flex-direction: column; }
-.world-scene { display: block; width: 100%; height: auto; aspect-ratio: 390 / 300; max-height: 46vh; }
-.world-head.is-arrival .world-scene { max-height: 40vh; }
-.world-sheet { margin-top: -1.6rem; padding: 0 1rem; position: relative; display: flex; flex-direction: column; gap: 0.55rem; }
+.world-scene { display: block; width: 100%; height: auto; aspect-ratio: 390 / 300; max-height: 38vh; }
+.world-head.is-arrival .world-scene { max-height: 34vh; }
+.world-sheet { margin-top: 0.4rem; padding: 0 1rem; position: relative; display: flex; flex-direction: column; gap: 0.55rem; }
 .world-where { display: flex; flex-direction: column; gap: 0.15rem; }
 .world-stop { margin: 0; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .world-line { margin: 0; font-size: 1.02rem; font-weight: 600; line-height: 1.35; color: var(--ink); }
@@ -1275,9 +1275,11 @@ button.route:focus-visible { outline: 3px solid var(--pencil); outline-offset: 2
 .river-window::-webkit-scrollbar { display: none; }
 .river-map { display: block; width: 100%; height: auto; }
 .river-map .map-act { font-family: var(--ui); font-size: 10.5px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; }
-.river-map .map-act.is-act1 { fill: #244A3B; opacity: 0.7; }
-.river-map .map-act.is-act2 { fill: #6E5A7E; }
-.river-map .map-act.is-act3 { fill: #E9E4FF; }
+.river-map .map-act.is-act1 { fill: #244A3B; }
+.river-map .map-act.is-act2 { fill: #5E4B6E; }
+.river-map .map-act.is-act3 { fill: #F1EEFF; }
+.river-map .map-act-tag rect { fill: #FFFDF7; opacity: 0.8; }
+.river-map .map-act-tag.is-act3 rect { fill: #2A2F62; opacity: 0.85; }
 .river-map .map-no { font-family: var(--ui); font-size: 13px; font-weight: 900; }
 .river-map .map-label { font-family: var(--ui); font-size: 12px; font-weight: 800; }
 .river-map .map-count { font-family: var(--ui); font-size: 8px; font-weight: 900; fill: #D2483A; }

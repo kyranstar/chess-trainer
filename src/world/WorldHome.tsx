@@ -86,7 +86,7 @@ export function Arrival({ world, lit }: { world: WorldState; lit: boolean }) {
   const stop = world.stops[world.here]!;
   return (
     <div className="world-head is-arrival" data-testid="world-arrival" data-lit={lit}>
-      <Scene act={world.act} when="done" who={world.doorstep ? null : stop.who} lamp={lit} label={`Evening at ${world.doorstep ? 'the kitchen door' : stop.place}${lit ? ', a lantern lit' : ''}.`} />
+      <Scene act={world.act} when="done" who={world.doorstep ? null : stop.who} lamp={lit ? 'lit' : 'dark'} label={`Evening at ${world.doorstep ? 'the kitchen door' : stop.place}${lit ? ', a lantern lit' : ''}.`} />
     </div>
   );
 }

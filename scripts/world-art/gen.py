@@ -40,6 +40,12 @@ def lamp_post(x, y, s=1):
             f'<rect x="-1.5" y="-26" width="3" height="40" fill="#6B4A2E"/><rect x="-7" y="-42" width="14" height="16" rx="2" fill="#D8D2C4" stroke="#3C4A44" stroke-width="2"><animate attributeName="fill" values="#D8D2C4;#D8D2C4;#FFE2A0" keyTimes="0;.4;1" dur="4s" fill="freeze"/></rect>'
             f'<path d="M-9 -42 L0 -49 L9 -42Z" fill="#3C4A44"/></g>')
 
+def lamp_dark(x, y, s=1):
+    """The same lantern, unlit (no test passed today)."""
+    return (f'<g transform="translate({x},{y}) scale({s})"><rect x="-1.5" y="-26" width="3" height="40" fill="#6B4A2E"/>'
+            f'<rect x="-7" y="-42" width="14" height="16" rx="2" fill="#D8D2C4" stroke="#3C4A44" stroke-width="2"/>'
+            f'<path d="M-9 -42 L0 -49 L9 -42Z" fill="#3C4A44"/></g>')
+
 # ---------------------------------------------------------------- scenes (390 x 300)
 def act1_morning():
     return f'<g transform="translate(0,-140)">{village_scene(pawn_at=(262, 412))}</g>' + paper_edge(292, 5)
@@ -185,6 +191,7 @@ def main():
         'spots': SPOTS,
         'lamps': LAMPS,
         'lamp': fix(lamp_post(0, 0)),
+        'lampDark': fix(lamp_dark(0, 0)),
         'people': {
             'pip': fix(pip(0, 0, 1.6)), 'orr': fix(orr(0, 0)), 'ada': fix(ada(0, 0)), 'fen': fix(fen(0, 0)),
             'bell': fix(bell(0, 0)), 'kit': fix(kit(0, 0)), 'guest': fix(guest(0, 0)),

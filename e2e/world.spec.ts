@@ -48,7 +48,8 @@ test('the first stop, the crossing kept from day to day, and the map with the pa
   await expect(page.getByTestId('route-ferry')).toHaveAttribute('aria-checked', 'true');
   expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
   await picture(page, info, 'today-stop-1');
-  await picture(page, info, 'today-stop-1-whole', true);
+  await page.getByTestId('start-session').scrollIntoViewIfNeeded();
+  await picture(page, info, 'today-route-cards');
   await page.getByTestId('route-bridge').click();
   await expect(page.getByTestId('route-choice')).toHaveAttribute('data-route', 'bridge');
   await page.reload();
@@ -122,6 +123,7 @@ test('the day done: the arrival at dusk, with its lamp lit when a test was passe
   await expect(page.getByTestId('summary')).toContainText('Done for today');
   // No test passed today, so the lamp stays dark.
   await expect(page.getByTestId('world-arrival')).toHaveAttribute('data-lit', 'false');
+  await expect(page.getByTestId('world-lamp')).toHaveAttribute('data-lit', 'false');
   expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
   await picture(page, info, 'done-day');
 });

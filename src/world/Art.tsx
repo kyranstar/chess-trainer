@@ -45,7 +45,7 @@ export function Pawn({ costume, x, y, s = 1, flip = false }: { costume: Costume;
 type SceneName = keyof typeof ART.scene;
 
 /** The place the pawn is at: a scene torn off at the bottom into the page, with the stop's person in it. */
-export function Scene({ act, when, who, label, lamp = false, className = '' }: { act: Act; when: 'today' | 'done'; who: Who | null; label: string; lamp?: boolean; className?: string }) {
+export function Scene({ act, when, who, label, lamp, className = '' }: { act: Act; when: 'today' | 'done'; who: Who | null; label: string; lamp?: 'lit' | 'dark'; className?: string }) {
   const ref = useStill<SVGSVGElement>();
   const name = `${when}${act}` as SceneName;
   const spot = ART.spots[(`${when}${act}` in ART.spots ? `${when}${act}` : `today${act}`) as keyof typeof ART.spots];
@@ -54,7 +54,7 @@ export function Scene({ act, when, who, label, lamp = false, className = '' }: {
       <g dangerouslySetInnerHTML={html(ART.defs)} />
       <g dangerouslySetInnerHTML={html(ART.scene[name])} />
       {who && <Person who={who} x={spot.x} y={spot.y} s={spot.s} flip={spot.flip} />}
-      {lamp && <g data-testid="world-lamp" transform={`translate(${ART.lamps[act].x},${ART.lamps[act].y}) scale(${ART.lamps[act].s})`} dangerouslySetInnerHTML={html(ART.lamp)} />}
+      {lamp && <g data-testid="world-lamp" data-lit={lamp === 'lit'} transform={`translate(${ART.lamps[act].x},${ART.lamps[act].y}) scale(${ART.lamps[act].s})`} dangerouslySetInnerHTML={html(lamp === 'lit' ? ART.lamp : ART.lampDark)} />}
     </svg>
   );
 }
@@ -107,13 +107,20 @@ export function RiverMap({ world }: { world: WorldState }) {
       aria-label={`The river: stop ${world.here + 1} of ${world.stops.length}, ${here.place}. ${world.lights} light${world.lights === 1 ? '' : 's'}, ${world.letters} letter${world.letters === 1 ? '' : 's'}.`}>
       <g dangerouslySetInnerHTML={html(ART.defs)} />
       <g dangerouslySetInnerHTML={html(ART.map)} />
-      {([1, 2, 3] as Act[]).map((a) => (
-        <text key={a} className={`map-act is-act${a}`} x={a === 2 ? 370 : 20} y={ACT_Y[a]} textAnchor={a === 2 ? 'end' : 'start'}>
-          {`Act ${'I'.repeat(a)} · ${ACTS[a].name}`}
-        </text>
-      ))}
+      {([1, 2, 3] as Act[]).map((a) => {
+        const text = `Act ${'I'.repeat(a)} · ${ACTS[a].name}`;
+        // Uppercase, bold and spaced: about 8.4 px a letter at this size.
+        const w = text.length * 8.4 + 18;
+        const x0 = a === 2 ? 374 - w : 16;
+        return (
+          <g key={a} className={`map-act-tag is-act${a}`}>
+            <rect x={x0} y={ACT_Y[a] - 13} width={w} height="19" rx="9.5" />
+            <text className={`map-act is-act${a}`} x={x0 + 9} y={ACT_Y[a]}>{text}</text>
+          </g>
+        );
+      })}
       {world.stops.map((s, i) => <MapStop key={i} stop={s} at={ART.mapStops[i]!} state={i < world.road ? 'walked' : i === world.here ? 'here' : i === world.here + 1 ? 'next' : 'fog'} />)}
-      <Pawn costume={ACTS[world.act].costume} x={p.x + 30 * (p.x < 195 ? 1 : -1)} y={p.y + 6} s={0.42} flip={p.x >= 195} />
+      <Pawn costume={ACTS[world.act].costume} x={p.x} y={p.y - 17} s={0.42} flip={p.x >= 195} />
     </svg>
   );
 }
@@ -124,9 +131,13 @@ function MapStop({ stop, at, state }: { stop: StopState; at: { x: number; y: num
   const known = state !== 'fog';
   const night = stop.act === 3;
   const label = stop.place;
-  const tw = label.length * 7.1 + 16;
+  // The label and the stop's lanterns share one tag beside the stop, on the side away from the river's bend.
+  const textW = label.length * 7.1;
+  const lampW = stop.topics.length * 12;
+  const tw = textW + 18 + lampW;
   const lx = x + side * 26;
   const rx0 = side > 0 ? lx - 7 : lx - tw + 7;
+  const lamp0 = side > 0 ? lx + textW + 12 : lx - textW - 12 - lampW + 6;
   return (
     <g className={`map-stop is-${state}`} data-testid={`map-stop-${stop.index + 1}`} data-state={state}>
       {state === 'here' && (
@@ -144,9 +155,9 @@ function MapStop({ stop, at, state }: { stop: StopState; at: { x: number; y: num
       <text className="map-label" x={lx} y={y + 5} textAnchor={side > 0 ? 'start' : 'end'} fill={known ? '#2B3A35' : night ? '#C9CCEA' : '#9A8C70'}>{label}</text>
       {stop.topics.map((t, k) => {
         const lit = t.stage === 'demonstrated';
-        const lxk = x - side * (30 + k * 13);
+        const lxk = lamp0 + k * 12;
         return (
-          <g key={t.concept.id} transform={`translate(${lxk},${y + 6})`} opacity={known || lit ? 1 : 0.55}>
+          <g key={t.concept.id} transform={`translate(${lxk},${y + 3}) scale(.85)`} opacity={known || lit ? 1 : 0.55}>
             {lit && <circle cx="0" cy="-5" r="9" fill="#FFD98A" opacity=".45" />}
             <rect x="-.7" y="-2" width="1.4" height="9" fill="#6B4A2E" />
             <rect x="-3.6" y="-9" width="7.2" height="7.5" rx="1.3" fill={lit ? '#FFE2A0' : '#D8D2C4'} stroke="#3C4A44" strokeWidth="1.2" />
