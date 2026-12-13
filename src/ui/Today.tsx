@@ -24,7 +24,7 @@ import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db'
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, positionWeight, practiceWorth, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, positionWeight, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -607,8 +607,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
     // answered would still be the current one when the next block starts, and be asked again.
     senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? drillTurn?.id ?? '');
     setTestIndex((n) => n + 1);
-    // Practice of a set number of positions (ADR-085): this one counts, and the last one ends the part.
-    const worth = practiceWorth(runWorth.current ?? 1, !!concept);
+    // Practice of a set number of positions (ADR-085): this one counts by its worth, on a day with a
+    // lesson too (ADR-093, ADR-102), and the last one ends the part.
+    const worth = runWorth.current ?? 1;
     runWorth.current = null;
     const reached = block.kind === 'apply' && !!block.positions && !stretch && (block.positionsDone ?? 0) + worth >= block.positions;
     if (block.kind === 'apply' && block.positions && !stretch) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now(), worth));
@@ -774,7 +775,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     );
   }
   return (
-    <RunFrame testid="session-run" attrs={{ 'data-block': block.kind }} back={{ href: href('today'), label: 'Today' }}
+    <RunFrame testid="session-run" attrs={{ 'data-block': block.kind, 'data-stretch': String(stretch) }} back={{ href: href('today'), label: 'Today' }}
       title={`${idx + 1}. ${block.carry ? 'Yesterday' : BLOCK_NAME[block.kind]}`}
       clock={stretch ? undefined : counted ? (block.kind === 'apply' && block.positions ? <RunDots done={Math.min(block.positionsDone ?? 0, block.positions)} total={block.positions} /> : undefined) : <span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
       side={<button className="quiet" data-testid="end-block" disabled={!armed} onClick={() => (last ? setConfirmEnd(true) : leave())}>{last ? 'End' : 'Next part'}</button>}>

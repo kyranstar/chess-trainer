@@ -107,12 +107,6 @@ export function positionWeight(a: Pick<Attempt, 'exerciseKind' | 'played' | 'the
   return 1;
 }
 
-/**
- * What a turn fills of the practice count (ADR-093): its worth, except on a day with a lesson, where
- * every turn is one, as before, so the practice after a lesson keeps its eight turns.
- */
-export const practiceWorth = (worth: number, lessonDay: boolean): number => (lessonDay ? 1 : worth);
-
 /** Positions answered in a part that ends on a count (one, or a run's worth, ADR-093); the part is done with the last (ADR-085). */
 export function countPosition(s: SessionRecord, i: number, now: number, n = 1): SessionRecord {
   const b = s.blocks[i];

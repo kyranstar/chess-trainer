@@ -84,7 +84,7 @@ Seven days trained in a run earn a rest day, held up to two; a missed day uses o
 
 ## The runs counted by their moves — BUILT 2026-12-13 (ADR-093)
 
-A play-out and an opening run count two of his moves to a position, 1 to 3, in the day's five and in the practice dots on a day without a lesson. Held for the owner: what to give up on a lesson day (the three turns after the runs, one run, or about 2½ minutes). Next from the review: real games played; an honest "since you started" panel; a service-worker update check; a lighter first load.
+A play-out and an opening run count two of his moves to a position, 1 to 3, in the day's five and in the practice dots, on a lesson day too since ADR-102: the owner chose to give up the turns after the runs. Next from the review: real games played; an honest "since you started" panel; a service-worker update check; a lighter first load.
 
 ## Each new version to the phone — BUILT 2026-12-13 (ADR-094)
 

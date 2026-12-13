@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { movesIn, openApp, playMove, practiceUntil, PRACTICE_TURN, solvePuzzle } from './helpers';
+import { movesIn, openApp, playMove, PRACTICE_OVER, practiceUntil, PRACTICE_TURN, solvePuzzle } from './helpers';
 
 const archive = JSON.parse(readFileSync('src/games/fixtures/chesscom-archive.fixture.json', 'utf8'));
 const API = 'https://api.chess.com/pub/player/fixture_learner';
@@ -403,7 +403,8 @@ test('the day\'s practice asks a move missed in a game as one of its own-game tu
   await playMove(page, (await drill.getAttribute('data-expected'))!);
   await expect(drill).toHaveAttribute('data-done', 'true');
   await page.getByTestId('own-next').click();
-  await expect(page.locator(PRACTICE_TURN).first()).toBeVisible();
+  // The practice goes on, or ends there when the play-out filled its count (ADR-102).
+  await expect(page.locator(PRACTICE_TURN).or(page.locator(PRACTICE_OVER)).first()).toBeVisible();
   // Asked as new, in the day's practice, and counted with the day.
   const rows = await page.evaluate(() => new Promise<{ context: string; sessionId: string | null; outcome: string }[]>((resolve, reject) => {
     const open = indexedDB.open('chess-trainer');

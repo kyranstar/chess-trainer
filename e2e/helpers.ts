@@ -187,17 +187,25 @@ export async function playThrough(page: Page, kind: 'playout' | 'opening-run'): 
 /** The kinds of turn the day's practice can put on screen, each by its test id, waiting for an answer. */
 export const PRACTICE_TURN = '[data-testid=puzzle][data-phase=solving],[data-testid=sense-drill][data-phase=ask],[data-testid=own-drill][data-done=false],[data-testid=own-move][data-phase=move],[data-testid=playout][data-phase=play],[data-testid=opening-run][data-phase=play]';
 
+/** The day's practice is over: its one harder position at the end, a later part, or the day's summary (ADR-102). */
+export const PRACTICE_OVER = '[data-testid=session-run][data-stretch=true],[data-testid=session-run]:not([data-block=apply]),[data-testid=summary]';
+
 /**
  * Answers the day's practice turn by turn until a turn of kind `want` is on screen (left unanswered),
  * or `max` turns have gone. Puzzles are solved, questions of sense answered "no", missed moves played,
  * his own move given the first legal move, play-outs and opening runs played through.
- * Returns the kinds seen, in order, the last being `want` if it came.
+ * Returns the kinds seen, in order, the last being `want` if it came, or 'over' if the practice ended first.
  */
 export async function practiceUntil(page: Page, want: string, max = 10): Promise<string[]> {
   const turn = page.locator(PRACTICE_TURN).first();
+  const over = page.locator(PRACTICE_OVER).first();
   const seen: string[] = [];
   for (let i = 0; i < max; i++) {
-    await expect(turn).toBeVisible({ timeout: 30_000 });
+    await expect(turn.or(over).first()).toBeVisible({ timeout: 30_000 });
+    if (await over.isVisible()) {
+      seen.push('over');
+      return seen;
+    }
     const kind = (await turn.getAttribute('data-testid'))!;
     seen.push(kind);
     if (kind === want) return seen;

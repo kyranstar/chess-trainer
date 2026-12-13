@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { openApp, playThrough, practiceUntil } from './helpers';
+import { openApp, playThrough, PRACTICE_OVER, PRACTICE_TURN, practiceUntil } from './helpers';
 
 // The fixture archive, plus four 10-minute games as White in 1.e4 e5 2.Nf3 Nc6 that go wrong by move 4
 // (4.Nxe5? Qg5): four games in one line with big errors by move 10, enough for an opening run (ADR-087).
@@ -69,8 +69,8 @@ test('a day\'s practice from his games: the play-out, then the opening run from 
   await expect(orun.locator('.board').first()).toHaveAttribute('data-orientation', 'white');
   const runEnded = await playThrough(page, 'opening-run');
   expect(['passed', 'retried', 'no-engine']).toContain(runEnded);
-  // The practice goes on.
-  await expect(page.locator('[data-testid=puzzle],[data-testid=sense-drill],[data-testid=own-drill],[data-testid=own-move]').first()).toBeVisible({ timeout: 30_000 });
+  // The practice goes on, or ends when the runs have filled its count.
+  await expect(page.locator(PRACTICE_TURN).or(page.locator(PRACTICE_OVER)).first()).toBeVisible({ timeout: 30_000 });
 
   // Each is recorded once, in the day's practice, with the day.
   const rows = await page.evaluate(() => new Promise<{ exerciseKind: string; context: string; sessionId: string | null }[]>((resolve, reject) => {
@@ -89,9 +89,14 @@ test('a day\'s practice from his games: the play-out, then the opening run from 
   const runs = rows.filter((r) => r.exerciseKind === 'playout' || r.exerciseKind === 'opening-run') as unknown as { exerciseKind: string; played: string[]; themes: string[] }[];
   const filled = runs.reduce((n, r) => n + worth(r), 0);
   console.log(`runs: ${runs.map((r) => `${r.exerciseKind} ${r.themes.join(' ')} -> ${worth(r)}`).join('; ')}`);
-  // On a day with a lesson (its positions come first) every turn fills one, so the lesson's practice keeps its eight.
-  const lessonDay = before > 0;
-  await expect(dots).toHaveAttribute('data-done', String(Math.min(8, before + (lessonDay ? runs.length : filled))));
+  // On a day with a lesson too (its positions come first), each run fills its worth (ADR-102): the
+  // turns after the runs give way, and when the count is full the practice is over.
+  if (before + filled < 8) {
+    await expect(dots).toHaveAttribute('data-done', String(before + filled));
+    await expect(page.locator(PRACTICE_TURN).first()).toBeVisible();
+  } else {
+    await expect(page.locator(PRACTICE_OVER).first()).toBeVisible();
+  }
   for (const kind of ['playout', 'opening-run']) {
     const mine = rows.filter((r) => r.exerciseKind === kind);
     expect(mine.length, kind).toBeGreaterThanOrEqual(1);

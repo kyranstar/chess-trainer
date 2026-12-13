@@ -133,7 +133,14 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   // device's own engine) until a question of sense.
   const seen = await practiceUntil(page, 'sense-drill', 10);
   expect(seen.slice(0, 3)).toEqual(['puzzle', 'puzzle', 'puzzle']);
-  expect(seen[seen.length - 1]).toBe('sense-drill');
+  // On a day with a lesson the runs count by their moves (ADR-102), so the practice can be over before
+  // a question of sense: then one is asked from his games on the practice page, still offline.
+  const inDay = seen[seen.length - 1] === 'sense-drill';
+  if (!inDay) {
+    expect(seen[seen.length - 1]).toBe('over');
+    await page.goto('./#/practice/run?mode=sense');
+    await expect(page.getByTestId('sense-drill')).toHaveAttribute('data-phase', 'ask');
+  }
   const sense = page.getByTestId('sense-drill');
   // Where the position is from is said after the answer, not before (ADR-054).
   await expect(sense).not.toContainText('Your game,');
@@ -142,7 +149,7 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await expect(page.getByTestId('about')).toContainText('Your game,');
   await page.getByTestId('sense-next').click();
 
-  // The day goes on to its next turn, or to the end of the part.
-  await expect(page.locator('[data-testid=sense-drill]')).toHaveCount(0);
+  // In the day, it goes on to its next turn, or to the end of the part.
+  if (inDay) await expect(page.locator('[data-testid=sense-drill]')).toHaveCount(0);
 });
 
