@@ -10,7 +10,7 @@
  * Game ids are the same hash of the game link that the Mac pipeline uses, so a game that
  * arrives by both routes is one row, and a stored analysis is never overwritten from here.
  */
-import { parsePgn, startingPosition } from 'chessops/pgn';
+import { type Game as PgnGame, parsePgn, type PgnNodeData, startingPosition } from 'chessops/pgn';
 import { parseSan } from 'chessops/san';
 import { makeUci } from 'chessops/util';
 import { getMeta, setMeta, type TrainerDB } from '../db/db';
@@ -66,6 +66,24 @@ export function timeClassOf(tc: string): TimeClass {
   return est < 180 ? 'bullet' : est < 600 ? 'blitz' : 'rapid';
 }
 
+/** The moves (UCI) and the clock after each, from a parsed PGN game; null when its start position cannot be set up. */
+export function readMainline(parsed: PgnGame<PgnNodeData>): { moves: string[]; clocks: (number | null)[] } | null {
+  const start = startingPosition(parsed.headers);
+  if (start.isErr) return null;
+  const pos = start.value;
+  const moves: string[] = [];
+  const clocks: (number | null)[] = [];
+  for (const node of parsed.moves.mainline()) {
+    const move = parseSan(pos, node.san);
+    if (!move) break;
+    moves.push(makeUci(move));
+    pos.play(move);
+    const m = (node.comments ?? []).join(' ').match(CLK);
+    clocks.push(m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null);
+  }
+  return { moves, clocks };
+}
+
 export async function convertChessComGame(raw: unknown, username: string): Promise<{ game?: PipelineGame & { rated?: boolean }; skipped?: SkipReason }> {
   const g = raw as ApiGame;
   const me = username.toLowerCase();
@@ -78,19 +96,9 @@ export async function convertChessComGame(raw: unknown, username: string): Promi
   const h = parsed.headers;
   if ((h.get('Event') ?? '').startsWith('Play vs') || (g.url ?? '').includes('/game/computer/')) return { skipped: 'computer' };
   if (h.get('SetUp') === '1' || (h.get('Variant') && h.get('Variant') !== 'Standard')) return { skipped: 'variant' };
-  const start = startingPosition(h);
-  if (start.isErr) return { skipped: 'variant' };
-  const pos = start.value;
-  const moves: string[] = [];
-  const clocks: (number | null)[] = [];
-  for (const node of parsed.moves.mainline()) {
-    const move = parseSan(pos, node.san);
-    if (!move) break;
-    moves.push(makeUci(move));
-    pos.play(move);
-    const m = (node.comments ?? []).join(' ').match(CLK);
-    clocks.push(m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null);
-  }
+  const line = readMainline(parsed);
+  if (!line) return { skipped: 'variant' };
+  const { moves, clocks } = line;
   if (moves.length === 0) return { skipped: 'empty' };
   const color = white.toLowerCase() === me ? 'white' : 'black';
   const result = h.get('Result');
@@ -129,6 +137,8 @@ export async function convertChessComGame(raw: unknown, username: string): Promi
 
 export interface RatingSnapshot {
   checkedAt: number;
+  /** Where the ratings are from; absent means Chess.com (ADR-103). */
+  site?: 'chess.com' | 'lichess';
   rapid?: { rating: number; date: number };
   blitz?: { rating: number; date: number };
   daily?: { rating: number; date: number };
@@ -146,8 +156,8 @@ export interface SyncReport {
 }
 
 const two = (n: number) => String(n).padStart(2, '0');
-const localYmd = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-const localHms = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+export const localYmd = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+export const localHms = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 
 function ratingsFrom(stats: unknown, now: number): RatingSnapshot {
   const s = stats as Record<string, { last?: { rating?: number; date?: number } } | undefined>;
@@ -262,7 +272,7 @@ export async function syncChessCom(db: TrainerDB, fetcher: SyncFetch, username: 
   }
 }
 
-async function finish(db: TrainerDB, report: SyncReport): Promise<SyncReport> {
+export async function finish(db: TrainerDB, report: SyncReport): Promise<SyncReport> {
   await setMeta(db, 'chesscom.lastSync', { at: report.at, status: report.status, added: report.added, detail: report.detail ?? null });
   return report;
 }

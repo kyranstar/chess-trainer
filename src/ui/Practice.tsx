@@ -118,7 +118,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
               <li>
                 <a href={href(currentRole() === 'local' ? 'progress/more/data' : 'account')} data-testid="practice-link-games">
                   <span className="concept-name">Practise from your own games</span>
-                  <span className="concept-meta">Link Chess.com and positions from your games are asked here</span>
+                  <span className="concept-meta">Link Chess.com or Lichess and positions from your games are asked here</span>
                 </a>
               </li>
             )}

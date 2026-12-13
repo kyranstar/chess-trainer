@@ -1,10 +1,14 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { useDb } from '../app/store';
-import { saveJournalEntry } from '../db/db';
+import { getMeta, saveJournalEntry } from '../db/db';
+import { linkedAccount } from '../games/site';
 import type { GameJournalEntry } from '../db/types';
 
 /** The game itself happens on the learner's own site; the app only frames it. */
 export function PlayBlock({ onFinished }: { onFinished: () => void }) {
+  const db = useDb();
+  const lichess = useLiveQuery(async () => linkedAccount(await getMeta<string>(db, 'chesscom.username'))?.site === 'lichess', [db]);
   return (
     <section className="concept" data-testid="play-block">
       <h1>Play one rapid game</h1>
@@ -15,7 +19,9 @@ export function PlayBlock({ onFinished }: { onFinished: () => void }) {
         <li>Come back here straight afterwards and write down what happened.</li>
       </ul>
       <div className="actions">
-        <a className="button" href="https://www.chess.com/" target="_blank" rel="noreferrer" data-testid="open-site">Open Chess.com</a>
+        {lichess
+          ? <a className="button" href="https://lichess.org/" target="_blank" rel="noreferrer" data-testid="open-site">Open Lichess</a>
+          : <a className="button" href="https://www.chess.com/" target="_blank" rel="noreferrer" data-testid="open-site">Open Chess.com</a>}
         <button className="primary" data-testid="game-finished" onClick={onFinished}>The game is finished</button>
       </div>
     </section>
@@ -26,6 +32,7 @@ type Draft = Pick<GameJournalEntry, 'color' | 'result' | 'url' | 'turningPoint' 
 
 export function ReflectBlock({ sessionId, onSaved }: { sessionId: string | null; onSaved: () => void }) {
   const db = useDb();
+  const site = useLiveQuery(async () => linkedAccount(await getMeta<string>(db, 'chesscom.username'))?.site ?? 'chess.com', [db]);
   const [d, setD] = useState<Draft>({ color: null, result: null, url: null, turningPoint: '', nextTime: '', ratingAfter: null });
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
@@ -35,7 +42,7 @@ export function ReflectBlock({ sessionId, onSaved }: { sessionId: string | null;
     if (d.url && !/^https:\/\//.test(d.url)) return setError('The game link should start with https://');
     if (saving.current) return; // a second tap must not log the game twice
     saving.current = true;
-    await saveJournalEntry(db, { ...d, url: d.url || null, sessionId, site: 'chess.com', timeClass: 'rapid', timeControl: '10+5', ts: Date.now() });
+    await saveJournalEntry(db, { ...d, url: d.url || null, sessionId, site: site ?? 'chess.com', timeClass: 'rapid', timeControl: '10+5', ts: Date.now() });
     onSaved();
   }
 

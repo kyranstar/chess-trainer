@@ -91,12 +91,12 @@ export function WhatIsSaved() {
       <section>
         <h2>In your account</h2>
         <p>If you sign in with Google, a copy of your progress is saved to your account, so another phone or computer picks up where this one left off. It is kept with Google Firebase, in a project run by Kyran, who made this app.</p>
-        <p>He can see your name, your Google address, whether Chess.com is linked, and how much you practise. The app never shows him what you played; as the owner of that project he could open the saved copy.</p>
+        <p>He can see your name, your Google address, whether games from Chess.com or Lichess are linked, and how much you practise. The app never shows him what you played; as the owner of that project he could open the saved copy.</p>
       </section>
       <section>
         <h2>What is counted</h2>
-        <p>For everyone, signed in or not, the app keeps one small record a day: that it was opened, how many positions were answered and lesson steps done, sessions started and finished, minutes, how far the tour got, whether it runs from the Home Screen or in a browser, the kind of device, whether a Chess.com name is linked, the app’s version, the first day this device was counted, and a short random code for this copy of the app.</p>
-        <p>Never positions, moves or games, and never your Chess.com name. Without an account the record is kept under a random id that Google’s sign-in service makes for this browser. If you sign in later, the earlier counts are joined to your account. Counts are deleted after a year.</p>
+        <p>For everyone, signed in or not, the app keeps one small record a day: that it was opened, how many positions were answered and lesson steps done, sessions started and finished, minutes, how far the tour got, whether it runs from the Home Screen or in a browser, the kind of device, whether a Chess.com or Lichess name is linked, the app’s version, the first day this device was counted, and a short random code for this copy of the app.</p>
+        <p>Never positions, moves or games, and never your Chess.com or Lichess name. Without an account the record is kept under a random id that Google’s sign-in service makes for this browser. If you sign in later, the earlier counts are joined to your account. Counts are deleted after a year.</p>
         <p>GitHub, which serves the app, and Google see your internet address, as any website does. Kyran does not.</p>
         {APPCHECK_SITE_KEY && (
           // Said only in a build where it is switched on (ADR-077).
@@ -105,8 +105,8 @@ export function WhatIsSaved() {
         <DeleteCounts />
       </section>
       <section>
-        <h2>Your Chess.com games</h2>
-        <p>If you give a Chess.com name, this device asks Chess.com for that player’s public games and ratings. At first it reads the last twelve months, up to about 500 games, and after that each new game. They are analysed here, on the device. If you are signed in they are part of the copy saved to your account.</p>
+        <h2>Your Chess.com or Lichess games</h2>
+        <p>If you give a Chess.com or Lichess name, this device asks that site for the player’s public games and ratings. At first it reads the last twelve months, up to about 500 games, and after that each new game. They are analysed here, on the device. If you are signed in they are part of the copy saved to your account.</p>
       </section>
       <section>
         <h2>Where the chess comes from</h2>

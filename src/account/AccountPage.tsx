@@ -15,6 +15,7 @@ import { useAccount } from './context';
 import { COPY_AT, COPY_ERROR } from './copy';
 import { KeepProgress, InstallCard } from './KeepProgress';
 import { LinkChessCom } from './Onboarding';
+import { linkedAccount, SITE_LABEL } from '../games/site';
 import { currentLook, LOOK_SETTING, type LookId } from '../ui/looks';
 import { SoundSwitch } from '../ui/SoundSwitch';
 import { LookPicker } from '../ui/LookPicker';
@@ -44,6 +45,7 @@ export function AccountPage() {
   const username = useLiveQuery(() => getMeta<string>(db, 'chesscom.username'), [db]);
   const copyAt = useLiveQuery(() => getMeta<number>(db, COPY_AT), [db]);
   const copyError = useLiveQuery(() => getMeta<string>(db, COPY_ERROR), [db]);
+  const linked = linkedAccount(username);
   const [changing, setChanging] = useState(false);
   const [look, setLook] = useState<LookId>(currentLook());
   if (!account) {
@@ -69,14 +71,14 @@ export function AccountPage() {
       <KeepProgress where="account" />
 
       <section className="card">
-        <h2>Chess.com</h2>
+        <h2>Your games</h2>
         {changing ? (
-          <LinkChessCom compact db={db} {...mine} onDone={() => setChanging(false)} skipLabel="Cancel" />
+          <LinkChessCom compact db={db} {...mine} site={linked?.site} onDone={() => setChanging(false)} skipLabel="Cancel" />
         ) : (
           <>
-            <p data-testid="account-chesscom">{username ? <>Linked to <strong>{username}</strong>.</> : 'Not linked.'}</p>
+            <p data-testid="account-chesscom">{linked ? <>Linked to <strong>{linked.name}</strong> on {SITE_LABEL[linked.site]}.</> : 'Not linked.'}</p>
             <div className="actions">
-              <button data-testid="chesscom-change" onClick={() => setChanging(true)}>{username ? 'Change' : 'Link Chess.com'}</button>
+              <button data-testid="chesscom-change" onClick={() => setChanging(true)}>{username ? 'Change' : 'Link your games'}</button>
               {username && <button data-testid="chesscom-unlink" onClick={() => void unlink()}>Unlink</button>}
             </div>
           </>

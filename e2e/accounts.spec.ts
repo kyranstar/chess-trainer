@@ -122,7 +122,7 @@ test('a new device: a movable board in two taps, the mate, a day, Chess.com skip
   expect(await overflowX(page)).toBeLessThanOrEqual(0);
   await page.getByTestId('tour-sign-in-later').click();
   await expect(step).toHaveAttribute('data-step', '4');
-  await expect(step).toContainText('Play on Chess.com?');
+  await expect(step).toContainText('Where do you play?');
   await page.getByTestId('chesscom-skip').click();
   await openApp(page, '#/today');
   await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/);
@@ -284,6 +284,33 @@ test('the tour links Chess.com for a guest', async ({ page }) => {
   await page.getByTestId('chesscom-confirm').click();
   await openApp(page, '#/account');
   await expect(page.getByTestId('account-chesscom')).toContainText('samplays');
+});
+
+test('the tour links a Lichess account for a guest (ADR-103)', async ({ page }) => {
+  await page.route('**/lichess.org/api/user/SamOnLichess', (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { username: 'SamOnLichess', profile: { realName: 'Sam P' }, perfs: { rapid: { rating: 1410, games: 12 }, blitz: { rating: 1350, games: 40 } } } }));
+  await page.route('**/lichess.org/api/user/nobody-here', (r) => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, json: { error: 'Not found' } }));
+  await page.route('**/lichess.org/api/games/user/**', (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, contentType: 'application/x-ndjson', body: '' }));
+  await fakeAccounts(page, SAM);
+  await page.goto('./');
+  await page.getByTestId('tour-try').click();
+  await playMove(page.getByTestId('tour-step'), 'e2e8');
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-played-rules').click();
+  await page.getByTestId('tour-continue').click();
+  await page.getByTestId('tour-sign-in-later').click();
+  await expect(page.getByTestId('tour-step')).toContainText('Where do you play?');
+  await expect(page.getByTestId('chesscom-skip')).toHaveText('I don’t play online');
+  await page.getByTestId('games-site-lichess').click();
+  await page.getByTestId('chesscom-input').fill('nobody-here');
+  await page.getByTestId('chesscom-check').click();
+  await expect(page.getByTestId('chesscom-error')).toContainText('No Lichess player is called “nobody-here”');
+  await page.getByTestId('chesscom-input').fill('https://lichess.org/@/SamOnLichess');
+  await page.getByTestId('chesscom-check').click();
+  await expect(page.getByTestId('chesscom-found')).toContainText('Sam P');
+  await expect(page.getByTestId('chesscom-found')).toContainText('Rapid 1410');
+  await page.getByTestId('chesscom-confirm').click();
+  await openApp(page, '#/account');
+  await expect(page.getByTestId('account-chesscom')).toContainText('Linked to SamOnLichess on Lichess.');
 });
 
 test('Skip leaves the tour from any of its screens, for good', async ({ page }) => {
@@ -480,7 +507,7 @@ test('Today shows a guest one next step from the first day: sign in, then Chess.
   // Put off: gone for the day, and Chess.com takes its place.
   await page.getByTestId('keep-later').click();
   await expect(page.getByTestId('keep-progress')).toHaveCount(0);
-  await expect(page.getByTestId('link-chesscom-step')).toContainText('Play on Chess.com?');
+  await expect(page.getByTestId('link-chesscom-step')).toContainText('Where do you play?');
   await page.reload();
   await expect(page.getByTestId('greeting')).toBeVisible();
   await expect(page.getByTestId('keep-progress')).toHaveCount(0);
@@ -518,7 +545,7 @@ test('signing in from the tour: the account opens, Chess.com is asked once in th
   await page.getByTestId('tour-sign-in').click();
   // The tour's last question, now with the account open behind it.
   const after = page.getByTestId('after-sign-in');
-  await expect(after).toContainText('Play on Chess.com?', { timeout: 30_000 });
+  await expect(after).toContainText('Where do you play?', { timeout: 30_000 });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct.fake')!).signedIn)).toBe(SAM);
   await page.getByTestId('chesscom-input').fill('samplays');
   await page.getByTestId('chesscom-check').click();
@@ -552,10 +579,10 @@ test('the Chess.com question after a sign-in from the tour survives a reload, ca
   await page.getByTestId('tour-continue').click();
   await page.getByTestId('tour-sign-in').click();
   const after = page.getByTestId('after-sign-in');
-  await expect(after).toContainText('Play on Chess.com?', { timeout: 30_000 });
+  await expect(after).toContainText('Where do you play?', { timeout: 30_000 });
   // On a phone the page is left for Google's and loaded again: the question is kept on the device, not in memory.
   await page.reload();
-  await expect(after).toContainText('Play on Chess.com?', { timeout: 30_000 });
+  await expect(after).toContainText('Where do you play?', { timeout: 30_000 });
   await page.getByTestId('chesscom-skip').click();
   await expect(page.getByTestId('greeting')).toContainText(/sam/i);
   await page.reload();
@@ -640,7 +667,7 @@ test('a sign-in from the tour that does not finish says so and leaves both ways 
   await expect(page.getByTestId('sign-in-error')).toBeVisible();
   await expect(page.getByTestId('tour-sign-in')).toBeEnabled();
   await page.getByTestId('tour-sign-in-later').click();
-  await expect(page.getByTestId('tour-step')).toContainText('Play on Chess.com?');
+  await expect(page.getByTestId('tour-step')).toContainText('Where do you play?');
   await page.getByTestId('chesscom-skip').click();
   await openApp(page, '#/today');
   // Put off in the tour, it is still the next step on Today.
@@ -1361,7 +1388,7 @@ test('What is saved has an address of its own, for someone who has never opened 
   await page.goto('./#/about');
   await expect(page.getByTestId('what-is-saved')).toContainText('What is counted');
   await expect(page.getByTestId('what-is-saved')).toContainText('how far the tour got');
-  await expect(page.getByTestId('what-is-saved')).toContainText('whether Chess.com is linked');
+  await expect(page.getByTestId('what-is-saved')).toContainText('whether games from Chess.com or Lichess are linked');
   await expect(page.getByTestId('what-is-saved')).toContainText('not affiliated with Chess.com or Lichess');
   await page.getByTestId('about-back').click();
   await expect(page.getByTestId('welcome')).toContainText('A daily count of use is kept');

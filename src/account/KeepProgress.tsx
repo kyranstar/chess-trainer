@@ -121,9 +121,9 @@ export function NextStep({ chesscom, newToChess }: { chesscom: boolean; newToChe
   if (!account.admin && !chesscom && !newToChess && !linkLater) {
     return (
       <div className="next-step" data-testid="link-chesscom-step">
-        <p><strong>Play on Chess.com?</strong> Positions from your own games are added to practice.</p>
+        <p><strong>Where do you play?</strong> Positions from your own games on Chess.com or Lichess are added to practice.</p>
         <div className="next-step-actions">
-          <a className="button" data-testid="link-chesscom-go" href={href('account')}>Link Chess.com</a>
+          <a className="button" data-testid="link-chesscom-go" href={href('account')}>Link your games</a>
           <button className="link quiet" data-testid="link-chesscom-later" onClick={() => { putAway(CHESSCOM_LATER_KEY); setLinkLater(true); }}>Not now</button>
         </div>
       </div>

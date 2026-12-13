@@ -9,6 +9,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { backupFileName, exportBackup, serializeBackup } from '../db/backup';
 import { openDb, setMeta, type TrainerDB } from '../db/db';
 import { CHESSCOM_API } from '../games/chesscom';
+import { LICHESS, lichessName } from '../games/lichess';
+import { type GamesSite, SITE_LABEL, storedName } from '../games/site';
 import { accountDbName, dbKey, LEGACY_DB, LEGACY_OWNER_KEY } from './device';
 import type { AccountService } from './types';
 
@@ -158,8 +160,22 @@ async function lookUp(name: string): Promise<Player | 'none'> {
   return { username: p.username ?? chesscomName(name), name: p.name ?? null, avatar: p.avatar ?? null, ratings };
 }
 
-/** Find a Chess.com account and confirm it by its name and ratings. Used on first open and on the Account page. */
-export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = false, heading = 'Your Chess.com account', lede = 'Practice is built from your own games.' }: {
+/** The same for a Lichess account (ADR-103): one request, which carries the ratings too. Lichess has no pictures. */
+async function lookUpLichess(name: string): Promise<Player | 'none'> {
+  const res = await fetch(`${LICHESS}/api/user/${encodeURIComponent(lichessName(name))}`, { headers: { Accept: 'application/json' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15_000) });
+  if (res.status === 404) return 'none';
+  if (!res.ok) throw new Error(`Lichess answered ${res.status}. Try again in a minute.`);
+  const p = (await res.json()) as { username?: string; disabled?: boolean; profile?: { realName?: string; firstName?: string; lastName?: string }; perfs?: Record<string, { rating?: number; games?: number } | undefined> };
+  if (p.disabled || !p.username) return 'none';
+  const real = p.profile?.realName ?? ([p.profile?.firstName, p.profile?.lastName].filter(Boolean).join(' ') || null);
+  const ratings = ([['Rapid', 'rapid'], ['Blitz', 'blitz'], ['Classical', 'classical']] as const)
+    .map(([label, key]) => ({ label, value: (p.perfs?.[key]?.games ?? 0) > 0 ? p.perfs?.[key]?.rating : undefined }))
+    .filter((r): r is { label: 'Rapid' | 'Blitz' | 'Classical'; value: number } => typeof r.value === 'number');
+  return { username: p.username, name: real, avatar: null, ratings };
+}
+
+/** Find a Chess.com or Lichess account and confirm it by its name and ratings. Used on first open and on the Account page. */
+export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = false, heading = 'Your games', lede = 'Practice is built from your own games.', site: firstSite = 'chess.com' }: {
   db: TrainerDB;
   /** The account whose profile also notes the link; a guest has none. */
   service?: AccountService; uid?: string;
@@ -167,7 +183,10 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
   /** Inside the Account page: no heading of its own. */
   compact?: boolean;
   heading?: string; lede?: string;
+  /** The site chosen when the screen opens: the one already linked, if any. */
+  site?: GamesSite;
 }) {
+  const [site, setSite] = useState<GamesSite>(firstSite);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -180,20 +199,20 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
     setBusy(true);
     setError(null);
     try {
-      const p = await lookUp(name);
-      if (p === 'none') setError(`No Chess.com player is called “${chesscomName(name)}”.`);
+      const p = await (site === 'lichess' ? lookUpLichess : lookUp)(name);
+      if (p === 'none') setError(`No ${SITE_LABEL[site]} player is called “${site === 'lichess' ? lichessName(name) : chesscomName(name)}”.`);
       else setFound(p);
     } catch (e) {
       // No answer in time, or no connection: said in one plain sentence, not in the browser's own words.
       const silent = e instanceof TypeError || ['AbortError', 'TimeoutError'].includes((e as { name?: string }).name ?? '');
-      setError(silent ? 'Chess.com could not be reached. Check the connection and try again.' : (e as Error).message);
+      setError(silent ? `${SITE_LABEL[site]} could not be reached. Check the connection and try again.` : (e as Error).message);
     } finally {
       setBusy(false);
     }
   }
   async function confirm(p: Player) {
-    await setMeta(db, 'chesscom.username', p.username);
-    // The profile notes that Chess.com is linked, not the name (ADR-066): the name stays in the person's own data.
+    await setMeta(db, 'chesscom.username', storedName(site, p.username));
+    // The profile notes that games are linked, not the name or the site (ADR-066): those stay in the person's own data.
     if (service && uid) void service.saveProfile(uid, { chesscom: 'linked' }).catch(() => {});
     onDone();
   }
@@ -207,7 +226,7 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
             {found.avatar ? <img src={found.avatar} alt="" width={56} height={56} referrerPolicy="no-referrer" /> : <span className="player-initial" aria-hidden>{(found.name ?? found.username)[0]!.toUpperCase()}</span>}
             <div>
               <p className="player-name">{found.name ?? found.username}</p>
-              <p className="muted small">{found.username}</p>
+              <p className="muted small">{found.username} on {SITE_LABEL[site]}</p>
               {found.ratings.length > 0 && <p className="player-ratings">{found.ratings.map((r) => <span key={r.label}>{r.label} <strong>{r.value}</strong></span>)}</p>}
             </div>
           </div>
@@ -218,8 +237,13 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
         </>
       ) : (
         <form className="actions stack" onSubmit={(e) => { e.preventDefault(); void check(); }}>
+          <div className="site-choice" role="group" aria-label="Where you play" data-testid="games-site">
+            {(['chess.com', 'lichess'] as const).map((s) => (
+              <button key={s} type="button" aria-pressed={site === s} data-testid={`games-site-${s === 'lichess' ? 'lichess' : 'chesscom'}`} onClick={() => { setSite(s); setError(null); }}>{SITE_LABEL[s]}</button>
+            ))}
+          </div>
           <label className="field">
-            <span>Chess.com username</span>
+            <span>{SITE_LABEL[site]} username</span>
             <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={name} data-testid="chesscom-input" onChange={(e) => setName(e.target.value)} />
           </label>
           {error && <p className="note is-error" role="alert" data-testid="chesscom-error">{error}</p>}

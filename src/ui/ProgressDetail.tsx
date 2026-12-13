@@ -12,7 +12,7 @@ import {
   rateOfMarks, rollingErrors, senseMarks, timelineOf,
 } from '../progress/series';
 import { BarList, BlockChart, CELL_TEXT, ConceptGrid, DayBars, GameSquares, Legend, LineChart, MarkStrip, RangeRows, shortDate } from './charts';
-import { useLiveRatings } from './Games';
+import { siteOf, useLiveRatings } from './Games';
 import { cellLegend, colourWord, earlyView, GameRowLink, markerIn, pctText, per100, rangeText, ratingPoints, RESULT_WORD, SENSE_TEXT, signed, squaresOf, useProgress } from './Progress';
 import { ConceptTable, CoverageLine, OwnMoveDetails } from './ProgressMore';
 
@@ -135,8 +135,8 @@ function RatingDetail({ frame, setFrame, rows, tIdx }: FrameProps & { rows: Game
   return (
     <Detail testid="detail-rating" title="Rapid rating" {...{ frame, setFrame }}
       value={last ? <strong>{live?.rapid?.rating ?? last.y}</strong> : undefined}
-      sub={first && last ? `${signed(last.y - first.y)} over the last ${pts.length} games${live?.rapid ? ` · Chess.com now ${live.rapid.rating}` : ''}` : null}
-      about="Your Chess.com rapid rating after each rated rapid game."
+      sub={first && last ? `${signed(last.y - first.y)} over the last ${pts.length} games${live?.rapid ? ` · ${siteOf(live)} now ${live.rapid.rating}` : ''}` : null}
+      about={`Your ${siteOf(live)} rapid rating after each rated rapid game.`}
       links={<a href={href('progress/more/games')}>Blitz, daily and all time controls</a>}>
       {pts.length > 1 ? <LineChart interactive points={pts} xMin={first!.x} xMax={last!.x} format={(y) => String(Math.round(y))} xLabel="games" vline={tIdx !== null ? { x: tIdx, label: 'Training' } : null} title={`Rapid rating over the last ${pts.length} rated games, from ${first!.y} to ${last!.y}.`} height={150} /> : <Empty text="Not enough rated rapid games for a line yet." />}
     </Detail>
@@ -358,7 +358,7 @@ export function GameBreakdown({ gameId, learner }: { gameId: string; learner: Le
           })}
         </ul>
       )}
-      {g.url && <a href={g.url} target="_blank" rel="noreferrer">Open the game on Chess.com</a>}
+      {g.url && <a href={g.url} target="_blank" rel="noreferrer">Open the game on {g.source === 'lichess' ? 'Lichess' : 'Chess.com'}</a>}
     </div>
   );
 }

@@ -273,7 +273,7 @@ function Accounts({ service, children }: { service: AccountService; children: Re
             : !account.guest && askChesscom ? (
               <div className="page onboard tour" data-testid="after-sign-in">
                 <div className="tour-body">
-                  <LinkChessCom db={opened.db} service={service} uid={account.uid} onDone={asked} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Positions from your games are added to practice." />
+                  <LinkChessCom db={opened.db} service={service} uid={account.uid} onDone={asked} skipLabel="I don’t play online" heading="Where do you play?" lede="Positions from your games are added to practice." />
                 </div>
               </div>
             ) : children}

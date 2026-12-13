@@ -159,7 +159,7 @@ export function AdminPage() {
                 {(Object.keys(PLATFORM_NAME) as (keyof typeof PLATFORM_NAME)[]).filter((k) => view.splits.platform[k] > 0).map((k) => (
                   <p className="usage-row" key={k}><span>{PLATFORM_NAME[k]}</span><strong>{share(view.splits.platform[k], view.splits.people)}</strong></p>
                 ))}
-                <h3>Chess.com</h3>
+                <h3>Games linked</h3>
                 <p className="usage-row"><span>Linked</span><strong>{share(view.splits.chesscom[0], view.splits.people)}</strong></p>
                 <h3>App version</h3>
                 {view.splits.versions.map(([v, n]) => <p className="usage-row" key={v}><span>{v}</span><strong>{share(n, view.splits.people)}</strong></p>)}
@@ -180,7 +180,7 @@ export function AdminPage() {
                       <p className="small" data-testid="account-facts">
                         {r.daysActive > 0 ? `${r.daysActive} ${r.daysActive === 1 ? 'day' : 'days'}, ${r.answers} positions` : 'No day counted yet'}
                         {' · '}first {dayLabel(r.firstSeen)}, last {r.lastSeen >= today ? 'today' : dayLabel(r.lastSeen)}
-                        {' · '}{r.chesscom ? 'Chess.com linked' : 'no Chess.com'}
+                        {' · '}{r.chesscom ? 'games linked' : 'no games linked'}
                       </p>
                     </div>
                     {!r.self && (r.blocked
@@ -214,7 +214,7 @@ export function AdminPage() {
           </section>
 
           <p className="admin-foot" data-testid="admin-foot">
-            Counted per person per day: that the app was opened, positions answered, lesson steps, sessions, minutes, Home Screen app or browser, kind of device, whether Chess.com is linked, app version. Never positions, moves or games. <a href={href('about')}>What is saved</a>
+            Counted per person per day: that the app was opened, positions answered, lesson steps, sessions, minutes, Home Screen app or browser, kind of device, whether games are linked, app version. Never positions, moves or games. <a href={href('about')}>What is saved</a>
           </p>
         </>
       )}

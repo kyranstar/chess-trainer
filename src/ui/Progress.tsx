@@ -186,7 +186,7 @@ function GamesRow({ linked }: { linked: boolean }) {
   return (
     <a className="pcard" href={href('account')} data-testid="progress-link-games">
       <span className="pcard-head"><span className="pcard-title">Your games</span><span className="chev" aria-hidden>›</span></span>
-      <span className="pcard-empty">Link Chess.com to see how you play in your own games.</span>
+      <span className="pcard-empty">Link Chess.com or Lichess to see how you play in your own games.</span>
     </a>
   );
 }

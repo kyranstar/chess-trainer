@@ -9,6 +9,7 @@ import { getMeta, recordAttempt, setMeta } from '../db/db';
 import type { Attempt, AttemptContext } from '../db/types';
 import { runSyncRound, useSyncState } from '../app/useAutoSync';
 import type { RatingSnapshot } from '../games/chesscom';
+import { type GamesSite, linkedAccount, SITE_LABEL, storedName } from '../games/site';
 import { clockPressure, CLOCK_MIN_DECISIONS, type DrillPosition, drillPositions, earlyBlunderGames, type EventRef, gameCoverage, majorErrors, missedOpportunities, ratingSeries, UNDECIDED_BELOW } from '../games/metrics';
 import type { GameRecord, TimeClass } from '../games/types';
 import { formatPct, PROVISIONAL_N } from '../metrics/metrics';
@@ -64,7 +65,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
     return (
       <section className="card" data-testid="card-ratings">
         <h2>Game ratings</h2>
-        <p className="definition-small">No games yet. Link Chess.com on the Account page.</p>
+        <p className="definition-small">No games yet. Link Chess.com or Lichess on the Account page.</p>
       </section>
     );
   }
@@ -107,7 +108,7 @@ export function GameCards({ sinceDate, periodLabel, period }: { sinceDate: strin
         </table>
         {live && (
           <p data-testid="live-ratings">
-            Chess.com now: {([['rapid', 'Rapid'], ['blitz', 'Blitz'], ['daily', 'Daily'], ['bullet', 'Bullet']] as const).filter(([k]) => live[k]).map(([k, label]) => `${label} ${live[k]!.rating}`).join(', ')} (checked {new Date(live.checkedAt).toLocaleString()}).
+            {siteOf(live)} now: {([['rapid', 'Rapid'], ['blitz', 'Blitz'], ['daily', 'Daily'], ['bullet', 'Bullet']] as const).filter(([k]) => live[k]).map(([k, label]) => `${label} ${live[k]!.rating}`).join(', ')} (checked {new Date(live.checkedAt).toLocaleString()}).
           </p>
         )}
         <p className="definition-small">Your rating after each game, by time control.</p>
@@ -332,7 +333,7 @@ export function GameEventView({ gameId, ply, ask = false }: { gameId: string; pl
       </div>
       <details className="more">
         <summary>About this analysis</summary>
-        <p className="muted small">{game.url ? 'A game fetched from Chess.com' : 'An imported game'}, analysed on this device: {game.analysisKey}.</p>
+        <p className="muted small">{game.url ? `A game fetched from ${game.source === 'lichess' ? 'Lichess' : 'Chess.com'}` : 'An imported game'}, analysed on this device: {game.analysisKey}.</p>
       </details>
     </div>
   );
@@ -508,19 +509,20 @@ export function OwnGameRun({ learner, onFinished }: { learner: Learner; onFinish
   );
 }
 
-const SYNC_TEXT: Record<string, string> = {
-  ok: 'up to date',
-  offline: 'could not reach Chess.com (offline)',
-  'rate-limited': 'Chess.com asked us to slow down',
-  'not-found': 'Chess.com does not know this username',
-  error: 'Chess.com returned an error',
+const SYNC_TEXT: Record<string, (site: string) => string> = {
+  ok: () => 'up to date',
+  offline: (site) => `could not reach ${site} (offline)`,
+  'rate-limited': (site) => `${site} asked us to slow down`,
+  'not-found': (site) => `${site} does not know this username`,
+  error: (site) => `${site} returned an error`,
 };
 
-/** Automatic import from Chess.com. Shown under "Your data". */
+/** Automatic import from Chess.com or Lichess (ADR-103). Shown under "Your data". */
 export function GamesImport() {
   const db = useDb();
   const games = useGames();
   const sync = useSyncState();
+  const [site, setSite] = useState<GamesSite>('chess.com');
   const [username, setUsername] = useState('');
   const [saved, setSaved] = useState('');
   const [lastSync, setLastSync] = useState<{ at: number; status: string; added: number } | null>(null);
@@ -529,51 +531,63 @@ export function GamesImport() {
 
   useEffect(() => {
     void getMeta<string>(db, 'chesscom.username').then((u) => {
-      const name = u ?? '';
-      if (!typed.current) setUsername(name);
-      setSaved(name);
+      const linked = linkedAccount(u);
+      if (!typed.current) {
+        setUsername(linked?.name ?? '');
+        if (linked) setSite(linked.site);
+      }
+      setSaved(linked ? storedName(linked.site, linked.name) : '');
     });
   }, [db]);
   useEffect(() => {
     void getMeta<{ at: number; status: string; added: number }>(db, 'chesscom.lastSync').then((l) => setLastSync(l ?? null));
   }, [db, sync.last, sync.syncing]);
 
+  const wanted = username.trim() ? storedName(site, username) : '';
+  const savedSite = SITE_LABEL[linkedAccount(saved)?.site ?? site];
   async function saveUsername() {
-    const name = username.trim();
-    await setMeta(db, 'chesscom.username', name);
-    setSaved(name);
-    if (name) void runSyncRound(db, true);
+    await setMeta(db, 'chesscom.username', wanted);
+    setSaved(wanted);
+    if (wanted) void runSyncRound(db, true);
   }
   const analysed = games?.filter((g) => g.analysis).length ?? 0;
   return (
     <section className="card" data-testid="card-games-import" data-sync={sync.syncing ? 'syncing' : (lastSync?.status ?? 'never')} data-analysing={sync.analysing ? 'yes' : 'no'}>
       <h2>Your games</h2>
       <p data-testid="games-count">{games?.length ?? 0} games on this device, {analysed} analysed.</p>
+      <div className="site-choice" role="group" aria-label="Where you play" data-testid="games-site">
+        {(['chess.com', 'lichess'] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={site === s} data-testid={`games-site-${s === 'lichess' ? 'lichess' : 'chesscom'}`} onClick={() => { typed.current = true; setSite(s); }}>{SITE_LABEL[s]}</button>
+        ))}
+      </div>
       <label className="field">
-        <span>Chess.com username</span>
+        <span>{SITE_LABEL[site]} username</span>
         <input type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username} data-testid="chesscom-username" onChange={(e) => { typed.current = true; setUsername(e.target.value); }} />
       </label>
       <div className="actions">
-        {username.trim() !== saved && <button className="primary" data-testid="save-username" onClick={() => void saveUsername()}>{username.trim() ? 'Save and fetch my games' : 'Stop fetching'}</button>}
-        {saved && username.trim() === saved && <button data-testid="sync-now" disabled={sync.syncing} onClick={() => void runSyncRound(db, true)}>Check Chess.com now</button>}
+        {wanted !== saved && <button className="primary" data-testid="save-username" onClick={() => void saveUsername()}>{wanted ? 'Save and fetch my games' : 'Stop fetching'}</button>}
+        {saved && wanted === saved && <button data-testid="sync-now" disabled={sync.syncing} onClick={() => void runSyncRound(db, true)}>Check {savedSite} now</button>}
       </div>
       <p className="definition-small" data-testid="sync-status" role="status">
         {!saved
-          ? 'Your ratings and games are fetched from Chess.com and analysed on this device.'
+          ? 'Your ratings and games are fetched from Chess.com or Lichess and analysed on this device.'
           : sync.syncing
-            ? 'Checking Chess.com'
+            ? `Checking ${savedSite}`
             : lastSync
-              ? `Last checked ${new Date(lastSync.at).toLocaleString()}: ${SYNC_TEXT[lastSync.status] ?? lastSync.status}${lastSync.added ? `, ${lastSync.added} new game${lastSync.added === 1 ? '' : 's'}` : ''}.`
+              ? `Last checked ${new Date(lastSync.at).toLocaleString()}: ${SYNC_TEXT[lastSync.status]?.(savedSite) ?? lastSync.status}${lastSync.added ? `, ${lastSync.added} new game${lastSync.added === 1 ? '' : 's'}` : ''}.`
               : 'Not checked yet.'}
         {sync.analysing ? ` Analysing games on this device: ${sync.analysing.done} of ${sync.analysing.total} done.` : ''}
         {sync.engineError ? ` The in-app engine could not start (${sync.engineError}).` : ''}
       </p>
-      <p className="definition-small">Changing the username removes the games fetched for the previous one.</p>
+      <p className="definition-small">Changing the account removes the games fetched for the previous one.</p>
     </section>
   );
 }
 
-/** Current ratings as Chess.com reports them, when the automatic check has run. */
+/** "Chess.com" or "Lichess": where the current ratings were read. */
+export const siteOf = (r: RatingSnapshot | null): string => (r?.site === 'lichess' ? 'Lichess' : 'Chess.com');
+
+/** Current ratings as the linked site reports them, when the automatic check has run. */
 export function useLiveRatings(): RatingSnapshot | null {
   const db = useDb();
   const sync = useSyncState();

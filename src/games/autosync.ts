@@ -7,25 +7,30 @@ import { getMeta, type TrainerDB } from '../db/db';
 import type { GameRecord } from './types';
 import { analyseGame, ANALYSIS_VERSION, analysisKeyFor, type Evaluator, RULES } from './analyse';
 import { type SyncFetch, type SyncReport, syncChessCom } from './chesscom';
+import { browserTextFetch, syncLichess, type TextFetch } from './lichess';
+import { linkedAccount } from './site';
 
 export const SYNC_EVERY_MS = 3 * 60 * 60 * 1000;
 /** After a "too many requests" answer, automatic refreshes wait this long. */
 export const RATE_LIMIT_WAIT_MS = 60 * 60 * 1000;
-/** The Chess.com account linked on this device; empty when none (the published build no longer carries a default, ADR-063). */
+/**
+ * The account linked on this device as stored: a Chess.com name, or `lichess:<name>` (ADR-103);
+ * empty when none (the published build no longer carries a default, ADR-063).
+ */
 export async function getUsername(db: TrainerDB): Promise<string> {
   const stored = await getMeta<string>(db, 'chesscom.username');
   return (stored ?? '').trim();
 }
 
 /** Runs a sync if a username is set and the last successful one is old enough. */
-export async function syncIfDue(db: TrainerDB, fetcher: SyncFetch, now: number = Date.now(), force = false): Promise<SyncReport | null> {
-  const username = await getUsername(db);
-  if (!username) return null;
+export async function syncIfDue(db: TrainerDB, fetcher: SyncFetch, now: number = Date.now(), force = false, textFetcher: TextFetch = browserTextFetch): Promise<SyncReport | null> {
+  const account = linkedAccount(await getUsername(db));
+  if (!account) return null;
   const last = await getMeta<{ at: number; status: string }>(db, 'chesscom.lastSync');
   if (!force && last?.status === 'ok' && now - last.at < SYNC_EVERY_MS) return null;
-  // Chess.com asked us to slow down: do not ask again on every launch.
+  // The site asked us to slow down: do not ask again on every launch.
   if (!force && last?.status === 'rate-limited' && now - last.at < RATE_LIMIT_WAIT_MS) return null;
-  return syncChessCom(db, fetcher, username, now);
+  return account.site === 'lichess' ? syncLichess(db, textFetcher, account.name, now) : syncChessCom(db, fetcher, account.name, now);
 }
 
 export interface AnalyseProgress {

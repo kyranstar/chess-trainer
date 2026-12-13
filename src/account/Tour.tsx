@@ -263,7 +263,7 @@ export function Tour({ db, service, onDone, fromQuestion = false }: { db: Traine
             </div>
           </>
         )}
-        {step === 4 && asked && <LinkChessCom db={db} onDone={finish} skipLabel="I don’t play on Chess.com" heading="Play on Chess.com?" lede="Positions from your games are added to practice." />}
+        {step === 4 && asked && <LinkChessCom db={db} onDone={finish} skipLabel="I don’t play online" heading="Where do you play?" lede="Positions from your games are added to practice." />}
       </div>
     </div>
   );
