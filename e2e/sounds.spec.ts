@@ -42,6 +42,8 @@ test('moves and answers have sounds, and the switch turns them off', async ({ pa
   const sw = page.getByTestId('sound-switch').getByRole('switch');
   await expect(sw).toBeChecked();
   await sw.uncheck();
+  // Only the address's hash changes, so the page (and what it heard) stays: start the count again.
+  await page.evaluate(() => { (window as unknown as { __heard: number[] }).__heard = []; });
   await openApp(page, LINK);
   await playMove(page.getByTestId('try-page'), 'f2g1');
   await expect(solver).toHaveAttribute('data-ply', '3');
