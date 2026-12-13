@@ -110,7 +110,7 @@ After ADR-089 to ADR-095. Three faults fixed first (ADR-096). The ideas, best fi
 7. Move, capture and solve sounds made on the device, with a switch.
 8. The trapped piece as the next topic lesson (owner): his weakest theme, 5 of 19.
 9. On review, ask what is lost rather than safe or not (owner): 29 of 57 on a two-way question.
-Smaller: touch targets under 44 px (the flip button, the lesson bar), a second time zone for the unit tests on GitHub, the flaky `accounts.spec` hidden by a retry.
+Smaller: touch targets under 44 px (the flip button, the lesson bar) and a second time zone for the unit tests on GitHub, both BUILT (ADR-100); the flaky `accounts.spec` hidden by a retry.
 
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

@@ -990,3 +990,12 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Tests.** `src/share/findText.test.ts` (2). `e2e/find-the-move.spec.ts`: a new device misses once, finds two moves, shows the last, and the share sheet gets "🟨🟩⬛" and the same link; "Continue" still goes on to the tour.
 - **Measure.** None without counting arrivals (owner's). The browser test is the check.
 
+## ADR-100 A 44 px tap on the small buttons, and the unit tests in a second time zone — accepted 2026-12-13
+
+- **Context.** Smaller items of the second six-role review (accessibility and engineering roles). The run bar's buttons are drawn 2.4rem (38 px) high and the flip 2rem wide, the board's own "Flip" and a lesson's "Leave" 2.2rem (35 px), the phone's way back 2rem wide: under the 44 px of WCAG 2.5.5 and Apple's guidelines. And the unit tests ran on GitHub in New York time only, so a test that took the local day for the UTC one could pass there and be wrong elsewhere.
+- **Decision.**
+  - The buttons keep their look and their place: a transparent `::after` 44 px across, centred on each (`.run-side button`, `.flip`, `.lesson-bar button`), takes the tap. The phone's way back is 44 px square, its extra size taken back by negative margins so the bar keeps its height and the board its room.
+  - `.github/workflows/check.yml` runs the unit tests a second time with `TZ=Pacific/Auckland` (UTC+13 in December). Run that way first, three tests in `src/account/usage.test.ts` failed: they took noon UTC's UTC day as the device's day, which in Auckland is the next day. The test now takes the local day, as the code does; the code was right.
+- **Alternatives.** Growing the buttons (the run bar would take 6 px from the board on a phone); leaving them (WCAG 2.5.8's 24 px minimum is met); a matrix of many time zones (one ahead of UTC and the usual behind it cover both sides of the date line's mistakes).
+- **Tests.** `e2e/tap-size.spec.ts`: points 21 px left, right, above and below the centre of the flip in the run bar, the phone's way back and a lesson's "Leave" land on them, and the board still fits the screen.
+

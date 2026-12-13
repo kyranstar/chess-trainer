@@ -32,6 +32,11 @@ jobs:
       - run: npm test
         env:
           TZ: America/New_York
+      # A second time zone, a day ahead of UTC for part of the day, so a test that takes the local day for the UTC one fails here (ADR-100).
+      - name: npm test (Pacific/Auckland)
+        run: npm test
+        env:
+          TZ: Pacific/Auckland
       - run: npx vite build
 
   e2e:

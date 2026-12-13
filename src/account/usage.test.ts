@@ -94,7 +94,8 @@ describe('the rows a device sends', () => {
   afterEach(async () => {
     for (const n of names.splice(0)) await deleteDb(n);
   });
-  const TODAY = dayNumOf(NOON, 0);
+  // Local day of NOON, as the device counts it (UTC+13 is already the next day).
+  const TODAY = dayNumOf(NOON);
   const draft = (id: string, ts: number, over: Partial<AttemptDraft> = {}): AttemptDraft => ({
     sessionId: null, context: 'practice', exerciseId: `lichess:${id}`, exerciseKind: 'puzzle', contentVersion: 'lichess-core@1',
     conceptId: 'tactics.double-attack', themes: [], rating: 1000, ts, elapsedMs: 1, firstMove: 'e2e4',
