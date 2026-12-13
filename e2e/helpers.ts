@@ -146,3 +146,85 @@ export async function storedAttempts(page: Page): Promise<{ exerciseId: string; 
     };
   }));
 }
+
+/**
+ * Plays the day's play-out (ADR-086) or opening run (ADR-087) on screen through to its Next button,
+ * with the first legal move in each position: a stop is answered with one more move, then Next.
+ * The other side's moves are the app's own. Returns how the run ended (the section's data-phase).
+ */
+export async function playThrough(page: Page, kind: 'playout' | 'opening-run'): Promise<string> {
+  const run = page.getByTestId(kind);
+  const prefix = kind === 'playout' ? 'playout' : 'orun';
+  const next = page.getByTestId(`${prefix}-next`);
+  const retry = page.getByTestId(`${prefix}-try`);
+  const board = run.locator('.board').first();
+  await expect(run).toBeVisible();
+  for (let i = 0; i < 40; i++) {
+    if (await next.isVisible()) {
+      const phase = (await run.getAttribute('data-phase'))!;
+      await expect(next).toBeEnabled({ timeout: 10_000 });
+      await next.click();
+      return phase;
+    }
+    if (await retry.isVisible()) {
+      await expect(retry).toBeEnabled({ timeout: 10_000 });
+      await retry.click();
+      await expect(retry).toBeHidden();
+      continue;
+    }
+    if ((await board.getAttribute('data-movable')) !== 'none') {
+      const fen = (await board.getAttribute('data-fen'))!;
+      const move = movesIn(fen)[0]!;
+      await playMove(page, move.uci);
+      // Wait for the move to be taken (the position changes, or the run stops on it) before looking again.
+      await expect(board).not.toHaveAttribute('data-fen', fen, { timeout: 10_000 }).catch(() => undefined);
+    }
+    await page.waitForTimeout(400);
+  }
+  throw new Error(`${kind} did not reach its Next button`);
+}
+
+/** The kinds of turn the day's practice can put on screen, each by its test id, waiting for an answer. */
+export const PRACTICE_TURN = '[data-testid=puzzle][data-phase=solving],[data-testid=sense-drill][data-phase=ask],[data-testid=own-drill][data-done=false],[data-testid=own-move][data-phase=move],[data-testid=playout][data-phase=play],[data-testid=opening-run][data-phase=play]';
+
+/**
+ * Answers the day's practice turn by turn until a turn of kind `want` is on screen (left unanswered),
+ * or `max` turns have gone. Puzzles are solved, questions of sense answered "no", missed moves played,
+ * his own move given the first legal move, play-outs and opening runs played through.
+ * Returns the kinds seen, in order, the last being `want` if it came.
+ */
+export async function practiceUntil(page: Page, want: string, max = 10): Promise<string[]> {
+  const turn = page.locator(PRACTICE_TURN).first();
+  const seen: string[] = [];
+  for (let i = 0; i < max; i++) {
+    await expect(turn).toBeVisible({ timeout: 30_000 });
+    const kind = (await turn.getAttribute('data-testid'))!;
+    seen.push(kind);
+    if (kind === want) return seen;
+    if (kind === 'puzzle') {
+      await solvePuzzle(page);
+      await page.getByTestId('next').click();
+    } else if (kind === 'sense-drill') {
+      await page.getByTestId('sense-no').click();
+      await expect(page.getByTestId('sense-verdict')).toBeVisible();
+      await page.getByTestId('sense-next').click();
+    } else if (kind === 'own-drill') {
+      const drill = page.getByTestId('own-drill');
+      await playMove(page, (await drill.getAttribute('data-expected'))!);
+      await expect(drill).toHaveAttribute('data-done', 'true');
+      await page.getByTestId('own-next').click();
+    } else if (kind === 'own-move') {
+      const own = page.getByTestId('own-move');
+      await playMove(page, movesIn((await own.getAttribute('data-fen'))!)[0]!.uci);
+      const noReply = page.getByTestId('own-move-no-reply');
+      await expect(async () => {
+        if (await noReply.isVisible()) await noReply.click();
+        await expect(own).toHaveAttribute('data-phase', 'done', { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await page.getByTestId('own-move-next').click();
+    } else {
+      await playThrough(page, kind as 'playout' | 'opening-run');
+    }
+  }
+  return seen;
+}

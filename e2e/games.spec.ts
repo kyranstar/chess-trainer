@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { movesIn, openApp, playMove, solvePuzzle } from './helpers';
+import { movesIn, openApp, playMove, practiceUntil, PRACTICE_TURN, solvePuzzle } from './helpers';
 
 const archive = JSON.parse(readFileSync('src/games/fixtures/chesscom-archive.fixture.json', 'utf8'));
 const API = 'https://api.chess.com/pub/player/fixture_learner';
@@ -366,25 +366,10 @@ test('the day\'s practice asks a move missed in a game as one of its own-game tu
     }).toPass({ timeout: 20_000 });
   }
   await expect(run).toHaveAttribute('data-block', 'apply');
-  // The lesson's positions come first (ADR-084). Then the turns from his own games go four by four:
-  // his move (none in these games, so a question of sense), a move he missed, his move, a question
-  // of sense. A puzzle on the topic stands between them.
-  const holder = page.locator('[data-testid=puzzle][data-phase=solving],[data-testid=sense-drill][data-phase=ask],[data-testid=own-drill][data-done=false]');
-  const seen: string[] = [];
-  for (let turn = 0; turn < 8; turn++) {
-    await expect(holder).toBeVisible();
-    const kind = (await holder.getAttribute('data-testid'))!;
-    seen.push(kind);
-    if (kind === 'own-drill') break;
-    if (kind === 'puzzle') {
-      await solvePuzzle(page);
-      await page.getByTestId('next').click();
-    } else {
-      await page.getByTestId('sense-no').click();
-      await expect(page.getByTestId('sense-verdict')).toBeVisible();
-      await page.getByTestId('sense-next').click();
-    }
-  }
+  // The lesson's positions come first (ADR-084). Then the turns from his own games: since ADR-086 the
+  // first of them is the day's play-out when his games give one; the opening run (ADR-087) needs four
+  // games in one line, more than these six hold. A puzzle on the topic stands between them.
+  const seen = await practiceUntil(page, 'own-drill', 10);
   // A position already asked in another exercise is not asked again as a missed move (see
   // src/schedule/position.ts). These games hold one missed move: if the question of sense
   // before it happened to be about that very position, the slot falls to another question.
@@ -411,12 +396,14 @@ test('the day\'s practice asks a move missed in a game as one of its own-game tu
     expect(seen).not.toContain('own-drill');
     return;
   }
-  expect(seen).toEqual(['puzzle', 'puzzle', 'puzzle', 'sense-drill', 'puzzle', 'own-drill']);
+  expect(seen.slice(0, 3)).toEqual(['puzzle', 'puzzle', 'puzzle']);
+  expect(seen).not.toContain('opening-run');
+  expect(seen[seen.length - 1]).toBe('own-drill');
   const drill = page.getByTestId('own-drill');
   await playMove(page, (await drill.getAttribute('data-expected'))!);
   await expect(drill).toHaveAttribute('data-done', 'true');
   await page.getByTestId('own-next').click();
-  await expect(holder).toBeVisible();
+  await expect(page.locator(PRACTICE_TURN).first()).toBeVisible();
   // Asked as new, in the day's practice, and counted with the day.
   const rows = await page.evaluate(() => new Promise<{ context: string; sessionId: string | null; outcome: string }[]>((resolve, reject) => {
     const open = indexedDB.open('chess-trainer');
@@ -506,7 +493,9 @@ test('your move: play your own move in a position from your game and see exactly
   await flag.click();
   await expect(flag).toHaveAttribute('aria-pressed', 'false');
   expect(await flags()).toEqual([]);
+  // Flagging again goes through the note too (ADR-084).
   await flag.click();
+  await page.getByTestId('flag-save').click();
   await expect(flag).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('line-you')).toContainText('Nxe5');
   const inGame = page.locator('[data-testid^="line-"][data-who~="game"]');
@@ -837,8 +826,8 @@ test('your move on the clock: it is announced over a covered board and starts wh
   await page.getByTestId('own-move-no-reply').click();
   await expect(drill).toHaveAttribute('data-phase', 'done', { timeout: 30_000 });
   await expect(page.getByTestId('own-move-grade')).toContainText('Flag fell at 2 s.');
-  // The fallen flag is beside the rating, not instead of it: the move still has one.
-  await expect(page.getByTestId('own-move-grade')).toContainText(/Best|Good|inaccuracy|mistake|blunder/i);
+  // The fallen flag is beside the rating, not instead of it: the move still has one (a good move reads "Correct.", ADR-084).
+  await expect(page.getByTestId('own-move-grade')).toContainText(/Best|Correct|inaccuracy|mistake|blunder/i);
   // Nothing was running, so nothing is said to have ended.
   await expect(page.getByTestId('own-move-run')).toHaveCount(0);
 

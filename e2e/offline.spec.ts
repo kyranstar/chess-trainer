@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { failPuzzle, openApp, solvePuzzle } from './helpers';
+import { failPuzzle, openApp, practiceUntil, solvePuzzle } from './helpers';
 
 test('after one online visit the app runs with no network: launch, practise, persist, restart', async ({ page, context, baseURL }) => {
   const origin = new URL(baseURL!).origin;
@@ -124,11 +124,12 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await expect(page.getByTestId('hand-lesson')).toBeVisible();
   await page.getByTestId('end-block').click();
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'apply');
-  for (let i = 0; i < 3; i++) {
-    await expect(page.getByTestId('puzzle').locator('.say')).toHaveText(/^(White|Black) to move$/);
-    await solvePuzzle(page);
-    await page.getByTestId('next').click();
-  }
+  await expect(page.getByTestId('puzzle').locator('.say')).toHaveText(/^(White|Black) to move$/);
+  // The lesson's positions, then his games' turns (the play-out first since ADR-086, played on the
+  // device's own engine) until a question of sense.
+  const seen = await practiceUntil(page, 'sense-drill', 10);
+  expect(seen.slice(0, 3)).toEqual(['puzzle', 'puzzle', 'puzzle']);
+  expect(seen[seen.length - 1]).toBe('sense-drill');
   const sense = page.getByTestId('sense-drill');
   // Where the position is from is said after the answer, not before (ADR-054).
   await expect(sense).not.toContainText('Your game,');
