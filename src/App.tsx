@@ -26,7 +26,8 @@ import { TryPage } from './ui/TryPage';
 const TABS = [
   { key: 'today', label: 'Today', icon: 'M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z' },
   // Course is what Learn and Practice were (ADR-069): the address stays `learn`, and Practice's pages are reached from it.
-  { key: 'learn', label: 'Course', icon: 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z' },
+  // Since ADR-106 it is the Map: the course drawn as the river, with the topics under it.
+  { key: 'learn', label: 'Map', icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14' },
   { key: 'progress', label: 'Progress', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
 ] as const;
 

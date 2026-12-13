@@ -1243,3 +1243,56 @@ a.hero-go { display: flex; align-items: center; justify-content: center; min-hei
 /* The sounds switch under the looks (ADR-101). */
 .sound-switch { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; margin-top: 0.6rem; font-weight: 500; cursor: pointer; }
 .sound-switch input { width: 1.25rem; height: 1.25rem; accent-color: var(--felt); }
+
+/* ---- The Upstream Sea (ADR-106): the course as a river; Today is the page torn from the place the pawn is at. ---- */
+:root { --world-paper: var(--paper); --world-ink: #2B3A35; --world-pine: #2F5D4A; --world-scarf: #D2483A; }
+.world-head { margin: calc(-1rem - env(safe-area-inset-top)) -1rem 0; display: flex; flex-direction: column; }
+.world-scene { display: block; width: 100%; height: auto; aspect-ratio: 390 / 300; max-height: 46vh; }
+.world-head.is-arrival .world-scene { max-height: 40vh; }
+.world-sheet { margin-top: -1.6rem; padding: 0 1rem; position: relative; display: flex; flex-direction: column; gap: 0.55rem; }
+.world-where { display: flex; flex-direction: column; gap: 0.15rem; }
+.world-stop { margin: 0; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.world-line { margin: 0; font-size: 1.02rem; font-weight: 600; line-height: 1.35; color: var(--ink); }
+.page.home.is-world { gap: 0.95rem; }
+
+/* The day's crossing: two cards, the chosen one ringed. */
+.route-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+button.route { display: flex; flex-direction: column; align-items: stretch; gap: 0.15rem; padding: 0 0 0.6rem; border-radius: 16px; overflow: hidden; text-align: left;
+  background: color-mix(in srgb, var(--felt-ink) 12%, transparent); color: inherit; border: 2px solid transparent; min-height: 0; font: inherit; }
+button.route.is-on { border-color: var(--felt-ink); background: color-mix(in srgb, var(--felt-ink) 20%, transparent); }
+button.route:focus-visible { outline: 3px solid var(--pencil); outline-offset: 2px; }
+.crossing-art { display: block; width: 100%; height: auto; aspect-ratio: 164 / 86; }
+.route-title { padding: 0.35rem 0.65rem 0; font-size: 0.92rem; font-weight: 700; }
+.route-sub { padding: 0 0.65rem; font-size: 0.75rem; opacity: 0.85; }
+.tiles.is-one { grid-template-columns: 1fr; }
+.tiles.is-one .tile { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem; }
+.tiles.is-one .tile-label { flex-basis: 100%; }
+
+/* The map: the river in a window that opens on the pawn, and what it counts under it. */
+.page.course.is-world .map-title { margin: 0; }
+.world-map { display: flex; flex-direction: column; gap: 0.7rem; }
+.river-window { height: min(62vh, 560px); overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; background: #1C2046; box-shadow: inset 0 0 0 1px var(--rule); scrollbar-width: none; }
+.river-window::-webkit-scrollbar { display: none; }
+.river-map { display: block; width: 100%; height: auto; }
+.river-map .map-act { font-family: var(--ui); font-size: 10.5px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; }
+.river-map .map-act.is-act1 { fill: #244A3B; opacity: 0.7; }
+.river-map .map-act.is-act2 { fill: #6E5A7E; }
+.river-map .map-act.is-act3 { fill: #E9E4FF; }
+.river-map .map-no { font-family: var(--ui); font-size: 13px; font-weight: 900; }
+.river-map .map-label { font-family: var(--ui); font-size: 12px; font-weight: 800; }
+.river-map .map-count { font-family: var(--ui); font-size: 8px; font-weight: 900; fill: #D2483A; }
+.world-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.world-counts > div { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 0.3rem; padding: 0.6rem 0.65rem; border-radius: 16px; background: var(--surface); }
+.world-counts > div:first-child { grid-template-columns: 1fr; }
+.world-counts strong { font-size: 1.35rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+.world-counts span { grid-column: 1 / -1; font-size: 0.72rem; line-height: 1.25; color: var(--muted); }
+.world-letters summary { cursor: pointer; font-weight: 700; min-height: 2.4rem; display: flex; align-items: center; }
+.world-letters ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.9rem; }
+.world-letters li { display: flex; gap: 0.5rem; align-items: flex-start; }
+.world-finale { display: flex; flex-direction: column; gap: 0.6rem; }
+.world-finale h2 { margin: 0; font-size: 1.35rem; }
+.homecoming { display: block; width: 100%; height: auto; border-radius: 22px; }
+.promotion-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+button.promotion { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.5rem 0.2rem; border-radius: 16px; background: var(--surface); border: 1px solid var(--rule); color: var(--ink); font-weight: 700; font-size: 0.82rem; }
+.course-head h2 { margin: 0; font-size: 1.1rem; }
+@media (prefers-reduced-motion: reduce) { .river-window { scroll-behavior: auto; } }

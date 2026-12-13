@@ -853,7 +853,7 @@ test('the admin flags any screen with a note', async ({ page }) => {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('backup-download').click()]);
   const backup = JSON.parse(await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
   const flags = backup.data.settings.filter((r: { key: string }) => r.key.startsWith('flag:')).map((r: { value: unknown }) => r.value);
-  expect(flags).toContainEqual(expect.objectContaining({ kind: 'screen', route: '#/learn', heading: 'Course', note: 'Too much text at the top' }));
+  expect(flags).toContainEqual(expect.objectContaining({ kind: 'screen', route: '#/learn', heading: 'Map', note: 'Too much text at the top' }));
 });
 
 test('a member has no flag on any screen', async ({ page }) => {

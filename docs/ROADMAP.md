@@ -114,3 +114,7 @@ Smaller: touch targets under 44 px (the flip button, the lesson bar) and a secon
 
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.
+
+## The Upstream Sea — BUILT 2026-12-13 (ADR-106, owner request "build the whole thing and ship it")
+
+The course as a river of twelve stops, the day's crossing (ferry or bridge), the day's end at dusk, the Map tab. Not built from the design: a second kind of battle on the bridge (needs its own grading), a person's line over the board (ADR-051, ADR-081), a new look.

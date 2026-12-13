@@ -88,7 +88,7 @@ export function PracticeHome({ learner }: { learner: Learner }) {
   const ownGames = !(games && games.length === 0);
   return (
     <div className="page course practice" data-testid="practice-home">
-      <a className="back" href={href('learn')}>Course</a>
+      <a className="back" href={href('learn')}>Map</a>
       <h1>Practice</h1>
       {pack?.state !== 'installed' && <p className="note">The practice positions are not installed on this device yet. Connect once to download them.</p>}
       <section className="hero up-next">

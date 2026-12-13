@@ -32,6 +32,7 @@ npm test             # unit tests (Vitest)
 npm run build        # typecheck + production build with service worker
 npm run e2e          # Playwright: iPhone-size WebKit + desktop Chromium, incl. offline
 npm run check        # all of the above
+python3 scripts/world-art/gen.py   # redraw the Upstream Sea's art into src/world/art.gen.ts (needs python-chess; ADR-106)
 
 cd pipeline
 uv sync

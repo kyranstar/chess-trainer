@@ -49,6 +49,8 @@ import { PlayoutDrill } from './Playout';
 import { type OrunPick, openingRunForDay } from '../openings/run';
 import { OpeningRun } from './OpeningRun';
 import { useOpeningBook, useOpeningPrefs, useStoredRepertoire } from './Openings';
+import { Arrival, RouteChoice, useRoute, useWorld, WorldHead } from '../world/WorldHome';
+import { routeShift } from '../world/season';
 
 /** A small stable hash for choosing among a few candidates by turn. */
 function hashOf(text: string): number {
@@ -288,20 +290,23 @@ export function Today({ learner }: { learner: Learner }) {
   );
 
   const trained = useTrainedDays(learner);
+  // Where the pawn is on the river (ADR-106), and the crossing chosen for today.
+  const world = useWorld(learner, myGames, now);
+  const [route, setRoute] = useRoute();
   // The day as the home screen says it: a play day is the game; otherwise the plan's own topic and parts.
   const day = useMemo(
     () => (suggestion.kind === 'play' ? dayLine(planPlaySession({ id: 'preview-play', now, dueCount: due.length })) : dayLine(preview)),
     [suggestion.kind, preview, now, due.length],
   );
 
-  if (session === undefined || !learner.ready || chosen === undefined || finished === undefined || username === undefined) return <div className="page"><p className="muted">Loading</p></div>;
+  if (session === undefined || !learner.ready || chosen === undefined || finished === undefined || username === undefined || route === undefined) return <div className="page"><p className="muted">Loading</p></div>;
 
   async function start(kind: 'study' | 'play') {
     if (starting.current) return; // a second tap must not plan a second session
     starting.current = true;
     const s = kind === 'play'
       ? planPlaySession({ id: newUuid(), now: Date.now(), dueCount: due.length })
-      : planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback, carry });
+      : { ...planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback, carry }), route };
     try {
       await saveSession(db, s);
       bumpTally('started');
@@ -316,14 +321,16 @@ export function Today({ learner }: { learner: Learner }) {
 
   if (!session) {
     return (
-      <div className="page home" data-testid="today" data-state="unplanned">
-        <div className="page-head home-head">
-          <div>
-            <p className="kicker">{dateLabel}</p>
-            {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
+      <div className="page home is-world" data-testid="today" data-state="unplanned">
+        <WorldHead world={world}>
+          <div className="page-head home-head">
+            <div>
+              <p className="kicker">{dateLabel}</p>
+              {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
+            </div>
+            {account && <AccountLink name={account.name} guest={account.guest} />}
           </div>
-          {account && <AccountLink name={account.name} guest={account.guest} />}
-        </div>
+        </WorldHead>
         {trained && <StreakRow days={trained} now={now} />}
         {/* The one filled block on the screen is the one thing to do (ADR-069): the day in a title
             and a sentence, its parts as a strip, and the button. The plan with its reasons is one
@@ -340,6 +347,8 @@ export function Today({ learner }: { learner: Learner }) {
               {day.parts.map((p) => <span key={p.kind} style={{ flex: `${p.minutes} 1 0` }}><i />{p.label}</span>)}
             </div>
           )}
+          {/* The day's crossing (ADR-106): the same parts either way; the bridge aims the practice higher. */}
+          {suggestion.kind === 'study' && <RouteChoice value={route} onChange={setRoute} />}
           {suggestion.kind === 'play'
             ? <button className="hero-go" data-testid="start-play" onClick={() => void start('play')}>Play a game</button>
             : <button className="hero-go" data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>Start training</button>}
@@ -348,7 +357,7 @@ export function Today({ learner }: { learner: Learner }) {
             <Scoresheet session={preview} activeIndex={-1} why ownGames={ownGames} />
           </details>
         </section>
-        <HomeTiles learner={learner} games={myGames} now={now} />
+        <HomeTiles learner={learner} games={myGames} now={now} course={false} />
         <div className="home-links">
           <a data-testid="start-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
           {suggestion.kind === 'play'
@@ -404,8 +413,11 @@ export function Today({ learner }: { learner: Learner }) {
     </div>
   );
   if (session.status === 'done') {
+    // Evening at the stop; its lantern lights if a test was passed in today's session.
+    const lit = learner.events.some((e) => e.type === 'check-passed' && e.ts >= session.createdAt);
     return (
-      <div className="page home" data-testid="today" data-state="done">
+      <div className="page home is-world" data-testid="today" data-state="done">
+        <Arrival world={world} lit={lit} />
         {head}
         {session.kind === 'play' ? <PlaySummary session={session} entry={journal.find((j) => j.sessionId === session.id)} /> : <Summary session={session} learner={learner} trained={trained} now={now} />}
       </div>
@@ -423,8 +435,8 @@ export function Today({ learner }: { learner: Learner }) {
   const todayIds = new Set(session.blocks.flatMap((b) => b.attemptUuids));
   const todayMine = learner.attempts.filter((a) => todayIds.has(a.uuid) || a.sessionId === session.id);
   return (
-    <div className="page home" data-testid="today" data-state={session.status}>
-      {head}
+    <div className="page home is-world" data-testid="today" data-state={session.status}>
+      <WorldHead world={world}>{head}</WorldHead>
       {trained && <StreakRow days={trained} now={now} />}
       <section className="hero" data-testid="today-card" data-kind={session.kind ?? 'study'}>
         <div className="hero-head">
@@ -454,7 +466,7 @@ export function Today({ learner }: { learner: Learner }) {
           {(answeredNow > 0 || doneParts.length > 0) && <button className="link" data-testid="enough-today" onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
         </div>
       )}
-      <HomeTiles learner={learner} games={myGames} now={now} />
+      <HomeTiles learner={learner} games={myGames} now={now} course={false} />
     </div>
   );
 }
@@ -852,7 +864,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
               key={`topic-${concept.id}-${testIndex}`}
               limit={1}
               task={topicTask}
-              pick={topicPicker(pool.puzzles, concept, learner.level.level, learner.attempts, `${seed}|${testIndex}`)}
+              pick={topicPicker(pool.puzzles, concept, learner.level.level + routeShift(session.route), learner.attempts, `${seed}|${testIndex}`)}
               context="apply" conceptId={concept.id} sessionId={session.id} allowHints seen={learner.seen}
               onAttempt={onAttempt}
               onFinished={(why) => { if (why === 'exhausted') topicPuzzlesOut.current = true; nextTestItem(); }}
@@ -861,7 +873,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
             <PuzzleStream
               key={`apply-${concept.id}-${testIndex}`}
               limit={1}
-              pick={conceptPicker(pool.puzzles, concept, ladderAim(learner.level.level, learner.attempts, Date.now()), `${seed}|${testIndex}`)}
+              pick={conceptPicker(pool.puzzles, concept, ladderAim(learner.level.level + routeShift(session.route), learner.attempts, Date.now()), `${seed}|${testIndex}`)}
               context="apply" conceptId={concept.id} sessionId={session.id} allowHints seen={learner.seen}
               onAttempt={onAttempt}
               onFinished={(why) => {

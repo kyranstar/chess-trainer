@@ -28,7 +28,9 @@ test('a first day, a finished day and the day after: the run of days, the level 
   await expect(page.locator('.week-day.is-today')).toHaveText('W');
   await expect(page.getByTestId('tile-level')).toContainText('800');
   await expect(page.getByTestId('tile-level')).toContainText('your starting level');
-  await expect(page.getByTestId('tile-course')).toContainText('0 / 29');
+  // The course is the road on the scene now (ADR-106), so Today keeps one number: the puzzle level.
+  await expect(page.getByTestId('tile-course')).toHaveCount(0);
+  await expect(page.getByTestId('world-stop')).toHaveText('Stop 1 of 12 · The kitchen');
   await expect(page.getByTestId('tile-rating')).toHaveCount(0);
   // One filled block, with the one button in it; nothing scrolls sideways.
   await expect(page.getByTestId('today-card').getByTestId('start-session')).toBeVisible();
@@ -86,11 +88,13 @@ test('Course is Learn and Practice in one screen, with three tabs; Progress open
   await page.clock.install({ time: new Date(2026, 11, 2, 18, 0, 0) });
   await openApp(page, '#/today');
   // Three tabs.
-  await expect(page.locator('nav.tabs a')).toHaveText(['Today', 'Course', 'Progress']);
+  await expect(page.locator('nav.tabs a')).toHaveText(['Today', 'Map', 'Progress']);
 
-  // Course: how far it is, the next thing as the one filled block, the topics in groups with only the one in hand open.
+  // Map: the river first (ADR-106), then the topics: how far it is, the next thing as the one filled block, the topics in groups with only the one in hand open.
   await page.getByTestId('tab-learn').click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Course');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Map');
+  await expect(page.getByTestId('world-map')).toHaveAttribute('data-road', '0');
+  await expect(page.getByTestId('map-stop-1')).toHaveAttribute('data-state', 'here');
   await expect(page.getByTestId('learn-counts')).toHaveText('0 of 29 learned');
   await expect(page.locator('.up-next')).toContainText('Hanging pieces');
   await expect(page.getByTestId('learn-next')).toHaveText('Start');
@@ -102,14 +106,14 @@ test('Course is Learn and Practice in one screen, with three tabs; Progress open
   await groups.nth(2).locator('summary').click();
   await expect(page.getByTestId('concept-tactics.pin')).toBeVisible();
   await expect(page.getByTestId('concept-tactics.pin')).toContainText('after Hanging pieces');
-  // The whole course fits in under two screens; it was nearly five.
-  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight / window.innerHeight)).toBeLessThan(2.3);
+  // The whole course fits in under two screens under the map's window; it was nearly five.
+  expect(await page.evaluate(() => (document.scrollingElement!.scrollHeight - document.querySelector('.world-map')!.getBoundingClientRect().height) / window.innerHeight)).toBeLessThan(2.3);
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   // Practice is reached from here, and leads back.
   await expect(page.getByTestId('course-review')).toHaveCount(0);
   await page.getByTestId('course-more').click();
   await expect(page.getByTestId('practice-mix')).toBeVisible();
-  await expect(page.locator('nav.tabs a.is-on')).toHaveText('Course');
+  await expect(page.locator('nav.tabs a.is-on')).toHaveText('Map');
   await page.locator('a.back').click();
   await expect(page.getByTestId('learn-home')).toBeVisible();
 

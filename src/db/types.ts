@@ -154,6 +154,8 @@ export interface SessionRecord {
   blocks: SessionBlock[];
   /** Closed with "Enough for today" before every part was done (ADR-070). Such a day counts as trained only by its answers. */
   endedEarly?: boolean;
+  /** The crossing chosen for the day (ADR-106): absent or 'ferry' is the day as planned; 'bridge' aims its practice higher. */
+  route?: 'ferry' | 'bridge';
 }
 
 export interface MetaRow {

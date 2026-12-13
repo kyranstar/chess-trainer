@@ -92,23 +92,26 @@ export function lastRating(games: GameRecord[] | undefined): { rating: number; c
   return last ? { rating: last.game.playerRating!, change: last.ratingChange } : null;
 }
 
-/** Puzzle level, course and (for someone with games) rating: each a link to where it is explained. */
-export function HomeTiles({ learner, games, now }: { learner: Learner; games: GameRecord[] | undefined; now: number }) {
+/**
+ * Puzzle level, course and (for someone with games) rating: each a link to where it is explained.
+ * Today leaves the course out (`course={false}`, ADR-106): the river above it is the course.
+ */
+export function HomeTiles({ learner, games, now, course = true }: { learner: Learner; games: GameRecord[] | undefined; now: number; course?: boolean }) {
   const week = learner.level.n > 0 ? learner.level.level - levelBefore(learner.attempts, learner.levelStart, weekStart(now)) : 0;
   const learned = learnedCount(learner.statuses);
   const rating = useMemo(() => lastRating(games), [games]);
   return (
-    <div className={`tiles${rating ? ' is-three' : ''}`} data-testid="home-tiles">
+    <div className={`tiles${rating && course ? ' is-three' : ''}${!rating && !course ? ' is-one' : ''}`} data-testid="home-tiles">
       <a className="tile" data-testid="tile-level" href={href('progress/more/level')}>
         <span className="tile-label">Puzzle level</span>
         <span className="tile-value is-level">{learner.level.level}</span>
         <span className={`tile-sub${week > 0 ? ' is-up' : ''}`}>{learner.level.n === 0 ? 'your starting level' : week !== 0 ? `${signed(week)} this week` : 'no change this week'}</span>
       </a>
-      <a className="tile" data-testid="tile-course" href={href('learn')}>
+      {course && <a className="tile" data-testid="tile-course" href={href('learn')}>
         <span className="tile-label">Course</span>
         <span className="tile-ring"><Ring done={learned} of={courseSize(isAdminLike())} /><span className="tile-value is-course">{learned}<span className="tile-of"> / {courseSize(isAdminLike())}</span></span></span>
         <span className="tile-sub">topics learned</span>
-      </a>
+      </a>}
       {rating && (
         <a className="tile" data-testid="tile-rating" href={href('progress')}>
           <span className="tile-label">Rapid rating</span>
