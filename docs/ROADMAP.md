@@ -94,5 +94,9 @@ The app looks for a new version each time it comes into view and takes it at onc
 
 A card on Progress: every time control played since training began, its rating then and now, and games won against what the ratings predicted, since and in the 20 games before. The done card's rapid line is unchanged (the owner's to change). Next from the review: a lighter first load; a gentler first week; accessibility quick wins.
 
+## A lighter first load — MEASURED, NOT BUILT 2026-12-13
+
+A first visit measured on GitHub in Chromium with the phone's CPU slowed four times (a branch run of `e2e/first-load-measure.spec.ts`, since deleted): on a slow 4G connection (1.6 Mbit/s, 150 ms) the first screen shows at 3.3 s (first paint 3.1 s) after 414 KB (the script 390 KB compressed, the styles 20 KB); on a fast 4G connection (9 Mbit/s, 60 ms) at 1.3 s. The precache is about 3.2 MB compressed on a first visit, of which about 170 KB are font subsets for scripts the app does not use (Cyrillic, Greek, Vietnamese) and 68 KB the picture for shared links; it does not hold up the first screen. Splitting the script would save under a second on the slow connection only. Left as it is; to come back to if new users drop off on the welcome.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.
