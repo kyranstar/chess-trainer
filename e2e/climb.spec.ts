@@ -14,12 +14,7 @@ test('a climb goes up after a solve, holds after a miss, ends at the third miss,
   await openApp(page, '#/practice');
   const row = page.getByTestId('practice-climb');
   await expect(row).toContainText('Harder after each solve, until three misses');
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
   await row.click();
-  await expect(page).toHaveURL(/mode=climb/);
-  await page.waitForTimeout(1500);
-  console.log('climb page', page.url(), errors, (await page.locator('body').innerText()).slice(0, 500));
 
   const climb = page.getByTestId('climb');
   await expect(climb).toHaveAttribute('data-misses', '0');

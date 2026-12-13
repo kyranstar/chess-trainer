@@ -18,11 +18,11 @@ export function ClimbRun({ learner }: { learner: Learner }) {
   const pool = usePool();
   const [round, setRound] = useState(0);
   if (!pool || !learner.ready) return <p className="muted">Loading positions</p>;
-  return <OneClimb key={round} learner={learner} onAgain={() => setRound((r) => r + 1)} />;
+  // The pool is handed down: a new climb's own first render may not have it yet.
+  return <OneClimb key={round} pool={pool} learner={learner} onAgain={() => setRound((r) => r + 1)} />;
 }
 
-function OneClimb({ learner, onAgain }: { learner: Learner; onAgain: () => void }) {
-  const pool = usePool()!;
+function OneClimb({ pool, learner, onAgain }: { pool: NonNullable<ReturnType<typeof usePool>>; learner: Learner; onAgain: () => void }) {
   const [id] = useState(() => climbId(localDate(Date.now()), Date.now()));
   const [start] = useState(() => climbStart(learner.level.level));
   const [answers, setAnswers] = useState<Attempt[]>([]);
