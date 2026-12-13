@@ -4,6 +4,11 @@
 #
 #   scripts/deploy-pages.sh <github-owner> [repo-name]
 #   DRY_RUN=1 scripts/deploy-pages.sh <github-owner> [repo-name]   # build the bundle in data/deploy, publish nothing
+#   PUSH_URL=<url> scripts/deploy-pages.sh ...   # push gh-pages somewhere other than git@github.com:<owner>/<repo>.git
+#
+# A real publish needs this commit pushed to GitHub and green there (ADR-088): every check run on it
+# (.github/workflows/check.yml: type check, unit tests, build, and the browser suite in both browsers)
+# finished and passed. There is no way to skip this: a red run is fixed, not published.
 #
 # What is published: the contents of dist/ (the app and its rights-cleared content packs)
 # and source.tar.gz (a snapshot of the tracked source of exactly this build).
@@ -17,6 +22,21 @@ OUT="$ROOT/data/deploy"
 cd "$ROOT"
 
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first: the source snapshot is taken from HEAD." >&2; exit 1; }
+if [ "${DRY_RUN:-}" != "1" ]; then
+  SHA="$(git rev-parse HEAD)"
+  # name and conclusion of every check run GitHub has for this commit, one per line
+  RUNS="$(gh api "repos/$OWNER/$REPO/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[] | "\(.status) \(.conclusion) \(.name)"')" \
+    || { echo "Could not read GitHub's checks for $SHA. Push it to main and wait for its run." >&2; exit 1; }
+  TOTAL="$(printf '%s\n' "$RUNS" | grep -c . || true)"
+  GREEN="$(printf '%s\n' "$RUNS" | grep -c '^completed success ' || true)"
+  if [ "$TOTAL" -lt 3 ] || [ "$GREEN" -ne "$TOTAL" ]; then
+    echo "Not published: $SHA has $GREEN of ${TOTAL} checks passed on GitHub (all, and at least 3, are needed)." >&2
+    [ -n "$RUNS" ] && printf '%s\n' "$RUNS" >&2
+    echo "See https://github.com/$OWNER/$REPO/actions" >&2
+    exit 1
+  fi
+  echo "GitHub checks for $SHA: $GREEN of $TOTAL passed."
+fi
 # Optional settings for the published build, kept out of git (data/ is ignored):
 #   data/deploy.env:  FIREBASE_CONFIG='<the Firebase web config as JSON>' (accounts, ADR-063: with it the
 #                     published app has Google sign-in and invites; without it, it runs with no accounts)
@@ -51,7 +71,7 @@ cd "$OUT"
 git init -q -b gh-pages
 git add -A
 git -c user.name="$OWNER" -c user.email="$OWNER@users.noreply.github.com" commit -q -m "Deploy build of $(cd "$ROOT" && git rev-parse --short HEAD)"
-git push -q --force "git@github.com:$OWNER/$REPO.git" gh-pages
+git push -q --force "${PUSH_URL:-git@github.com:$OWNER/$REPO.git}" gh-pages
 # GitHub usually turns Pages on by itself when a gh-pages branch appears; ask anyway and ignore "already enabled".
 gh api -X POST "repos/$OWNER/$REPO/pages" -f 'source[branch]=gh-pages' -f 'source[path]=/' >/dev/null 2>&1 || true
 echo "Published. It can take a minute to appear at https://$OWNER.github.io/$REPO/"
