@@ -138,7 +138,8 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await expect(page.getByTestId('about')).toContainText('Your game,');
   await page.getByTestId('sense-next').click();
 
-  // Then a puzzle on a concept; the built-in engine answers a wrong move without any network.
+  // Then a puzzle on a concept (after any other turns from his games); the built-in engine answers a wrong move without any network.
+  expect((await practiceUntil(page, 'puzzle', 6)).at(-1)).toBe('puzzle');
   await expect(page.getByTestId('puzzle').locator('.say')).toHaveText(/^(White|Black) to move$/);
   await failPuzzle(page);
   await expect(page.getByTestId('engine-reply')).toHaveAttribute('data-line', /\S+/, { timeout: 30_000 });

@@ -146,8 +146,8 @@ test('a test that was not passed: what was missed is shown, it can be tried agai
   // The lesson is open, under the reason it is back; not "Lesson studied".
   await expect(page.getByTestId('learn-complete')).toHaveCount(0);
   await expect(run).toContainText('Its test was not passed');
-  // Since ADR-085 the opposition's lesson is Wikipedia's, opening on its reading screen.
-  await expect(page.locator('[data-testid=lesson],[data-testid=topic-read]').first()).toBeVisible();
+  // Since ADR-085 the opposition's lesson is Wikipedia's: a lesson back after a test opens on its positions.
+  await expect(page.locator('[data-testid=lesson],[data-testid=topic-read],[data-testid=hand-lesson]').first()).toBeVisible();
   await skipTo(page, 'test');
   await expect(page.getByTestId('test-intro')).toHaveCount(0);
   await expect(page.locator('[data-testid=puzzle],[data-testid=sense-drill]')).toBeVisible();
