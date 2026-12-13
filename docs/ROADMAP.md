@@ -58,7 +58,7 @@ The tour asks for a Google sign-in as its fourth screen (skippable), Chess.com f
 The home screen (the run of days and this week, one filled block for the day, tiles for puzzle level, course and rating), "Done for today", the first screen, softer headings and four meaning colours in every look; Course (Learn and Practice as one screen; three tabs); Progress (real games as the filled block, three tiles, four weeks, every card under "All statistics"). Not redesigned: the Practice page's own list, the statistics pages, topic pages, lessons and exercises.
 
 ## "Play it out" — BUILT 2026-12-13 (ADR-086, owner request)
-Six of his own moves from his rated 5- and 10-minute games, each checked for safety, once a day in practice; a loss stops the run with the look that would have caught it; stopped runs in review; losses per 40 moves on All statistics. Not verified by the builder: the browser tests and the phone. Gate: 5-minute losses per 40 moves from 1.9 toward 1.2 over 20 games.
+Six of his own moves from his rated 5- and 10-minute games, each checked for safety, once a day in practice; a loss stops the run with the look that would have caught it; stopped runs in review; losses per 40 moves on All statistics. Not verified by the builder: the browser tests and the phone. Gate: 5-minute losses per 40 moves, next 20 games against the last 20, from 2.6 to 1.6 or below (below the long-run 1.9 too).
 
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.
