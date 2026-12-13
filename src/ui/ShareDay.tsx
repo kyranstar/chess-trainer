@@ -13,7 +13,8 @@ import { tryHref } from '../share/tryLink';
 import { type DaySharer, sendDay } from '../share/send';
 import { appAddress } from './Share';
 
-export function ShareDay({ attempts, date, streak }: { attempts: Attempt[]; date: string; streak: number }) {
+/** `main` on the done card, the one filled button there (ADR-105); `row` in Today's "Today counts" row. */
+export function ShareDay({ attempts, date, streak, look = 'main' }: { attempts: Attempt[]; date: string; streak: number; look?: 'main' | 'row' }) {
   const card = useMemo(() => dayCard(attempts, { date, streak }), [attempts, date, streak]);
   const address = appAddress();
   const pool = usePool();
@@ -62,7 +63,7 @@ export function ShareDay({ attempts, date, streak }: { attempts: Attempt[]; date
   }
   return (
     <>
-      <button className="big share-day" data-testid="share-day" data-ready={file ? 'image' : 'text'} onClick={() => void share()} aria-live="polite">
+      <button className={look === 'main' ? 'primary big share-day' : 'share-day is-row'} data-testid="share-day" data-ready={file ? 'image' : 'text'} onClick={() => void share()} aria-live="polite">
         {said ?? 'Share today'}
       </button>
       {shown && <pre className="share-text" data-testid="share-text">{text}</pre>}

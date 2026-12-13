@@ -217,11 +217,13 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
         {missed > 0 && <li className="is-back"><span className="done-mark" aria-hidden="true">↺</span><p><strong>{missed} position{missed === 1 ? '' : 's'}</strong> missed</p></li>}
       </ul>
       <div className="actions">
-        <a className="button big" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
-        {/* A personal best to go after once the day is done (ADR-091). */}
-        <a className="button big" data-testid="summary-climb" href={href('practice/run', { mode: 'climb' })}>Climb{climbTop !== null ? ` · best ${climbTop}` : ''}</a>
-        {/* The day itself, to send (ADR-089); the plain link to the app stays on the account page. */}
+        {/* The day itself, to send (ADR-089), and the one filled button (ADR-105); the plain link to the app stays on the account page. */}
         <ShareDay attempts={mine} date={session.date} streak={run} />
+        <div className="done-more">
+          {/* A personal best to go after once the day is done (ADR-091). */}
+          <a className="button" data-testid="summary-climb" href={href('practice/run', { mode: 'climb' })}>Climb{climbTop !== null ? ` · best ${climbTop}` : ''}</a>
+          <a className="button" data-testid="summary-mix" href={href('practice/run', { mode: 'mix' })}>Keep practising</a>
+        </div>
       </div>
       {/* What to take from the day (it was a table of eight rows): see ./Takeaways.tsx. */}
       <details className="done-details" data-testid="summary-details">
@@ -418,6 +420,8 @@ export function Today({ learner }: { learner: Learner }) {
   const doneParts = session.blocks.filter((b) => b.status === 'done').map((b) => PART[b.kind]);
   const answeredNow = answeredToday(learner.attempts, now);
   const study = (session.kind ?? 'study') === 'study';
+  const todayIds = new Set(session.blocks.flatMap((b) => b.attemptUuids));
+  const todayMine = learner.attempts.filter((a) => todayIds.has(a.uuid) || a.sessionId === session.id);
   return (
     <div className="page home" data-testid="today" data-state={session.status}>
       {head}
@@ -444,6 +448,8 @@ export function Today({ learner }: { learner: Learner }) {
         <div className="today-counts" data-testid="today-counts" data-counts={answeredNow >= DAY_POSITIONS}>
           <span className={`done-mark${answeredNow >= DAY_POSITIONS ? ' is-on' : ''}`} aria-hidden="true">{answeredNow >= DAY_POSITIONS ? <Tick size={15} /> : answeredNow}</span>
           <p>{answeredNow >= DAY_POSITIONS ? <><strong>Today counts</strong> {answeredNow} positions so far</> : <><strong>{answeredNow} of {DAY_POSITIONS} positions</strong> for the day to count</>}</p>
+          {/* Once the day counts it has something to show (ADR-105): the answers so far, as the done card shares them. */}
+          {answeredNow >= DAY_POSITIONS && <ShareDay attempts={todayMine} date={session.date} streak={trained ? streakOf(trained, now).current : 0} look="row" />}
           {/* Offered once something was done: a day with nothing in it is not closed from here. */}
           {(answeredNow > 0 || doneParts.length > 0) && <button className="link" data-testid="enough-today" onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
         </div>

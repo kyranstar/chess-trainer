@@ -329,6 +329,8 @@ test('the test for a studied concept leads a later day’s session, named and be
   await expect(page.locator('.hero-parts span.is-done')).toHaveText(['Test']);
   await expect(page.getByTestId('today-counts')).toHaveAttribute('data-counts', 'true');
   await expect(page.getByTestId('today-counts')).toContainText('Today counts 6 positions so far');
+  // Once the day counts it can be shared from here (ADR-105).
+  await expect(page.getByTestId('today-counts').getByTestId('share-day')).toHaveText('Share today');
   await expect(page.getByTestId('streak')).toHaveAttribute('data-current', '1');
   await expect(page.getByTestId('resume-session')).toHaveText('Continue');
   await page.getByTestId('resume-session').click();

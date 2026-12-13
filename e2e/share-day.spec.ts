@@ -1,5 +1,5 @@
 /**
- * ADR-089: "Share today" on the done card sends the day's grid as text, with a picture of the
+ * ADR-089: "Share today" on the done card (its one filled button since ADR-105) sends the day's grid as text, with a picture of the
  * day where the device can share a file, and copies the text where there is no share sheet.
  */
 import { expect, type Page, test } from '@playwright/test';
@@ -51,6 +51,10 @@ test("the day's grid and its picture go to the share sheet", async ({ page }) =>
   await finishADay(page);
   const share = page.getByTestId('share-day');
   await expect(share).toHaveText('Share today');
+  // The one filled button on the done card (ADR-105); Climb and Keep practising beside each other under it.
+  await expect(page.locator('[data-testid=today] .actions > .primary')).toHaveCount(1);
+  await expect(share).toHaveClass(/primary/);
+  await expect(page.locator('.done-more a')).toHaveText([/^Climb/, 'Keep practising']);
   // The old link to the app is not on a day with answers; the picture is ready before the tap.
   await expect(page.locator('.summary-share')).toHaveCount(0);
   await expect(share).toHaveAttribute('data-ready', 'image', { timeout: 15_000 });
