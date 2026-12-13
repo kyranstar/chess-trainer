@@ -6,6 +6,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { Who } from '../chess/line';
 import { type Color, isCheck, legalDests, needsPromotion, positionFromFen, type Uci } from '../chess/rules';
+import { playSound, tookPiece } from '../app/sound';
 import { moveInWords, positionInWords, typedMove } from '../chess/words';
 
 /**
@@ -81,9 +82,17 @@ export function Board({ fen, orientation, movable, lastMove, marks, arrow, arrow
   // Each new move said aloud once, by the side that played it.
   const [said, setSaid] = useState('');
   const firstMove = useRef(true);
+  const fenBefore = useRef(fen);
+  const fenTwoBack = useRef<string | null>(null);
   useEffect(() => {
+    const before = fenBefore.current;
+    const twoBack = fenTwoBack.current;
+    fenTwoBack.current = before;
+    fenBefore.current = fen;
     if (firstMove.current) { firstMove.current = false; return; }
     if (lastWords) setSaid(`${pos.turn === 'white' ? 'Black' : 'White'}: ${lastWords}.`);
+    // A move's sound, when the position moved on, not back to where it was (a wrong move taken back) (ADR-101).
+    if (lastMove && before !== fen && fen !== twoBack) playSound(tookPiece(before, fen) ? 'capture' : 'move');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastMove, fen]);
   const canType = !!onMove && !!movable && movable === pos.turn;
@@ -159,6 +168,7 @@ export function Board({ fen, orientation, movable, lastMove, marks, arrow, arrow
     box.classList.remove('flash-right', 'flash-wrong');
     void box.offsetWidth; // restart the animation when the same signal is given twice
     box.classList.add(cls);
+    if (cls === 'flash-right' || cls === 'flash-wrong') playSound(cls === 'flash-right' ? 'right' : 'wrong');
     const t = setTimeout(() => box.classList.remove(cls), 700);
     return () => clearTimeout(t);
   }, [flash]);

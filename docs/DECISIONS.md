@@ -999,3 +999,14 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Alternatives.** Growing the buttons (the run bar would take 6 px from the board on a phone); leaving them (WCAG 2.5.8's 24 px minimum is met); a matrix of many time zones (one ahead of UTC and the usual behind it cover both sides of the date line's mistakes).
 - **Tests.** `e2e/tap-size.spec.ts`: points 21 px left, right, above and below the centre of the flip in the run bar, the phone's way back and a lesson's "Leave" land on them, and the board still fits the screen.
 
+## ADR-101 Soft sounds for a move, a capture, a right and a wrong answer — accepted 2026-12-13
+
+- **Context.** Item 7 of the second six-role review (design and growth roles), after the owner asked for a more fun app for a casual player. The app was silent. The case is the page "Soft sounds for moves and answers" (artifact on claude.ai).
+- **Decision** (`src/app/sound.ts`).
+  - Four sounds made with Web Audio, no files: a move (520 Hz triangle, 0.05 s), a capture (300 Hz with 180 Hz under it, told by a piece fewer after the move), a right answer (660 then 990 Hz), a wrong one (196 Hz, 0.18 s). Each at most 0.25 s and quiet.
+  - Played from `Board`: a move when the position moves on with a last move, not when it returns to the one before (a wrong move taken back); right and wrong from the board's existing `flash`, so every screen that marks an answer has them.
+  - `navigator.audioSession.type = 'ambient'` where the browser has it: silenced by the phone's silent switch, mixing with other apps' audio (Apple's rule for sound effects).
+  - On unless switched off on this device: a "Sounds" switch under the looks, now "Look and sound", on the Account page and on Data without accounts (`ct.sounds` = `off` in local storage).
+- **Alternatives.** Recorded piece sounds (files and a licence); every tap (noise); a buzzer for wrong (punishing); off by default (nobody hears it; the owner can ask for it).
+- **Tests.** `src/app/sound.test.ts` (3). `e2e/sounds.spec.ts`: with Web Audio stood in for, a wrong move clicks then the low note and its take-back is silent, a right move clicks, rises, then the reply's capture knocks; the switch silences them and stays off.
+

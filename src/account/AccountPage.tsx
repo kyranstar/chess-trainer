@@ -16,6 +16,7 @@ import { COPY_AT, COPY_ERROR } from './copy';
 import { KeepProgress, InstallCard } from './KeepProgress';
 import { LinkChessCom } from './Onboarding';
 import { currentLook, LOOK_SETTING, type LookId } from '../ui/looks';
+import { SoundSwitch } from '../ui/SoundSwitch';
 import { LookPicker } from '../ui/LookPicker';
 
 /** "just now", "12 min ago", "today at 9:40", "Nov 19". */
@@ -83,8 +84,9 @@ export function AccountPage() {
       </section>
 
       <section className="card" data-testid="account-look">
-        <h2>Look</h2>
+        <h2>Look and sound</h2>
         <LookPicker value={look} onPick={(id) => { setLook(id); void setMeta(db, LOOK_SETTING, id); }} />
+        <SoundSwitch />
       </section>
 
       {!account.guest && (

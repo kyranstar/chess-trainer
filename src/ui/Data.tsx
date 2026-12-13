@@ -11,6 +11,7 @@ import { useAccount } from '../account/context';
 import { eraseDevice } from '../account/device';
 import { currentRole } from '../account/role';
 import { currentLook, LOOK_SETTING, type LookId } from './looks';
+import { SoundSwitch } from './SoundSwitch';
 import { LookPicker } from './LookPicker';
 
 /**
@@ -59,8 +60,9 @@ function LocalLook() {
   const [look, setLook] = useState<LookId>(currentLook());
   return (
     <section className="card" data-testid="card-look">
-      <h2>Look</h2>
+      <h2>Look and sound</h2>
       <LookPicker value={look} onPick={(id) => { setLook(id); void setMeta(db, LOOK_SETTING, id); }} />
+      <SoundSwitch />
     </section>
   );
 }
