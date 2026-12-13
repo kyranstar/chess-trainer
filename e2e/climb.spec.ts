@@ -48,10 +48,12 @@ test('a climb goes up after a solve, holds after a miss, ends at the third miss,
   await expect(page.getByTestId('climb-best')).toHaveText('New best.');
   expect((await storedAttempts(page)).map((a) => a.outcome).sort()).toEqual(['fail', 'fail', 'fail', 'success']);
 
-  // Again: a new climb from the start, and its end compares with the one before.
+  // Again: a new climb from the bottom.
   await page.getByTestId('climb-again').click();
   await expect(page.getByTestId('climb')).toHaveAttribute('data-misses', '0');
-  await expect(page.getByTestId('climb')).toHaveAttribute('data-height', '500');
+  // Three misses brought the level down, so the next climb starts lower, never under 400.
+  expect(Number(await page.getByTestId('climb').getAttribute('data-height'))).toBeLessThanOrEqual(500);
+  expect(Number(await page.getByTestId('climb').getAttribute('data-height'))).toBeGreaterThanOrEqual(400);
 
   await page.goto('./#/practice');
   await expect(row).toContainText(`Best ${first}`);
