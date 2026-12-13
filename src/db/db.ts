@@ -108,6 +108,7 @@ export async function recordAttempt(db: TrainerDB, draft: AttemptDraft): Promise
       scheduledReview: !!state && isDue(state, draft.ts),
       daysSinceLast: last ? Math.floor((draft.ts - last.ts) / 86_400_000) : null,
       schedulerVersion: SCHEDULER_VERSION,
+      app: __APP_VERSION__,
     };
     await db.attempts.add(attempt);
     const next = applyAttempt(state, attempt);

@@ -10,16 +10,34 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { applyLook, storedLook } from './ui/looks';
+import { UPDATES, momentOf, shouldTakeUpdate } from './app/updates';
 
 // The look is painted before anything renders, so the app never flashes in another one (ADR-064).
 applyLook(storedLook());
 
 let applyUpdate: () => void = () => {};
 const listeners = new Set<() => void>();
+// Opened, or brought back into view: a version found soon after is taken at once (ADR-094).
+let shownAt = Date.now();
 const updateSW = registerSW({
   onNeedRefresh() {
     applyUpdate = () => void updateSW(true);
-    listeners.forEach((l) => l());
+    if (shouldTakeUpdate(momentOf(document, Date.now(), shownAt))) applyUpdate();
+    else listeners.forEach((l) => l());
+  },
+  onRegisteredSW(_url, registration) {
+    if (!registration) return;
+    const check = () => {
+      if (navigator.onLine && !registration.installing) void registration.update().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      shownAt = Date.now();
+      check();
+    });
+    setInterval(() => {
+      if (document.visibilityState === 'visible') check();
+    }, UPDATES.CHECK_EVERY_MS);
   },
 });
 

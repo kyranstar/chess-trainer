@@ -49,9 +49,11 @@ export interface Attempt {
   /** Days since the previous attempt at this exercise (null when fresh). */
   daysSinceLast: number | null;
   schedulerVersion: string;
+  /** The app version the answer was given in (ADR-094); absent on answers before it. */
+  app?: string;
 }
 
-export type AttemptDraft = Omit<Attempt, 'uuid' | 'deviceId' | 'fresh' | 'scheduledReview' | 'daysSinceLast' | 'schedulerVersion' | 'tzOffsetMin'>;
+export type AttemptDraft = Omit<Attempt, 'uuid' | 'deviceId' | 'fresh' | 'scheduledReview' | 'daysSinceLast' | 'schedulerVersion' | 'tzOffsetMin' | 'app'>;
 
 export type LessonEventType =
   | 'local-started'
