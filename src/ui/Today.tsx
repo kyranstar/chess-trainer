@@ -24,7 +24,7 @@ import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db'
 import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
-import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
+import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, positionWeight, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
 import { ConceptStudy } from './Learn';
 import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
@@ -63,7 +63,8 @@ const mins = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec %
 /** Positions answered today, in a session or out of one: what makes a day count without a finished session (see ../progress/streak.ts). */
 function answeredToday(attempts: Attempt[], now: number): number {
   const today = localDate(now);
-  return attempts.filter((a) => a.outcome !== 'skipped' && localDate(a.ts) === today).length;
+  // A run counts what it is worth in positions (ADR-093), as in ../progress/streak.ts.
+  return attempts.reduce((n, a) => (a.outcome !== 'skipped' && localDate(a.ts) === today ? n + positionWeight(a) : n), 0);
 }
 
 /** Whether the day counts yet, as one plain line (ADR-070). */
@@ -504,6 +505,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const [testBegun, setTestBegun] = useState(false);
   // The session's last position is one above the level, and says so (ADR-067).
   const [stretch, setStretch] = useState(false);
+  const runWorth = useRef<number | null>(null);
   const lastTestConcept = useRef<string | null>(null);
   const checkConcept = useRef<Concept | null>(null);
   const checkDecidedFor = useRef<string | null>(null);
@@ -566,7 +568,11 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const left = Math.max(0, block.budgetSec - spent);
   const timeUp = !untimed && !counted && left === 0;
   const finish = (how: 'done' | 'skipped' = 'done') => updateSession(db, session.id, (s) => (s.blocks[idx]?.status === 'done' || s.blocks[idx]?.status === 'skipped' ? s : completeBlock(s, idx, Date.now(), how)));
-  const onAttempt = (a: Attempt) => void updateSession(db, session.id, (s) => addAttempt(s, idx, a.uuid, Date.now()));
+  const onAttempt = (a: Attempt) => {
+    // A run's worth in positions, counted when its Next is pressed (ADR-093).
+    if (a.exerciseKind === 'playout' || a.exerciseKind === 'opening-run') runWorth.current = positionWeight(a);
+    void updateSession(db, session.id, (s) => addAttempt(s, idx, a.uuid, Date.now()));
+  };
   const concept = block.conceptId ? CONCEPT_BY_ID.get(block.conceptId) ?? null : null;
   const seed = `${session.date}|${session.id}|${block.kind}`;
   // Never on the day of the lesson; the longest-waiting concept first; then stale passes (see checkForSession).
@@ -602,8 +608,10 @@ export function SessionRun({ learner }: { learner: Learner }) {
     senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? drillTurn?.id ?? '');
     setTestIndex((n) => n + 1);
     // Practice of a set number of positions (ADR-085): this one counts, and the last one ends the part.
-    const reached = block.kind === 'apply' && !!block.positions && !stretch && (block.positionsDone ?? 0) + 1 >= block.positions;
-    if (block.kind === 'apply' && block.positions && !stretch) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now()));
+    const worth = runWorth.current ?? 1;
+    runWorth.current = null;
+    const reached = block.kind === 'apply' && !!block.positions && !stretch && (block.positionsDone ?? 0) + worth >= block.positions;
+    if (block.kind === 'apply' && block.positions && !stretch) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now(), worth));
     if (timeUp || reached) {
       // The day does not end on whatever came up last: one harder position closes it. It follows
       // the last part, which is the practice when a topic's test led the day (ADR-070).

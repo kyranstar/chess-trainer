@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONCEPTS } from '../content';
-import type { SessionBlock, SessionRecord } from '../db/types';
+import type { Attempt, SessionBlock, SessionRecord } from '../db/types';
 import { conceptStatuses } from '../learn/curriculum';
 import { dayLine } from './dayLine';
-import { carryFrom, countPosition, planSession, PRACTICE_POSITIONS } from './session';
+import { trainedDays } from '../progress/streak';
+import { carryFrom, countPosition, planSession, positionWeight, PRACTICE_POSITIONS, RUN_MOST } from './session';
 
 const T0 = new Date(2026, 11, 12, 9, 0, 0).getTime();
 const blk = (over: Partial<SessionBlock>): SessionBlock => ({ kind: 'apply', budgetSec: 480, spentSec: 0, status: 'pending', conceptId: null, reason: '', notice: null, attemptUuids: [], ...over });
@@ -53,5 +54,48 @@ describe('review and practice end on a count (ADR-085)', () => {
     const older = day('2026-12-10', [blk({ positions: 8, positionsDone: 3, status: 'done' })], T0 - 2 * 86_400_000);
     const last = day('2026-12-11', [blk({ positions: 8, positionsDone: 8, status: 'done' })], T0 - 86_400_000);
     expect(carryFrom([older, last], '2026-12-12')).toBeNull();
+  });
+});
+
+describe('a run counts by the moves it asked (ADR-093)', () => {
+  const run = (exerciseKind: Attempt['exerciseKind'], played: number, themes: string[] = []) => ({ exerciseKind, played: Array.from({ length: played }, () => 'e2e4'), themes });
+
+  it('a play-out by its moves of his, an opening run by its moves past the repertoire, two to a position, 1 to 3', () => {
+    // Six of his moves and five replies: 3. Stopped on his first or second move: 1.
+    expect(positionWeight(run('playout', 11, ['passed']))).toBe(3);
+    expect(positionWeight(run('playout', 2, ['stopped:1']))).toBe(1);
+    expect(positionWeight(run('playout', 3, ['stopped:2']))).toBe(1);
+    expect(positionWeight(run('playout', 5, ['stopped:3']))).toBe(2);
+    // An opening run: four past the repertoire is 2, one or two is 1, none still 1.
+    expect(positionWeight(run('opening-run', 20, ['past:4']))).toBe(2);
+    expect(positionWeight(run('opening-run', 12, ['past:1']))).toBe(1);
+    expect(positionWeight(run('opening-run', 8, ['past:0']))).toBe(1);
+    // Never more than 3, whatever a later run asks.
+    expect(positionWeight(run('opening-run', 30, ['past:9']))).toBe(RUN_MOST);
+    // A repertoire move recalled inside a run counts nothing; anything else 1.
+    expect(positionWeight(run('opening', 1, ['in-run']))).toBe(0);
+    expect(positionWeight(run('opening', 1, []))).toBe(1);
+    expect(positionWeight(run('puzzle', 3))).toBe(1);
+  });
+
+  it('a run fills its worth of the count, and the part ends at the last', () => {
+    let s = day('2026-12-13', [blk({ positions: 8, status: 'active' })]);
+    s = countPosition(s, 0, T0, 3);
+    expect(s.blocks[0]!.positionsDone).toBe(3);
+    s = countPosition(s, 0, T0, 2);
+    expect(s.blocks[0]!.positionsDone).toBe(5);
+    s = countPosition(countPosition(s, 0, T0, 2), 0, T0, 3);
+    expect(s.blocks[0]).toMatchObject({ positionsDone: 8, status: 'done' });
+  });
+
+  it('a day counts by the same worth: a full play-out is three of the five, repertoire moves in a run none', () => {
+    const ts = new Date(2026, 11, 13, 9, 0, 0).getTime();
+    const at = (x: ReturnType<typeof run>, i: number) => ({ ...x, ts: ts + i * 1000, outcome: 'success' }) as Attempt;
+    const playout = at(run('playout', 11, ['passed']), 0);
+    const twoMore = [at(run('puzzle', 3), 1), at(run('puzzle', 3), 2)];
+    expect([...trainedDays([playout, ...twoMore], [])]).toEqual(['2026-12-13']);
+    expect([...trainedDays([playout, twoMore[0]!], [])]).toEqual([]);
+    const recalls = Array.from({ length: 8 }, (_, i) => at(run('opening', 1, ['in-run']), 10 + i));
+    expect([...trainedDays([...recalls, at(run('opening-run', 20, ['past:4']), 20)], [])]).toEqual([]);
   });
 });

@@ -14,7 +14,7 @@
  * Nothing is stored; it is read from the answers and the sessions.
  */
 import type { Attempt, SessionRecord } from '../db/types';
-import { localDate } from '../schedule/session';
+import { localDate, positionWeight } from '../schedule/session';
 
 /** Positions answered on a day that make it a day trained without a finished session. */
 export const DAY_POSITIONS = 5;
@@ -27,7 +27,8 @@ export function trainedDays(attempts: Attempt[], sessions: Pick<SessionRecord, '
   for (const a of attempts) {
     if (a.outcome === 'skipped') continue;
     const d = localDate(a.ts);
-    answered.set(d, (answered.get(d) ?? 0) + 1);
+    // A run counts what it is worth in positions, a repertoire move recalled inside it nothing (ADR-093).
+    answered.set(d, (answered.get(d) ?? 0) + positionWeight(a));
   }
   for (const [d, n] of answered) if (n >= DAY_POSITIONS) days.add(d);
   return days;

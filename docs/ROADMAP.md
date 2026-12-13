@@ -82,5 +82,9 @@ A personal best after the day: harder after each solve, until the third miss. Ne
 
 Seven days trained in a run earn a rest day, held up to two; a missed day uses one and the run goes on. Next from the review: the play-out and the opening run counted as about three positions each; real games played; an honest "since you started" panel. Held for the owner: reminders.
 
+## The runs counted by their moves — BUILT 2026-12-13 (ADR-093)
+
+A play-out and an opening run count two of his moves to a position, 1 to 3, in the practice dots and the day's five. Next from the review: real games played; an honest "since you started" panel; a service-worker update check; a lighter first load.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

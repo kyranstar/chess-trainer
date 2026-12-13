@@ -19,7 +19,7 @@
  *    to practice (never to substitute text);
  *  - unused minutes flow to practice (review -> apply, learn -> apply).
  */
-import type { BlockKind, SessionBlock, SessionRecord, StudyBlockKind } from '../db/types';
+import type { Attempt, BlockKind, SessionBlock, SessionRecord, StudyBlockKind } from '../db/types';
 import { awaitingCheck, checkForSession, type ConceptStatus, nextToLearn } from '../learn/curriculum';
 import { DAY_REVIEW } from './review';
 
@@ -87,11 +87,31 @@ export function carryFrom(sessions: SessionRecord[], today: string): Carry | nul
   return { left: apply.positions - done, conceptId: apply.conceptId, ...(apply.topic ? { topic: true as const } : {}) };
 }
 
-/** One more position answered in a part that ends on a count; the part is done with the last (ADR-085). */
-export function countPosition(s: SessionRecord, i: number, now: number): SessionRecord {
+/** Moves of his in a run that count as one position (ADR-093), and the most a run counts. */
+export const RUN_MOVES_A_POSITION = 2;
+export const RUN_MOST = 3;
+
+/**
+ * What one answer is worth in positions (ADR-093): a play-out its moves of his, an opening run its
+ * moves past his repertoire, two to a position, rounded up, from 1 to 3; a repertoire move recalled
+ * inside a run 0; anything else 1. Read from what is recorded, so nothing new is stored.
+ */
+export function positionWeight(a: Pick<Attempt, 'exerciseKind' | 'played' | 'themes'>): number {
+  const by = (moves: number) => Math.min(RUN_MOST, Math.max(1, Math.ceil(moves / RUN_MOVES_A_POSITION)));
+  if (a.exerciseKind === 'playout') return by(Math.ceil(a.played.length / 2));
+  if (a.exerciseKind === 'opening-run') {
+    const past = Number(a.themes.find((t) => t.startsWith('past:'))?.slice(5));
+    return by(Number.isFinite(past) ? past : 1);
+  }
+  if (a.exerciseKind === 'opening' && a.themes.includes('in-run')) return 0;
+  return 1;
+}
+
+/** Positions answered in a part that ends on a count (one, or a run's worth, ADR-093); the part is done with the last (ADR-085). */
+export function countPosition(s: SessionRecord, i: number, now: number, n = 1): SessionRecord {
   const b = s.blocks[i];
   if (!b?.positions || b.status === 'done' || b.status === 'skipped') return s;
-  const done = Math.min(b.positions, (b.positionsDone ?? 0) + 1);
+  const done = Math.min(b.positions, (b.positionsDone ?? 0) + n);
   return withBlock(s, i, now, (x) => ({ ...x, positionsDone: done, ...(done >= x.positions! ? { status: 'done' as const } : {}) }));
 }
 

@@ -55,6 +55,10 @@ test('a day\'s practice from his games: the play-out, then the opening run from 
   expect(seen[seen.length - 1]).toBe('playout');
   const playout = page.getByTestId('playout');
   await expect(playout).toContainText('10-minute game');
+  // The practice dots before the play-out: one for each turn answered so far (ADR-093 counts the runs by their moves).
+  const dots = page.getByTestId('run-progress');
+  const before = seen.length - 1;
+  await expect(dots).toHaveAttribute('data-done', String(before));
   const ended = await playThrough(page, 'playout');
   expect(['passed', 'retried', 'no-engine']).toContain(ended);
 
@@ -77,6 +81,15 @@ test('a day\'s practice from his games: the play-out, then the opening run from 
       all.onsuccess = () => { open.result.close(); resolve(all.result); };
     };
   }));
+  // Each run filled its worth: its moves (a play-out's of his, an opening run's past the repertoire), two to a dot, 1 to 3.
+  const worth = (r: { exerciseKind: string; played: string[]; themes: string[] }) => {
+    const moves = r.exerciseKind === 'playout' ? Math.ceil(r.played.length / 2) : Number(r.themes.find((t) => t.startsWith('past:'))!.slice(5));
+    return Math.min(3, Math.max(1, Math.ceil(moves / 2)));
+  };
+  const runs = rows.filter((r) => r.exerciseKind === 'playout' || r.exerciseKind === 'opening-run') as unknown as { exerciseKind: string; played: string[]; themes: string[] }[];
+  const filled = runs.reduce((n, r) => n + worth(r), 0);
+  console.log(`runs: ${runs.map((r) => `${r.exerciseKind} ${r.themes.join(' ')} -> ${worth(r)}`).join('; ')}`);
+  await expect(dots).toHaveAttribute('data-done', String(Math.min(8, before + filled)));
   for (const kind of ['playout', 'opening-run']) {
     const mine = rows.filter((r) => r.exerciseKind === kind);
     expect(mine.length, kind).toBeGreaterThanOrEqual(1);
