@@ -1,6 +1,8 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { isPlayoutId } from '../games/playout';
 import { PlayoutReview } from './Playout';
+import { isOrunId } from '../openings/run';
+import { OpeningRunReview } from './OpeningRun';
 import { CONCEPT_BY_ID, conceptOpenings, conceptThemes, LESSON_BY_ID } from '../content';
 import type { Concept } from '../content/types';
 import { recordLessonEvent } from '../db/db';
@@ -353,6 +355,11 @@ export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, sing
       // A run from his own game that stopped: it comes back starting a move earlier (ADR-086).
       if (!games) return <p className="muted">Loading your games</p>;
       return <PlayoutReview key={itemId} itemId={itemId} games={games} sessionId={sessionId} onRecorded={onAttempt} onDone={advance} onGone={() => gone} />;
+    }
+    if (isOrunId(itemId)) {
+      // An opening run that went wrong: the other side replays its moves up to the error (ADR-087).
+      if (!games || !repertoire || book === undefined) return <p className="muted">Loading your repertoire</p>;
+      return <OpeningRunReview key={itemId} itemId={itemId} games={games} book={book} band={prefs.band} entries={repertoire} sessionId={sessionId} onRecorded={onAttempt} onDone={advance} onGone={() => gone} />;
     }
     if (itemId.startsWith('kpk:')) {
       const [, goal, ...rest] = itemId.split(':');

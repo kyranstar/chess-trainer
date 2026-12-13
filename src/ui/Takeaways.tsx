@@ -24,6 +24,7 @@ export function takeawayRows(attempts: Attempt[]): Row[] {
     { id: 'questions', label: 'Questions from your games', k: s.questions.right, n: s.questions.n, unit: 'right' },
     { id: 'missed', label: 'Moves you had missed', k: s.missed.right, n: s.missed.n, unit: 'found' },
     { id: 'playouts', label: 'Play-outs from your games', k: s.playouts.right, n: s.playouts.n, unit: 'with six safe moves' },
+    { id: 'openings', label: 'Openings from move 1', k: s.openings.right, n: s.openings.n, unit: 'with no big error' },
     { id: 'reviews', label: 'Seen before', k: s.reviews.right, n: s.reviews.n, unit: 'remembered' },
   ].filter((r) => r.n > 0);
 }
@@ -41,7 +42,7 @@ export function Takeaways({ attempts }: { attempts: Attempt[] }) {
   if (s.scored === 0 && rows.length === 0) return <p className="metric-empty" data-testid="run-summary">Nothing answered yet.</p>;
   const { weakest, clean } = takeawayLines(rows);
   const missedPuzzles = attempts.filter((a) => a.exerciseKind === 'puzzle' && a.outcome === 'fail').slice(0, 5);
-  const fromGames = attempts.filter((a) => (a.exerciseKind === 'own-move' || a.exerciseKind === 'sense' || a.exerciseKind === 'own-game' || a.exerciseKind === 'playout') && a.outcome === 'fail').length;
+  const fromGames = attempts.filter((a) => (a.exerciseKind === 'own-move' || a.exerciseKind === 'sense' || a.exerciseKind === 'own-game' || a.exerciseKind === 'playout' || a.exerciseKind === 'opening-run') && a.outcome === 'fail').length;
   return (
     <div className="takeaways" data-testid="run-summary">
       {s.scored > 0 && (

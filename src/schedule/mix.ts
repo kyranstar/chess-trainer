@@ -69,6 +69,8 @@ export interface RunSummary {
   missed: Tally;
   /** Play-outs from his games run with six safe moves (ADR-086). */
   playouts: Tally;
+  /** Openings played from move 1 with no big error (ADR-087). */
+  openings: Tally;
   /** Things due again that were recalled. */
   reviews: Tally;
   /** Everything that was scored, and how much of it passed. */
@@ -79,7 +81,7 @@ export interface RunSummary {
 export function runSummary(attempts: Attempt[]): RunSummary {
   const out: RunSummary = {
     moves: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0, unrated: 0 },
-    questions: { right: 0, n: 0 }, puzzles: { right: 0, n: 0 }, missed: { right: 0, n: 0 }, playouts: { right: 0, n: 0 }, reviews: { right: 0, n: 0 }, passed: 0, scored: 0,
+    questions: { right: 0, n: 0 }, puzzles: { right: 0, n: 0 }, missed: { right: 0, n: 0 }, playouts: { right: 0, n: 0 }, openings: { right: 0, n: 0 }, reviews: { right: 0, n: 0 }, passed: 0, scored: 0,
   };
   const count = (t: Tally, a: Attempt) => {
     t.n++;
@@ -87,6 +89,7 @@ export function runSummary(attempts: Attempt[]): RunSummary {
   };
   for (const a of attempts) {
     if (a.themes.includes('left')) continue; // shown and left unanswered
+    if (a.themes.includes('in-run')) continue; // a repertoire move inside an opening run: the run is counted
     const scored = a.outcome !== 'skipped';
     if (a.scheduledReview) {
       if (scored) count(out.reviews, a);
@@ -99,6 +102,8 @@ export function runSummary(attempts: Attempt[]): RunSummary {
       if (scored) count(out.missed, a);
     } else if (a.exerciseKind === 'playout') {
       if (scored) count(out.playouts, a);
+    } else if (a.exerciseKind === 'opening-run') {
+      if (scored) count(out.openings, a);
     } else if (a.exerciseKind === 'puzzle' || a.exerciseKind === 'lesson-try' || a.exerciseKind === 'endgame' || a.exerciseKind === 'opening') {
       if (scored) count(out.puzzles, a);
     }

@@ -9,6 +9,7 @@ import { getMeta } from '../db/db';
 import type { Attempt } from '../db/types';
 import { clockLeft } from '../games/metrics';
 import { lossRateLines } from '../games/playout';
+import { earlyErrorLines, movesText } from '../openings/run';
 import type { GameRecord } from '../games/types';
 import { withdrawnControls } from '../games/sense';
 import { retention, unseenAccuracy } from '../metrics/metrics';
@@ -240,6 +241,7 @@ export function ProgressAll({ learner }: { learner: Learner }) {
           <ChancesCard rows={rows} />
           <HowCard rows={rows} />
           {games && <LossRateCard games={games} />}
+          {games && <EarlyErrorsCard games={games} />}
         </Section>
       )}
       {rows.length > 0 && (
@@ -410,6 +412,23 @@ function LossRateCard({ games }: { games: GameRecord[] }) {
         <span key={tc} className="pcard-sub" data-testid={`loss-rate-${tc}`}>
           <strong>{recent.per40!.toFixed(1)}</strong> per 40 moves in your last {recent.games} rated {tc === 'blitz' ? '5-minute' : '10-minute'} games
           {before.per40 !== null && before.games > 0 ? ` (${before.per40.toFixed(1)} in the ${before.games} before)` : ''}
+        </span>
+      ))}
+    </section>
+  );
+}
+
+/** Lines he keeps going wrong in early: a big error by move 10 in games after the same first two moves each (ADR-087). */
+function EarlyErrorsCard({ games }: { games: GameRecord[] }) {
+  const lines = earlyErrorLines(games).slice(0, 3);
+  if (!lines.length) return null;
+  return (
+    <section className="pcard is-static" data-testid="card-early-errors">
+      <span className="pcard-head"><span className="pcard-title">Big errors by move 10</span></span>
+      {lines.map(({ side, prefix, recent, before }) => (
+        <span key={`${side}|${prefix.join(',')}`} className="pcard-sub" data-testid="early-errors-line">
+          <strong>{recent.early} of your last {recent.games}</strong> games as {side === 'white' ? 'White' : 'Black'} after {movesText(prefix)}
+          {before.games > 0 ? ` (${before.early} of ${before.games} before)` : ''}
         </span>
       ))}
     </section>
@@ -601,7 +620,7 @@ export function PositionView({ uuid, learner }: { uuid: string; learner: Learner
     );
   }
   if (a.exerciseKind !== 'puzzle') {
-    const what: Record<string, string> = { opening: 'Repertoire move', endgame: 'King and pawn ending', 'own-game': 'Position from your own game', sense: 'Question from your own game', 'own-move': 'Your own move in a position from your game', playout: 'Play-out from your own game' };
+    const what: Record<string, string> = { opening: 'Repertoire move', endgame: 'King and pawn ending', 'own-game': 'Position from your own game', sense: 'Question from your own game', 'own-move': 'Your own move in a position from your game', playout: 'Play-out from your own game', 'opening-run': 'Opening from move 1' };
     return (
       <div className="page" data-testid="attempt-other">{back}
         <h1>{what[a.exerciseKind] ?? 'Exercise'}</h1>

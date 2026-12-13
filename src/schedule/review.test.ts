@@ -188,6 +188,14 @@ describe('what enters the review queue, and what leaves it (policy v2)', () => {
     expect(isOwnGameItem('playout:g1:24')).toBe(true);
   });
 
+  it('an opening run that went wrong leaves review after two clean runs on different days (ADR-087)', () => {
+    const base = { exerciseId: 'orun:white:e2e4,e7e5', exerciseKind: 'opening-run' as const };
+    expect(run([[0, 'success']], base)).toBeUndefined();
+    expect(run([[0, 'fail'], [1, 'success']], base)!.retired).toBeUndefined();
+    expect(run([[0, 'fail'], [1, 'success'], [4, 'success']], base)!.retired).toBe('graduated');
+    expect(isOwnGameItem('orun:white:e2e4,e7e5')).toBe(true);
+  });
+
   it('a position missed four times is set aside instead of coming back every day', () => {
     const s = run([[0, 'fail'], [1, 'fail'], [2, 'fail'], [3, 'fail']], { exerciseId: 'lichess:hard', exerciseKind: 'puzzle' })!;
     expect(s.retired).toBe('set-aside');

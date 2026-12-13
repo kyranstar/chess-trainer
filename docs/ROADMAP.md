@@ -60,5 +60,8 @@ The home screen (the run of days and this week, one filled block for the day, ti
 ## "Play it out" — BUILT 2026-12-13 (ADR-086, owner request)
 Six of his own moves from his rated 5- and 10-minute games, each checked for safety, once a day in practice; a loss stops the run with the look that would have caught it; stopped runs in review; losses per 40 moves on All statistics. Not verified by the builder: the browser tests and the phone. Gate: 5-minute losses per 40 moves, next 20 games against the last 20, from 2.6 to 1.6 or below (below the long-run 1.9 too).
 
+## "Play the opening" — BUILT 2026-12-13 (ADR-087, owner request)
+His side from move 1 in the line he goes wrong in early, through his repertoire and four moves past it, once a day after the play-out; a big error stops on its reply with one try and the move to add; stopped runs in review; big errors by move 10 on All statistics. Not verified by the builder: the browser tests and the phone. Gate: games as White after 1.e4 e5 2.Nf3 Nc6 with a big error by move 10, next 20 against the last 20, from 11 to 5 or fewer.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

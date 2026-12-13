@@ -44,6 +44,9 @@ import { movesToAsk, positionOf, seenPositions } from '../schedule/position';
 import { type DrillPosition, drillPositions } from '../games/metrics';
 import { type PlayoutPick, playoutForDay } from '../games/playout';
 import { PlayoutDrill } from './Playout';
+import { type OrunPick, openingRunForDay } from '../openings/run';
+import { OpeningRun } from './OpeningRun';
+import { useOpeningBook, useOpeningPrefs, useStoredRepertoire } from './Openings';
 
 /** A small stable hash for choosing among a few candidates by turn. */
 function hashOf(text: string): number {
@@ -502,6 +505,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // Set while a block is being closed because its time is up: nothing new is put on screen in between.
   const [leavingIdx, setLeavingIdx] = useState<number | null>(null);
   const games = useGames();
+  const openingBook = useOpeningBook();
+  const repertoire = useStoredRepertoire();
+  const openingPrefs = useOpeningPrefs();
   const [testIndex, setTestIndex] = useState(0);
   const senseShown = useRef(new Set<string>());
   const learnShown = useRef(false);
@@ -517,6 +523,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const moveLatch = useRef<{ index: number; pick: MovePick | null } | null>(null);
   const drillLatch = useRef<{ index: number; pick: DrillPosition | null } | null>(null);
   const playoutLatch = useRef<{ index: number; pick: PlayoutPick | null } | null>(null);
+  const orunLatch = useRef<{ index: number; pick: OrunPick | null } | null>(null);
   const topicLatch = useRef<{ index: number; turn: TopicTurn | null } | null>(null);
   /** The topic's own puzzles have run out today (the stream said so). */
   const topicPuzzlesOut = useRef(false);
@@ -644,8 +651,20 @@ export function SessionRun({ learner }: { learner: Learner }) {
     playoutLatch.current = { index: testIndex, pick };
     return pick;
   })();
+  // The day's opening run (ADR-087): his side of a line he keeps losing early, from move 1, against
+  // the moves his opponents played or players at his level play, as the turn after the play-out.
+  // Once a day, not in a carried-over part, not while a run on one clock is open.
+  const openingTurn: OrunPick | null = (() => {
+    if (block.kind !== 'apply' || block.carry || !games || leaving || stretch || playoutTurn) return null;
+    if (orunLatch.current?.index === testIndex) return orunLatch.current.pick;
+    const at = testIndex - partStart.current!.at === (concept ? LESSON_LEAD : 0) + 1;
+    // Still loading the book or the repertoire: this turn goes to the next exercise, so nothing swaps mid-question.
+    const pick = at && !runOpen() && openingBook !== undefined && repertoire ? openingRunForDay(games, learner.attempts, localDate(Date.now()), localDate, `${session.id}|${testIndex}`) : null;
+    orunLatch.current = { index: testIndex, pick };
+    return pick;
+  })();
   const drillTurn: DrillPosition | null = (() => {
-    if (block.kind !== 'apply' || !games || leaving || stretch || playoutTurn) return null;
+    if (block.kind !== 'apply' || !games || leaving || stretch || playoutTurn || openingTurn) return null;
     if (drillLatch.current?.index === testIndex) return drillLatch.current.pick;
     let pick: DrillPosition | null = null;
     if (topicTask) {
@@ -664,7 +683,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return pick;
   })();
   const moveTurn: MovePick | null = (() => {
-    if (block.kind !== 'apply' || !games || leaving || stretch || drillTurn || playoutTurn) return null;
+    if (block.kind !== 'apply' || !games || leaving || stretch || drillTurn || playoutTurn || openingTurn) return null;
     if (moveLatch.current?.index === testIndex) return moveLatch.current.pick;
     // While a run on one clock is open (ADR-073) its next position comes now, whatever this
     // turn would have been: a puzzle between two positions of one clock would break the run.
@@ -683,7 +702,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
     return pick;
   })();
   const senseTurn: SenseItem | null = (() => {
-    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn || playoutTurn || topicTask) return null;
+    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn || playoutTurn || openingTurn || topicTask) return null;
     // With no concept to practise, every turn of the practice block comes from the learner's games.
     if (block.kind === 'apply' ? !ownTurn : testIndex % 2 === 1) return null;
     const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
@@ -793,6 +812,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
         <KeepLast>
           {playoutTurn ? (
             <PlayoutDrill key={playoutTurn.item.id} item={playoutTurn.item} game={playoutTurn.game} start={playoutTurn.start} level={playoutTurn.level} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
+          ) : openingTurn && games && repertoire && openingBook !== undefined ? (
+            <OpeningRun key={`orun-${testIndex}`} side={openingTurn.side} script={openingTurn.script} seed={openingTurn.seed} book={openingBook} band={openingPrefs.band} entries={repertoire} games={games} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
           ) : drillTurn ? (
             <OwnGameDrill key={drillTurn.id} drill={drillTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} topic={topicTask ? { conceptId: concept!.id, task: topicTask } : undefined} />
           ) : moveTurn ? (
