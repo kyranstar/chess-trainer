@@ -16,16 +16,19 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { DbContext } from '../app/store';
 import { getMeta, openDb, type TrainerDB } from '../db/db';
 import { installPack } from '../db/pack';
+import { tryFromHash } from '../share/tryLink';
 import { WhatIsSaved } from '../ui/About';
+import { FindTheMove } from '../ui/FindTheMove';
 import { applyLook, isLookId, LOOK_SETTING } from '../ui/looks';
 import { AccountContext, type AccountInfo } from './context';
 import { hasNoPractice, pullCopy } from './copy';
-import { accountToGuest, AFTER_SIGN_IN_KEY, currentGuestDb, dbNameFor, deviceStorage, GUEST_KEY, guestDbName, inferUsername, startGuest, takeGuest, TOUR_KEY } from './device';
-import { AccessError, Blocked, LinkChessCom, Restoring, Splash } from './Onboarding';
+import { accountToGuest, AFTER_SIGN_IN_KEY, currentGuestDb, dbNameFor, deviceStorage, GUEST_KEY, guestDbName, inferUsername, probeStorage, startGuest, takeGuest, TOUR_KEY } from './device';
+import { AccessError, AppMark, Blocked, LinkChessCom, Restoring, Splash } from './Onboarding';
 import { setRole } from './role';
 import { getAccountService } from './service';
 import { Tour, Welcome } from './Tour';
 import type { Access, AccountService } from './types';
+import { setTourStep } from './usage';
 import { useCopySync } from './useCopySync';
 import { useUsage } from './useUsage';
 
@@ -93,6 +96,10 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   const [opened, setOpened] = useState<Opened | null>(null);
   /** The guest's database while the tour runs in front of it. */
   const [touring, setTouring] = useState<TrainerDB | null>(null);
+  // A "Find the move" link opened on a new device (ADR-090): its position comes before the welcome,
+  // and the tour then starts at its question.
+  const [shared, setShared] = useState(() => tryFromHash(window.location.hash));
+  const [fromQuestion, setFromQuestion] = useState(false);
   /** "What is saved", read from the welcome screen before anything else. */
   const [about, setAbout] = useState(() => window.location.hash.startsWith('#/about'));
   /**
@@ -276,7 +283,7 @@ function Accounts({ service, children }: { service: AccountService; children: Re
   }
   if (access.kind === 'error') return <AccessError service={service} message={access.message} />;
   // The tour is counted too: how far someone got who left in the middle of it is the point of counting it.
-  if (touring) return <><Usage db={touring} account={{ uid: GUEST, email: '', name: '', admin: false, guest: true, service }} /><Tour db={touring} service={service} onDone={endTour} /></>;
+  if (touring) return <><Usage db={touring} account={{ uid: GUEST, email: '', name: '', admin: false, guest: true, service }} /><Tour db={touring} service={service} onDone={endTour} fromQuestion={fromQuestion} /></>;
   // Opening (an account or a guest), or a sign-in on its way back from Google.
   if (access.kind === 'allowed' || guestDb || service.pending()) return <Splash />;
   if (about) {
@@ -291,5 +298,31 @@ function Accounts({ service, children }: { service: AccountService; children: Re
       </div>
     );
   }
+  if (shared) {
+    const next = () => {
+      // The link's address is left behind, so the app does not open on it again after the tour.
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      setShared(null);
+      // A browser that keeps nothing gets the welcome, which says so.
+      void probeStorage().then((kept) => {
+        if (kept === 'none') return;
+        setFromQuestion(true);
+        tryIt();
+      });
+    };
+    return <SharedArrival key={shared.id} puzzle={shared} onNext={next} />;
+  }
   return <Welcome service={service} error={access.kind === 'signed-out' ? access.error : undefined} onTry={tryIt} onAbout={() => setAbout(true)} />;
+}
+
+function SharedArrival({ puzzle, onNext }: { puzzle: Parameters<typeof FindTheMove>[0]['puzzle']; onNext: () => void }) {
+  useEffect(() => setTourStep(1), []);
+  return (
+    <div className="page onboard tour shared-arrival" data-testid="shared-arrival">
+      <p className="welcome-name"><AppMark />Chess Trainer</p>
+      <div className="tour-body">
+        <FindTheMove puzzle={puzzle} nextLabel="Continue" onNext={onNext} />
+      </div>
+    </div>
+  );
 }

@@ -28,7 +28,8 @@ async function finishADay(page: Page) {
   await expect(page.getByTestId('summary')).toContainText('Done for today');
 }
 
-const DAY_TEXT = /^Chess Trainer · Dec 2\n🟩🟩 test\n2 of 2( · hardest solved \d+)?\nhttp:\/\/localhost:4173\/$/;
+// With a hardest position, the link opens it (ADR-090); without one, the app.
+const DAY_TEXT = /^Chess Trainer · Dec 2\n🟩🟩 test\n2 of 2( · hardest solved \d+\nhttp:\/\/localhost:4173\/#\/try\/[A-Za-z0-9]+\/\S+_[wb]_\S+\/[a-h1-8qrbn.]+|\nhttp:\/\/localhost:4173\/)$/;
 
 test("the day's grid and its picture go to the share sheet", async ({ page }) => {
   // A share sheet that can take files and notes what it was given (a phone's cannot be driven).
@@ -60,6 +61,12 @@ test("the day's grid and its picture go to the share sheet", async ({ page }) =>
   expect(seen!.text).toMatch(DAY_TEXT);
   expect(seen!.files).toEqual([{ name: 'chess-trainer-2026-12-02.png', type: 'image/png', width: 1080, height: 1080 }]);
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  // The link in the text opens the day's hardest position.
+  const link = seen!.text!.split('\n').at(-1)!;
+  if (link.includes('#/try/')) {
+    await page.goto(link);
+    await expect(page.getByTestId('try-page')).toContainText('to move. Find the best move.');
+  }
 });
 
 test('with no share sheet the text is copied', async ({ page, context }, info) => {

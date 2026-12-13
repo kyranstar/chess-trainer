@@ -9,15 +9,18 @@ import type { Attempt } from '../db/types';
 import { usePool } from '../app/store';
 import { solverStart } from '../puzzles/topicLadder';
 import { dayCard, shareText } from '../share/day';
+import { tryHref } from '../share/tryLink';
 import { type DaySharer, sendDay } from '../share/send';
 import { appAddress } from './Share';
 
 export function ShareDay({ attempts, date, streak }: { attempts: Attempt[]; date: string; streak: number }) {
   const card = useMemo(() => dayCard(attempts, { date, streak }), [attempts, date, streak]);
   const address = appAddress();
-  const text = useMemo(() => shareText(card, address), [card, address]);
   const pool = usePool();
   const puzzle = card.hardest && pool ? pool.byId.get(card.hardest.id) ?? null : null;
+  // The link opens the day's hardest position for whoever taps it (ADR-090); without one, the app.
+  const link = puzzle ? tryHref(puzzle, address) : address;
+  const text = useMemo(() => shareText(card, link), [card, link]);
   const [file, setFile] = useState<File | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [shown, setShown] = useState(false);

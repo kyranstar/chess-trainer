@@ -20,6 +20,7 @@ import { GameBreakdown, GamesList, HowYouPlay, MetricDetail } from './ui/Progres
 import { MorePageView } from './ui/ProgressMore';
 import { DeepGamesList, DeepPage } from './ui/ProgressDeep';
 import { BaselineRun, SessionRun, Today } from './ui/Today';
+import { TryPage } from './ui/TryPage';
 
 /** The four places, each with an icon so they can be told apart at a glance (ADR-064). */
 const TABS = [
@@ -111,6 +112,7 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
   } else if (tab === 'account') page = <AccountPage />;
   else if (tab === 'admin') page = <AdminPage />;
   else if (tab === 'about') page = <AboutPage />;
+  else if (tab === 'try') page = <TryPage route={route} learner={learner} />;
   else page = <Today learner={learner} />;
 
   return (

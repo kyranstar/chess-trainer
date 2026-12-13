@@ -181,10 +181,11 @@ const DAY = [
 ];
 
 /** Screens two to four. `onDone` is called when the tour is finished or left. */
-export function Tour({ db, service, onDone }: { db: TrainerDB; service: AccountService; onDone: () => void }) {
+/** `fromQuestion`: the position was already solved, from a shared link (ADR-090), so the tour starts at its question. */
+export function Tour({ db, service, onDone, fromQuestion = false }: { db: TrainerDB; service: AccountService; onDone: () => void; fromQuestion?: boolean }) {
   const [step, setStep] = useState<2 | 3 | 4>(2);
   // The question follows the position on the same counted step (the daily count knows four steps; ADR-066).
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(fromQuestion);
   // Someone new to chess is not asked about Chess.com: the tour ends a screen earlier.
   const [newToChess, setNewToChess] = useState(false);
   useEffect(() => {

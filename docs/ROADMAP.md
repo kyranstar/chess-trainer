@@ -70,5 +70,9 @@ The checks and the browser suite in both browsers run on GitHub on every push; p
 
 The done card's "Share today": the day's grid as text and a picture of the day, made on the device. Next from the same review, in order: "Find the move" links (one Lichess position as a link that opens on the board); skill runs and personal bests; a rest day for each week trained; the play-out and the opening run counted as about three positions each. Held for the owner: his numbers or games in public, counting arrivals from shared links, leaderboards.
 
+## "Find the move" links — BUILT 2026-12-13 (ADR-090)
+
+The day's hardest position as a link that opens on the board, before the welcome on a new device. Next from the review: skill runs and personal bests; a rest day for each week trained; the play-out and the opening run counted as about three positions each; real games played; an honest "since you started" panel. Later, perhaps: a "send this position" button after any Lichess puzzle.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.
