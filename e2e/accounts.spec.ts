@@ -1456,7 +1456,7 @@ test('the tour can be gone through with the keyboard alone, and says what happen
   await expect(page.getByRole('heading', { name: 'Keep your progress' })).toBeFocused();
   await page.getByTestId('tour-sign-in-later').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Play on Chess.com?' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Where do you play?' })).toBeFocused();
   // Typing in the name field keeps the focus in it.
   await page.getByTestId('chesscom-input').fill('sam');
   await page.getByTestId('chesscom-input').press('x');
