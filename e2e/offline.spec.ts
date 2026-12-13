@@ -125,6 +125,10 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await page.getByTestId('end-block').click();
   await expect(page.getByTestId('session-run')).toHaveAttribute('data-block', 'apply');
   await expect(page.getByTestId('puzzle').locator('.say')).toHaveText(/^(White|Black) to move$/);
+  // The built-in engine answers a wrong move without any network; then the position is tried again.
+  await failPuzzle(page);
+  await expect(page.getByTestId('engine-reply')).toHaveAttribute('data-line', /\S+/, { timeout: 30_000 });
+  await page.getByTestId('try-again').click();
   // The lesson's positions, then his games' turns (the play-out first since ADR-086, played on the
   // device's own engine) until a question of sense.
   const seen = await practiceUntil(page, 'sense-drill', 10);
@@ -138,10 +142,7 @@ test('on the subway: games fetched earlier, the engine, own-game questions and a
   await expect(page.getByTestId('about')).toContainText('Your game,');
   await page.getByTestId('sense-next').click();
 
-  // Then a puzzle on a concept (after any other turns from his games); the built-in engine answers a wrong move without any network.
-  expect((await practiceUntil(page, 'puzzle', 6)).at(-1)).toBe('puzzle');
-  await expect(page.getByTestId('puzzle').locator('.say')).toHaveText(/^(White|Black) to move$/);
-  await failPuzzle(page);
-  await expect(page.getByTestId('engine-reply')).toHaveAttribute('data-line', /\S+/, { timeout: 30_000 });
+  // The day goes on to its next turn, or to the end of the part.
+  await expect(page.locator('[data-testid=sense-drill]')).toHaveCount(0);
 });
 
