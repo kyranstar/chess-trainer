@@ -5,11 +5,14 @@ import { openApp } from './helpers';
 // version is stood in for by the same service worker with one more line, served from here.
 // Chromium only (the file name keeps it out of WebKit, as for the other service-worker tests).
 
+/** The service worker is active and, after one reload, controls the page, as on a phone that opened the app before. */
 async function installed(page: Page) {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
-    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
   });
+  await page.reload();
+  await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 }
 
 async function nextVersionOnServer(context: BrowserContext) {
