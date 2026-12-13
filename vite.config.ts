@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
@@ -14,6 +16,20 @@ export default defineConfig({
     react(),
     // A published build says what a shared link shows (ADR-066); a local build has no address to name.
     { name: 'social-tags', transformIndexHtml: () => socialTags(process.env.VITE_PUBLIC_URL) },
+    // Browser tests only (ADR-094): `vite preview` serves a next version of the service worker
+    // to a browser that carries the cookie next-version=1. A published build has no such server.
+    {
+      name: 'next-version-for-tests',
+      configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (!(req.url ?? '').replace(/\?.*/, '').endsWith('/sw.js') || !/(?:^|;\s*)next-version=1(?:;|$)/.test(req.headers.cookie ?? '')) return next();
+          const sw = readFileSync(resolve(server.config.root, server.config.build.outDir, 'sw.js'), 'utf8');
+          res.setHeader('Content-Type', 'text/javascript');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(`${sw}\n// next version\n`);
+        });
+      },
+    },
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],

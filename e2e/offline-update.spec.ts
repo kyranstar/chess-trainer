@@ -15,40 +15,43 @@ async function installed(page: Page) {
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 }
 
-async function nextVersionOnServer(context: BrowserContext) {
-  const asked: string[] = [];
-  await context.route('**/sw.js', async (route) => {
-    asked.push(route.request().url());
-    const response = await route.fetch();
-    await route.fulfill({ response, body: `${await response.text()}\n// next version` });
-  });
-  return asked;
+/** From now on the preview server hands this browser a next version of the service worker (vite.config.ts). */
+async function nextVersionOnServer(context: BrowserContext, baseURL: string) {
+  await context.addCookies([{ name: 'next-version', value: '1', url: baseURL }]);
 }
+
+/** What the service worker registration holds, for the log when a test fails. */
+const workers = (page: Page) =>
+  page.evaluate(async () => {
+    const r = await navigator.serviceWorker.getRegistration();
+    return { installing: !!r?.installing, waiting: !!r?.waiting, active: !!r?.active, controlled: !!navigator.serviceWorker.controller };
+  }).catch(() => 'page reloading');
 
 const backInView = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
-test('a new version found on coming back to the home screen is taken at once', async ({ page, context }) => {
+test('a new version found on coming back to the home screen is taken at once', async ({ page, context, baseURL }) => {
   await openApp(page);
   await installed(page);
   await page.evaluate(() => ((window as unknown as { mark: number }).mark = 1));
-  const asked = await nextVersionOnServer(context);
+  await nextVersionOnServer(context, baseURL!);
   const reloaded = page.waitForEvent('load', { timeout: 45_000 });
   await backInView(page);
+  setTimeout(() => void workers(page).then((w) => console.log('after coming back:', JSON.stringify(w))), 8_000);
   await reloaded;
-  console.log(`sw.js asked ${asked.length} time(s)`);
   await expect(page.getByTestId('app')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { mark?: number }).mark)).toBeUndefined();
   await expect(page.getByText('A new version is ready')).toHaveCount(0);
 });
 
-test('with a board on screen the new version waits for Update now', async ({ page, context }) => {
+test('with a board on screen the new version waits for Update now', async ({ page, context, baseURL }) => {
   await openApp(page);
   await installed(page);
   await page.goto('./#/practice/run?concept=tactics.double-attack');
   await expect(page.locator('html.focus-mode')).toHaveCount(1);
   await page.evaluate(() => ((window as unknown as { mark: number }).mark = 1));
-  await nextVersionOnServer(context);
+  await nextVersionOnServer(context, baseURL!);
   await backInView(page);
+  setTimeout(() => void workers(page).then((w) => console.log('board, after coming back:', JSON.stringify(w))), 8_000);
   await expect(page.getByText('A new version is ready')).toBeVisible({ timeout: 45_000 });
   expect(await page.evaluate(() => (window as unknown as { mark?: number }).mark)).toBe(1);
   const reloaded = page.waitForEvent('load');
