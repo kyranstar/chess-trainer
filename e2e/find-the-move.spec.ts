@@ -82,3 +82,37 @@ test('someone using the app gets the position on its own page, unrecorded, and g
   expect(await page.evaluate(() => window.location.hash)).toBe('#/today');
   expect(await storedAttempts(page)).toEqual([]);
 });
+
+test('a solved position is sent on with a mark per move and the same link (ADR-099)', async ({ page }) => {
+  await newDevice(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __shared: ShareData[] };
+    w.__shared = [];
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: ShareData) => void w.__shared.push({ title: d.title, text: d.text }) });
+  });
+  await page.goto(`./${LINK}`);
+  const arrival = page.getByTestId('shared-arrival');
+  const solver = page.getByTestId('find-move');
+  await expect(page.getByTestId('find-move-send')).toHaveCount(0);
+  await playMove(arrival, 'h7h6');
+  await expect(arrival).toContainText('Not that one. Try another move.');
+  await expect(solver).toHaveAttribute('data-locked', 'false');
+  await playMove(arrival, 'f2g1');
+  await expect(solver).toHaveAttribute('data-ply', '3');
+  await expect(solver).toHaveAttribute('data-locked', 'false');
+  await playMove(arrival, 'f4e2');
+  await expect(solver).toHaveAttribute('data-ply', '5');
+  await expect(solver).toHaveAttribute('data-locked', 'false');
+  await page.getByTestId('find-move-show').click();
+  await expect(page.getByTestId('find-move-solved')).toHaveText('Solved.');
+  await page.getByTestId('find-move-send').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: ShareData[] }).__shared.length)).toBe(1);
+  const sent = await page.evaluate(() => (window as unknown as { __shared: ShareData[] }).__shared[0]!);
+  const lines = sent.text!.split('\n');
+  expect(lines.slice(0, 2)).toEqual(['Chess Trainer · Find the move', '🟨🟩⬛']);
+  expect(lines[2]!.endsWith(LINK)).toBe(true);
+  // "Continue" is still the way on.
+  await page.getByTestId('find-move-next').click();
+  await expect(page.getByTestId('tour-step')).toHaveAttribute('data-asking', 'true');
+});

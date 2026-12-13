@@ -3,12 +3,18 @@
  * tour's position is. The other side's replies play by themselves, any mate is accepted, a
  * wrong move stands for a moment and is taken back, and the answer can be shown (a quiet link
  * until two moves have missed, then a button). Nothing here is recorded as practice.
+ * Once solved, "Send it on" passes the same position on with a mark per move (ADR-099).
  */
 import { useEffect, useRef, useState } from 'react';
 import { applyUci, fenOf, isLegalUci, positionFromFen, type Uci } from '../chess/rules';
 import { expectedMove, type PuzzleRun, startRun, submitMove } from '../puzzles/run';
 import type { Puzzle } from '../puzzles/types';
 import { Board } from './Board';
+import type { Mark } from '../share/day';
+import { findText } from '../share/findText';
+import { type DaySharer, sendDay } from '../share/send';
+import { tryHref } from '../share/tryLink';
+import { appAddress } from './Share';
 
 const TAKE_BACK_MS = 650;
 const REPLY_MS = 450;
@@ -22,6 +28,9 @@ export function FindTheMove({ puzzle, nextLabel, onNext }: { puzzle: Puzzle; nex
   const [locked, setLocked] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [said, setSaid] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
   const n = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -29,7 +38,7 @@ export function FindTheMove({ puzzle, nextLabel, onNext }: { puzzle: Puzzle; nex
   useEffect(() => heading.current?.focus(), []);
   const side = run.solver === 'white' ? 'White' : 'Black';
 
-  function play(uci: Uci) {
+  function play(uci: Uci, answer = false) {
     const pos = positionFromFen(run.fen);
     if (run.done || locked || !isLegalUci(pos, uci)) return setResetKey((k) => k + 1);
     const after = fenOf(applyUci(pos, uci));
@@ -49,6 +58,7 @@ export function FindTheMove({ puzzle, nextLabel, onNext }: { puzzle: Puzzle; nex
       return;
     }
     setFlash(`right:${++n.current}`);
+    setMarks((m) => [...m, answer ? 'miss' : misses > 0 ? 'help' : 'hit']);
     setMoved(true);
     setMisses(0);
     if (r.verdict === 'solved') return setRun(r.run);
@@ -60,6 +70,16 @@ export function FindTheMove({ puzzle, nextLabel, onNext }: { puzzle: Puzzle; nex
       setLast(r.reply ?? null);
       setLocked(false);
     }, REPLY_MS);
+  }
+
+  async function sendOn() {
+    const text = findText(marks, tryHref(puzzle, appAddress()));
+    const how = await sendDay(navigator as DaySharer, { text });
+    if (how === 'copied') {
+      setSaid('Copied');
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setSaid(null), 2000);
+    } else if (how === 'failed') setShown(text);
   }
 
   return (
@@ -79,8 +99,14 @@ export function FindTheMove({ puzzle, nextLabel, onNext }: { puzzle: Puzzle; nex
       </div>
       <div className="tour-actions">
         {run.done
-          ? <button className="primary big" data-testid="find-move-next" onClick={onNext}>{nextLabel}</button>
-          : <button className={misses >= 2 ? 'big' : 'link quiet-link'} data-testid="find-move-show" data-offered={misses >= 2} disabled={locked} onClick={() => play(expectedMove(run))}>Show the answer</button>}
+          ? (
+            <>
+              <button className="primary big" data-testid="find-move-next" onClick={onNext}>{nextLabel}</button>
+              <button className="big" data-testid="find-move-send" aria-live="polite" onClick={() => void sendOn()}>{said ?? 'Send it on'}</button>
+              {shown && <pre className="share-text" data-testid="find-move-text">{shown}</pre>}
+            </>
+          )
+          : <button className={misses >= 2 ? 'big' : 'link quiet-link'} data-testid="find-move-show" data-offered={misses >= 2} disabled={locked} onClick={() => play(expectedMove(run), true)}>Show the answer</button>}
       </div>
     </div>
   );

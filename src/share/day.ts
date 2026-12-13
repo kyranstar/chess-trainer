@@ -44,7 +44,7 @@ export function dayCard(attempts: Attempt[], o: { date: string; streak: number }
   return { date: o.date, rows, right: answered.filter((a) => a.outcome === 'success').length, total: answered.length, streak: o.streak, hardest };
 }
 
-const SQUARE: Record<Mark, string> = { hit: '\u{1F7E9}', help: '\u{1F7E8}', miss: '⬛' };
+export const SQUARE: Record<Mark, string> = { hit: '\u{1F7E9}', help: '\u{1F7E8}', miss: '⬛' };
 
 /** "Dec 8", from a local date, the same on every device. */
 export function cardDate(date: string): string {

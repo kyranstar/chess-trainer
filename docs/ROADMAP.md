@@ -106,7 +106,7 @@ After ADR-089 to ADR-095. Three faults fixed first (ADR-096). The ideas, best fi
 3. The training goals on the Progress overview: the play-out and opening measures, each with the games counted toward its 20. BUILT (ADR-097).
 4. A warm-up before review (owner): 9 of his 18 unfinished days stopped in or just after review, where he answers 41 to 51%.
 5. The king-and-pawn practice as a ladder by distance to queening (owner): 5 wins in 28 starts, most lost on the first move; the test unchanged.
-6. "Find the move" as a loop: pass a solved position on; a page of its own for the link preview (owner, for the words strangers see).
+6. "Find the move" as a loop: pass a solved position on; a page of its own for the link preview (owner, for the words strangers see). Passing on: BUILT (ADR-099).
 7. Move, capture and solve sounds made on the device, with a switch.
 8. The trapped piece as the next topic lesson (owner): his weakest theme, 5 of 19.
 9. On review, ask what is lost rather than safe or not (owner): 29 of 57 on a two-way question.

@@ -978,3 +978,15 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Tests.** `src/chess/words.test.ts` (6): a move in words, check, castling, promotion; typed moves in each form; illegal and empty input. `e2e/board-words.spec.ts`: a puzzle's board name, an illegal typed move said and not played, the solution typed and played, the move said.
 - **Measure.** A puzzle read and solved by keyboard alone in both browsers on every change; one session with VoiceOver on a phone is still to be done.
 
+## ADR-099 "Send it on": a solved shared position passes on with a mark per move — accepted 2026-12-13
+
+- **Context.** Item 6a of the second six-role review. A "Find the move" link (ADR-090) reaches one person and stops: after solving, the screen offers only the way on, so the position cannot travel past one hop. The case, with the options and the evidence, is the page "Let a solved position travel on" (artifact 1324e627-5c3a-4f8c-9f6f-592df6cc4331).
+- **Decision.**
+  - Under "Solved." in `src/ui/FindTheMove.tsx` (a new device's shared position and the `try` page), "Send it on" under the main button, which is unchanged.
+  - The text (`src/share/findText.ts`): "Chess Trainer · Find the move", one mark per move the solver had to find (🟩 right first time, 🟨 right after a miss, ⬛ shown), the same link (`tryHref`). Sent with `sendDay`: the share sheet, else copied, else shown.
+  - `SQUARE` is exported from `src/share/day.ts` so both texts use the same marks.
+- **What it does not change.** Nothing is recorded; no arrival count (held for the owner); no preview page (6b, held for the owner); positions from his own games never go in a link. No sentence explains the app (ADR-081).
+- **Alternatives.** Leave it; send without marks (no common challenge); send a new harder position (the sender does not know its answer, and a new device has no pack); a who-solved count or leaderboard (a server and strangers' data: the owner's).
+- **Tests.** `src/share/findText.test.ts` (2). `e2e/find-the-move.spec.ts`: a new device misses once, finds two moves, shows the last, and the share sheet gets "🟨🟩⬛" and the same link; "Continue" still goes on to the tour.
+- **Measure.** None without counting arrivals (owner's). The browser test is the check.
+
