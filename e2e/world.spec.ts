@@ -30,7 +30,12 @@ const learned = (ids: string[], ts: number) => ids.flatMap((conceptId) => [
 async function picture(page: Page, info: TestInfo, name: string, fullPage = false) {
   // Let the scene's first motion settle so the picture shows the place, not the fade-in.
   await page.waitForTimeout(1_500);
-  await info.attach(name, { body: await page.screenshot({ fullPage }), contentType: 'image/png' });
+  const body = await page.screenshot({ fullPage, type: 'jpeg', quality: 70 });
+  await info.attach(name, { body, contentType: 'image/jpeg' });
+  const b64 = body.toString('base64');
+  const tag = `${info.project.name}-${name}`;
+  for (let i = 0; i < b64.length; i += 3000) console.log(`PIC ${tag} ${i / 3000} ${b64.slice(i, i + 3000)}`);
+  console.log(`PICEND ${tag}`);
 }
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
