@@ -3,7 +3,7 @@
  * tour's position is. The other side's replies play by themselves, any mate is accepted, a
  * wrong move stands for a moment and is taken back, and the answer can be shown (a quiet link
  * until two moves have missed, then a button). Nothing here is recorded as practice.
- * Once solved, "Send it on" passes the same position on with a mark per move (ADR-099).
+ * Once solved, "Share" passes the same position on with a mark per move (ADR-099).
  */
 import { useEffect, useRef, useState } from 'react';
 import { applyUci, fenOf, isLegalUci, positionFromFen, type Uci } from '../chess/rules';
@@ -102,7 +102,7 @@ export function FindTheMove({ puzzle, nextLabel, onNext }: { puzzle: Puzzle; nex
           ? (
             <>
               <button className="primary big" data-testid="find-move-next" onClick={onNext}>{nextLabel}</button>
-              <button className="big" data-testid="find-move-send" aria-live="polite" onClick={() => void sendOn()}>{said ?? 'Send it on'}</button>
+              <button className="big" data-testid="find-move-send" aria-live="polite" onClick={() => void sendOn()}>{said ?? 'Share'}</button>
               {shown && <pre className="share-text" data-testid="find-move-text">{shown}</pre>}
             </>
           )

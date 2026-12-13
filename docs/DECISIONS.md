@@ -982,7 +982,7 @@ The owner asked for a look at the whole app for beginners and for people with on
 
 - **Context.** Item 6a of the second six-role review. A "Find the move" link (ADR-090) reaches one person and stops: after solving, the screen offers only the way on, so the position cannot travel past one hop. The case, with the options and the evidence, is the page "Let a solved position travel on" (artifact 1324e627-5c3a-4f8c-9f6f-592df6cc4331).
 - **Decision.**
-  - Under "Solved." in `src/ui/FindTheMove.tsx` (a new device's shared position and the `try` page), "Send it on" under the main button, which is unchanged.
+  - Under "Solved." in `src/ui/FindTheMove.tsx` (a new device's shared position and the `try` page), "Share" under the main button, which is unchanged (first labelled "Send it on"; renamed the same day at the owner's word: the usual word for it is Share).
   - The text (`src/share/findText.ts`): "Chess Trainer · Find the move", one mark per move the solver had to find (🟩 right first time, 🟨 right after a miss, ⬛ shown), the same link (`tryHref`). Sent with `sendDay`: the share sheet, else copied, else shown.
   - `SQUARE` is exported from `src/share/day.ts` so both texts use the same marks.
 - **What it does not change.** Nothing is recorded; no arrival count (held for the owner); no preview page (6b, held for the owner); positions from his own games never go in a link. No sentence explains the app (ADR-081).
