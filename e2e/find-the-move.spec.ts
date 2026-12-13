@@ -53,7 +53,6 @@ test('a new device opens a shared position on the board, solves it, and goes on 
   await expect(step).toContainText('How much chess have you played?');
   expect(await page.evaluate(() => window.location.hash)).toBe('');
   await page.getByTestId('tour-played-rules').click();
-  await page.getByTestId('tour-continue').click();
   await page.getByTestId('tour-sign-in-later').click();
   await page.getByTestId('chesscom-skip').click();
   await expect(page.getByTestId('greeting')).toBeVisible({ timeout: 30_000 });

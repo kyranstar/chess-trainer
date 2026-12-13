@@ -57,7 +57,7 @@ export function bumpTally(field: 'started' | 'finished' | 'minutes', now: number
   writeTally(now, storage, (t) => ({ ...t, [field]: t[field] + 1 }));
 }
 
-/** How far the tour got today: 1 the welcome screen, 2 the position, 3 the day, 4 finished. */
+/** How far the tour got today: 1 the welcome screen, 2 the position, 3 the question answered (once the screen "Ten minutes a day", ADR-104), 4 signing in reached. */
 export function setTourStep(step: number, now: number = Date.now(), storage: Storage = deviceStorage()): void {
   writeTally(now, storage, (t) => ({ ...t, tour: Math.max(t.tour ?? 0, step) }));
 }

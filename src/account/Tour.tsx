@@ -156,17 +156,14 @@ function Position({ onNext }: { onNext: () => void }) {
   );
 }
 
-const DAY = [
-  { name: 'Learn', what: 'A short lesson' },
-  { name: 'Practise', what: 'Positions to solve' },
-  { name: 'Test', what: 'New positions, no hints' },
-];
-
-/** Screens two to four. `onDone` is called when the tour is finished or left. */
+/** The screens after the welcome. `onDone` is called when the tour is finished or left. */
 /** `fromQuestion`: the position was already solved, from a shared link (ADR-090), so the tour starts at its question. */
 export function Tour({ db, service, onDone, fromQuestion = false }: { db: TrainerDB; service: AccountService; onDone: () => void; fromQuestion?: boolean }) {
-  const [step, setStep] = useState<2 | 3 | 4>(2);
+  const [step, setStep] = useState<2 | 4>(2);
   // The question follows the position on the same counted step (the daily count knows four steps; ADR-066).
+  // Counted step 3 was a screen of its own, "Ten minutes a day", cut at the owner's word (ADR-104): it
+  // repeated the welcome screen's list. An answer to the question still counts as step 3, as reaching
+  // that screen did, so the daily counts read as before.
   const [asking, setAsking] = useState(fromQuestion);
   // Someone new to chess is not asked about Chess.com: the tour ends a screen earlier.
   const [newToChess, setNewToChess] = useState(false);
@@ -176,10 +173,8 @@ export function Tour({ db, service, onDone, fromQuestion = false }: { db: Traine
     window.scrollTo(0, 0);
   }, [step, asking]);
   /** The heading of a step takes the focus when the step appears. */
-  const dayHeading = useRef<HTMLHeadingElement>(null);
   const askHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (step === 3) dayHeading.current?.focus();
     if (step === 2 && asking) askHeading.current?.focus();
   }, [step, asking]);
   // The last counted step has two screens: signing in, then Chess.com.
@@ -214,7 +209,8 @@ export function Tour({ db, service, onDone, fromQuestion = false }: { db: Traine
   const choose = (p: (typeof PLAYED)[number]) => {
     void setMeta(db, LEVEL_START_KEY, p.start);
     setNewToChess(p.id === 'new');
-    setStep(3);
+    setTourStep(3);
+    setStep(4);
   };
   const finish = () => {
     setTourStep(4);
@@ -223,7 +219,7 @@ export function Tour({ db, service, onDone, fromQuestion = false }: { db: Traine
   return (
     <div className="page onboard tour" data-testid="tour-step" data-step={step} data-asking={step === 2 && asking}>
       <div className="tour-top">
-        <Dots at={step === 2 ? (asking ? 2 : 1) : step === 3 ? 3 : asked ? 5 : 4} of={newToChess ? 4 : 5} />
+        <Dots at={step === 2 ? (asking ? 2 : 1) : asked ? 4 : 3} of={newToChess ? 3 : 4} />
         <button className="link quiet-link" data-testid="tour-skip" onClick={onDone}>Skip</button>
       </div>
       <div className="tour-body" key={`${step}${asking ? 'q' : ''}${asked ? 'c' : ''}`}>
@@ -238,17 +234,6 @@ export function Tour({ db, service, onDone, fromQuestion = false }: { db: Traine
                 </button>
               ))}
             </div>
-          </>
-        )}
-        {step === 3 && (
-          <>
-            <h1 ref={dayHeading} tabIndex={-1}>Ten minutes a day</h1>
-            <ol className="tour-day">
-              {DAY.map((d, i) => (
-                <li key={d.name}><span className="tour-num" aria-hidden>{i + 1}</span><span><strong>{d.name}</strong><span className="muted">{d.what}</span></span></li>
-              ))}
-            </ol>
-            <div className="tour-actions"><button className="primary big" data-testid="tour-continue" onClick={() => setStep(4)}>Continue</button></div>
           </>
         )}
         {step === 4 && !asked && (
