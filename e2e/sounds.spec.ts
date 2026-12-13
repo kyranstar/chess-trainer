@@ -35,8 +35,8 @@ test('moves and answers have sounds, and the switch turns them off', async ({ pa
   expect(await heard(page)).toEqual(['move', 'wrong']);
   await playMove(page.getByTestId('try-page'), 'f2g1');
   await expect(solver).toHaveAttribute('data-ply', '3');
-  // The right move, the rising notes, then White's king taking the queen.
-  await expect.poll(() => heard(page)).toEqual(['move', 'wrong', 'move', 'right', 'capture']);
+  // The right move takes the rook on g1 (a knock), the rising notes, then White's king takes the queen.
+  await expect.poll(() => heard(page)).toEqual(['move', 'wrong', 'capture', 'right', 'capture']);
 
   await page.goto('./#/progress/more/data');
   const sw = page.getByTestId('sound-switch').getByRole('switch');

@@ -1008,5 +1008,5 @@ The owner asked for a look at the whole app for beginners and for people with on
   - `navigator.audioSession.type = 'ambient'` where the browser has it: silenced by the phone's silent switch, mixing with other apps' audio (Apple's rule for sound effects).
   - On unless switched off on this device: a "Sounds" switch under the looks, now "Look and sound", on the Account page and on Data without accounts (`ct.sounds` = `off` in local storage).
 - **Alternatives.** Recorded piece sounds (files and a licence); every tap (noise); a buzzer for wrong (punishing); off by default (nobody hears it; the owner can ask for it).
-- **Tests.** `src/app/sound.test.ts` (3). `e2e/sounds.spec.ts`: with Web Audio stood in for, a wrong move clicks then the low note and its take-back is silent, a right move clicks, rises, then the reply's capture knocks; the switch silences them and stays off.
+- **Tests.** `src/app/sound.test.ts` (3). `e2e/sounds.spec.ts`: with Web Audio stood in for, a wrong move clicks then the low note and its take-back is silent, a right move that takes knocks, rises, then the reply's capture knocks; the switch silences them and stays off.
 
