@@ -19,22 +19,22 @@ const BOOK = "'Literata Variable', Literata, Georgia, 'Times New Roman', serif";
 /** Chart colours (ADR-061/062), validated with the dataviz validator: one set for light grounds, one for dark. */
 const CHARTS_LIGHT: Tokens = {
   // ch-b: the second series beside ch-a (new people beside returning, ADR-066); the pair passes the validator on every look's surface.
-  'ch-a': '#1d5fa8', 'ch-b': '#c2660a', 'ch-bad': '#b0362d',
+  'ch-a': '#1d5fa8', 'ch-b': '#c2660a', 'ch-bad': '#b0362d', 'ch-on': '#FFFFFF',
   'dv-n3': '#b0362d', 'dv-n2': '#d2604f', 'dv-n1': '#e89c92', 'dv-0': '#e2e4e0', 'dv-p1': '#8db3e2', 'dv-p2': '#4f86cc', 'dv-p3': '#1d5fa8',
   'neutral-mark': '#b4bbb4',
 };
 const CHARTS_DARK: Tokens = {
-  'ch-a': '#4f95ec', 'ch-b': '#d07a1c', 'ch-bad': '#e05a50',
+  'ch-a': '#4f95ec', 'ch-b': '#d07a1c', 'ch-bad': '#e05a50', 'ch-on': '#0b1520',
   'dv-n3': '#f27f73', 'dv-n2': '#c4564a', 'dv-n1': '#8a4038', 'dv-0': '#3d4741', 'dv-p1': '#2d5a8f', 'dv-p2': '#3f7fcc', 'dv-p3': '#74b0f5',
   'neutral-mark': '#66716a',
 };
 /** Verdicts and moves on a light ground and on a dark one. */
 const MARKS_LIGHT: Tokens = {
-  flag: '#b0362d', 'flag-soft': '#f9e4e1', good: '#26734a', 'good-soft': '#dff0e4', pencil: '#e0a526', 'pencil-soft': '#fbf0cf',
+  flag: '#b0362d', 'flag-soft': '#f9e4e1', 'flag-on': '#FFFFFF', good: '#26734a', 'good-soft': '#dff0e4', pencil: '#e0a526', 'pencil-soft': '#fbf0cf',
   you: '#96600a', 'you-soft': '#fbf0cf', game: '#55626e', 'game-soft': '#e7eaed', best: '#1d5fa8', 'best-soft': '#dfeaf7', other: '#6b4aa8', 'other-soft': '#ece5f7',
 };
 const MARKS_DARK: Tokens = {
-  flag: '#f08a80', 'flag-soft': '#3b1d1a', good: '#86d3a4', 'good-soft': '#163423', pencil: '#e0a526', 'pencil-soft': '#3a3115',
+  flag: '#f08a80', 'flag-soft': '#3b1d1a', 'flag-on': '#2b0f0c', good: '#86d3a4', 'good-soft': '#163423', pencil: '#e0a526', 'pencil-soft': '#3a3115',
   you: '#e8b23c', 'you-soft': '#3a3115', game: '#aab5bf', 'game-soft': '#262f37', best: '#8ab8ef', 'best-soft': '#1b2c40', other: '#c0a5ee', 'other-soft': '#2c2440',
 };
 

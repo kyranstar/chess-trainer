@@ -938,3 +938,19 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Alternatives.** Leave the rapid line alone; add the other ratings to it; win rate before and since (three of his seventeen rapid wins were against players under 200); a statistics view with performance ratings, ranges and a test (reads as a lab report).
 - **Tests.** `src/progress/since.test.ts` (5): the expected score, the split and the rating going in, every time control played since and none played only before, at most 20 before and the games left out, nothing before training. `e2e/since-start.spec.ts`: from seeded games, the card shows rapid and blitz with their ratings both ways and the bars' counts.
 - **Measure.** The card shows a time control that went down as plainly as one that went up; the owner's judgement whether he would show it to someone as what the app did.
+
+## ADR-096 Three fixes from the second six-role review: a shared position is never reloaded under the player, the run dots are read, colours on a filled mark read in the dark looks — accepted 2026-12-13
+
+- **Context.** A second review of the app from six roles (a first-time player, a coach, growth, design, accessibility, an engineer), after ADR-089 to ADR-095. It found three faults before any new idea:
+  - ADR-094 takes a new version found within 30 s of the app coming into view unless a board is on screen, and knew a board only by the `focus-mode` class. "Find the move" (ADR-090) and the tour's position never set it, so someone who opened a friend's link in an app they had not opened since a release could have the page reload, and the position start over, while solving it.
+  - The run dots (`RunDots`) put their count ("3 of 8") in `aria-label` on a plain `span` with its children hidden. A label on an element with no role is not read, so the count was silent to a screen reader.
+  - Text set on a filled colour used white in every look. In the dark looks white on the flag red (#f08a80) is 2.43:1, white on the chart blue 3.07:1 and on the chart red 3.65:1: the danger button, the error strip and the W and L marks on games. Deferred since ADR-064.
+- **Decision.**
+  - A board on screen is the `focus-mode` class or any `.board-wrap` in the page (`momentOf`, `src/app/updates.ts`), so every board, present and future, holds an update back to the "Update now" line.
+  - `RunDots` is `role="img"`, so its label is its name.
+  - Two tokens for text on a fill, `flag-on` and `ch-on`: white in the light looks, near-black (#2b0f0c, #0b1520) in the dark ones. The danger button, the error strip and the W and L marks use them.
+  - The error screen's "Your progress is not affected." is cut (ADR-081).
+- **Alternatives.** Calling `useFocusMode` in each board screen that lacks it (fixes today's two, misses the next one, and hides the tabs on the shared position's own page); darkening the flag red in the dark looks (it is also the colour of wrong-move marks and the clock, which read on the dark ground as they are).
+- **Tests.** `src/app/updates.dom.test.ts` (3): focus mode, a board without it, neither. `src/ui/Stage.test.tsx` (1): the dots are an image named by the count. `src/ui/looks.test.ts`: in every look, text on the flag, the two chart colours and the grade marks' fills at 4.5:1 or better.
+- **Measure.** None of the three faults in the next review.
+

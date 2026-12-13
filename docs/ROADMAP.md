@@ -98,5 +98,19 @@ A card on Progress: every time control played since training began, its rating t
 
 A first visit measured on GitHub in Chromium with the phone's CPU slowed four times (a branch run of `e2e/first-load-measure.spec.ts`, since deleted): on a slow 4G connection (1.6 Mbit/s, 150 ms) the first screen shows at 3.3 s (first paint 3.1 s) after 414 KB (the script 390 KB compressed, the styles 20 KB); on a fast 4G connection (9 Mbit/s, 60 ms) at 1.3 s. The precache is about 3.2 MB compressed on a first visit, of which about 170 KB are font subsets for scripts the app does not use (Cyrillic, Greek, Vietnamese) and 68 KB the picture for shared links; it does not hold up the first screen. Splitting the script would save under a second on the slow connection only. Left as it is; to come back to if new users drop off on the welcome.
 
+## The second six-role review — 2026-12-13
+
+After ADR-089 to ADR-095. Three faults fixed first (ADR-096). The ideas, best first, each still to be argued on its own page before it is built; those marked (owner) change the training or what strangers see and wait for his yes:
+1. "Share today" and the climb on Today once the day counts, and one main button on the done card (he finished 14 of 32 sessions, so the done card is seldom reached).
+2. The board for a screen reader and a keyboard: the position in words and the last move as the board's name, the reply announced, a typed move.
+3. The training goals on the Progress overview: the play-out and opening measures, each with the games counted toward its 20.
+4. A warm-up before review (owner): 9 of his 18 unfinished days stopped in or just after review, where he answers 41 to 51%.
+5. The king-and-pawn practice as a ladder by distance to queening (owner): 5 wins in 28 starts, most lost on the first move; the test unchanged.
+6. "Find the move" as a loop: pass a solved position on; a page of its own for the link preview (owner, for the words strangers see).
+7. Move, capture and solve sounds made on the device, with a switch.
+8. The trapped piece as the next topic lesson (owner): his weakest theme, 5 of 19.
+9. On review, ask what is lost rather than safe or not (owner): 29 of 57 on a two-way question.
+Smaller: touch targets under 44 px (the flip button, the lesson bar), a second time zone for the unit tests on GitHub, the flaky `accounts.spec` hidden by a retry.
+
 ## Change policy
 Tasks must meet their own measurable acceptance gates. Scope may be simplified, but not by silently fabricating instructional quality or online/offline capability. Update `docs/STATE.md` at the end of each session.

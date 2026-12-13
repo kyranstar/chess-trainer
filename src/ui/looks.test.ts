@@ -27,6 +27,14 @@ describe('the three looks', () => {
     expect(contrast(t.streak!, t.surface!), 'streak on surface').toBeGreaterThanOrEqual(1.9);
   });
 
+  it.each(modes)('%s (dark %s): text and marks set on a filled colour read at 4.5:1 or better', (id, dark) => {
+    const t = resolveTokens(id, dark);
+    // The danger button and the error strip; the W and L marks on games; the grade marks.
+    for (const [fg, bg] of [['flag-on', 'flag'], ['ch-on', 'ch-a'], ['ch-on', 'ch-bad'], ['surface', 'good'], ['surface', 'you'], ['surface', 'flag']] as const) {
+      expect(contrast(t[fg]!, t[bg]!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it.each(modes)('%s (dark %s): the move chips and the main colour stay apart', (id, dark) => {
     const t = resolveTokens(id, dark);
     const keys = ['you', 'game', 'best', 'other', 'felt'];

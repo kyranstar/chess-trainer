@@ -25,6 +25,7 @@
   --pencil-soft: #fbf0cf;
   --flag: #b0362d;
   --flag-soft: #f9e4e1;
+  --flag-on: #ffffff;
   --good: #26734a;
   --good-soft: #dff0e4;
   /* The three moves compared after an answer: yours, the one from your game, the engine's. */
@@ -38,6 +39,7 @@
   --other-soft: #ece5f7;
   /* Progress charts (ADR-061): one accent for series, one red for events against you; validated pair. */
   --ch-a: #1d5fa8;
+  --ch-on: #ffffff;
   --ch-b: #c2660a;
   --ch-bad: #b0362d;
   /* Deep dive (ADR-062): one diverging ramp, red (worse) to gray (level) to blue (better); each arm checked for one hue and monotone lightness. */
@@ -108,7 +110,7 @@ main { max-width: 34rem; width: 100%; margin: 0 auto; flex: 1; display: flex; fl
 .back::before { content: '‹ '; }
 
 .status-strip { margin: 0; padding: calc(0.35rem + env(safe-area-inset-top)) 1rem 0.35rem; background: var(--felt); color: var(--felt-ink); font-size: 0.9rem; text-align: center; }
-.status-strip.is-error { background: var(--flag); color: #fff; }
+.status-strip.is-error { background: var(--flag); color: var(--flag-on); }
 .status-strip + .status-strip { padding-top: 0.35rem; }
 button.link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; min-height: 0; }
 
@@ -526,8 +528,8 @@ a.pcard:active { background: var(--paper); }
 .delta { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .delta.is-down { color: var(--muted); }
 .result-mark { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; border: 1.5px solid var(--rule); color: var(--muted); }
-.result-mark.is-win { background: var(--ch-a); border-color: var(--ch-a); color: #fff; }
-.result-mark.is-loss { background: var(--ch-bad); border-color: var(--ch-bad); color: #fff; }
+.result-mark.is-win { background: var(--ch-a); border-color: var(--ch-a); color: var(--ch-on); }
+.result-mark.is-loss { background: var(--ch-bad); border-color: var(--ch-bad); color: var(--ch-on); }
 .grow-all { display: flex; justify-content: space-between; align-items: center; padding: 0.7rem 0; font-weight: 600; text-decoration: none; color: var(--ink); }
 
 .rowlist { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
@@ -702,7 +704,7 @@ button.link.quiet-link { color: var(--muted); align-self: center; padding: 0.6re
 .admin-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .admin-row { display: flex; flex-direction: column; gap: 0.6rem; }
 .admin-name { font-weight: 700; }
-button.danger { background: var(--flag); border-color: var(--flag); color: #fff; }
+button.danger { background: var(--flag); border-color: var(--flag); color: var(--flag-on); }
 /* A flag on any screen, for the admin (ADR-063): in the run bar, or in the corner above the tabs. */
 .run-side .flag-item-like { min-width: 2.4rem; min-height: 2.4rem; padding: 0; border-radius: 99px; font-size: 1.15rem; line-height: 1; color: var(--muted); }
 .screen-flag[aria-pressed='true'] { background: var(--flag-soft); border-color: var(--flag); color: var(--flag); }

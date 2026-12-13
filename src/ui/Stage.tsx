@@ -29,7 +29,7 @@ export function useRunProgress(done: number | null, total: number | null): void 
 export function RunDots({ done, total }: { done: number; total: number }) {
   const at = Math.min(done + 1, total);
   return (
-    <span className="run-dots" data-testid="run-progress" data-done={done} data-total={total} aria-label={done >= total ? `${total} of ${total} done` : `${at} of ${total}`}>
+    <span className="run-dots" role="img" data-testid="run-progress" data-done={done} data-total={total} aria-label={done >= total ? `${total} of ${total} done` : `${at} of ${total}`}>
       <span className="run-dots-row" aria-hidden="true">
         {Array.from({ length: total }, (_, k) => <i key={k} className={k < done ? 'is-done' : k === done ? 'is-now' : ''} />)}
       </span>

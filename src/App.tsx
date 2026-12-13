@@ -45,7 +45,7 @@ class ScreenBoundary extends Component<{ resetKey: string; children: ReactNode }
       <div className="page" data-testid="screen-error">
         <h1>This screen hit an error</h1>
         <p className="note is-error">{this.state.error.message}</p>
-        <p>Your progress is not affected. Reload, or go to another tab.</p>
+        <p>Reload, or go to another tab.</p>
         <div className="actions"><button className="primary" onClick={() => window.location.reload()}>Reload</button></div>
       </div>
     );

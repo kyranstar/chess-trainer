@@ -17,7 +17,7 @@ export interface UpdateMoment {
   /** When the app was last opened or brought back into view. */
   shownAt: number;
   visible: boolean;
-  /** A board task is on screen (the focus-mode class). */
+  /** A board is on screen: the focus-mode class, or any board at all (a shared position, the tour). */
   board: boolean;
   /** A text box, text area or editable element has the focus. */
   typing: boolean;
@@ -31,5 +31,5 @@ export function shouldTakeUpdate(m: UpdateMoment): boolean {
 export function momentOf(doc: Document, now: number, shownAt: number): UpdateMoment {
   const el = doc.activeElement as HTMLElement | null;
   const typing = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-  return { now, shownAt, visible: doc.visibilityState === 'visible', board: doc.documentElement.classList.contains('focus-mode'), typing };
+  return { now, shownAt, visible: doc.visibilityState === 'visible', board: doc.documentElement.classList.contains('focus-mode') || doc.querySelector('.board-wrap') !== null, typing };
 }
