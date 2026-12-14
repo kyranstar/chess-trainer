@@ -118,3 +118,7 @@ Tasks must meet their own measurable acceptance gates. Scope may be simplified, 
 ## The Upstream Sea — BUILT 2026-12-13 (ADR-106, owner request "build the whole thing and ship it")
 
 The course as a river of twelve stops, the day's crossing (ferry or bridge), the day's end at dusk, the Map tab. Not built from the design: a second kind of battle on the bridge (needs its own grading), a person's line over the board (ADR-051, ADR-081), a new look.
+
+## The day as one stream of turns — BUILT 2026-12-14 (ADR-107, owner "Both")
+
+The next turn of practice and the test is one pure rule (`nextTurn`, `afterTurn`) with unit tests, replacing six linked checks in the run screen. Next on it: the warm-up and the day's reviews between practice turns (report "Start the day on a win"), added as rules.

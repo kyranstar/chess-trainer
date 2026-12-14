@@ -32,8 +32,8 @@ import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
 import { ladderAim, levelAim, stretchAim } from '../puzzles/ladder';
 import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner, topicPicker } from './runners';
-import { LESSON_LEAD, practiceTurn } from '../schedule/practiceTurns';
-import { topicDrills, type TopicTurn, topicTurn } from '../schedule/topicPractice';
+import { afterTurn, nextTurn, type Turn } from '../schedule/turns';
+import { topicDrills, topicTurn } from '../schedule/topicPractice';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
 import { clockFor, runOpen } from '../schedule/pace';
@@ -506,6 +506,9 @@ function useBlockClock(session: SessionRecord | null, index: number, running: bo
 
 /** A "Your move" position for a turn of the practice part, with its clock (see clockFor). */
 type MovePick = { item: MoveItem; pace: number; bank: { index: number; of: number; total: number } | null };
+/** What each kind of turn carries on this screen (see src/schedule/turns.ts). */
+type DayPicks = { playout: PlayoutPick; opening: OrunPick; drill: DrillPosition; move: MovePick; sense: SenseItem };
+type DayTurn = Turn<DayPicks>;
 
 export function SessionRun({ learner }: { learner: Learner }) {
   const db = useDb();
@@ -546,12 +549,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // The part left by the bar's own button ("Next part"): the person has just said what they want, so no card follows it.
   const [leftByHand, setLeftByHand] = useState<number | null>(null);
   // The item for a turn is chosen once: recording its attempt must not swap it for another mid-question.
-  const senseLatch = useRef<{ index: number; item: SenseItem | null } | null>(null);
-  const moveLatch = useRef<{ index: number; pick: MovePick | null } | null>(null);
-  const drillLatch = useRef<{ index: number; pick: DrillPosition | null } | null>(null);
-  const playoutLatch = useRef<{ index: number; pick: PlayoutPick | null } | null>(null);
-  const orunLatch = useRef<{ index: number; pick: OrunPick | null } | null>(null);
-  const topicLatch = useRef<{ index: number; turn: TopicTurn | null } | null>(null);
+  const turnLatch = useRef<{ idx: number; index: number; turn: DayTurn } | null>(null);
   /** The topic's own puzzles have run out today (the stream said so). */
   const topicPuzzlesOut = useRef(false);
   // Where this part's turns start, and the turn where the lesson's positions ran out: from there
@@ -629,12 +627,12 @@ export function SessionRun({ learner }: { learner: Learner }) {
     // lesson too (ADR-093, ADR-102), and the last one ends the part.
     const worth = runWorth.current ?? 1;
     runWorth.current = null;
-    const reached = block.kind === 'apply' && !!block.positions && !stretch && (block.positionsDone ?? 0) + worth >= block.positions;
     if (block.kind === 'apply' && block.positions && !stretch) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now(), worth));
-    if (timeUp || reached) {
-      // The day does not end on whatever came up last: one harder position closes it. It follows
-      // the last part, which is the practice when a topic's test led the day (ADR-070).
-      if (last && (block.kind === 'test' || block.kind === 'apply') && !stretch) return setStretch(true);
+    const then = afterTurn({ part: block.kind === 'test' ? 'test' : 'apply', positions: block.positions || null, done: block.positionsDone ?? 0, worth, timeUp, last, stretch });
+    // The day does not end on whatever came up last: one harder position closes it. It follows
+    // the last part, which is the practice when a topic's test led the day (ADR-070).
+    if (then === 'stretch') return setStretch(true);
+    if (then === 'end') {
       // Without this the next item would be on screen for an instant before the block changes.
       setLeavingIdx(idx);
       void finish();
@@ -657,100 +655,74 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // The lesson's own positions come first, then his games and the lesson by turns (ADR-084).
   // Counted from the start of this part: the turns of a test earlier in the day do not count here.
   if (partStart.current?.idx !== idx) partStart.current = { idx, at: testIndex, lessonOutAt: null };
-  const practice = practiceTurn(testIndex - partStart.current.at, !!concept, partStart.current.lessonOutAt);
-  const ownSlot = concept ? practice.ownBefore % 4 : Math.floor(testIndex / 2) % 4;
-  const ownTurn = practice.own;
   // A topic day (ADR-083): the lesson's topic asked by its name, from the pack from easy for two
   // thirds of the part, then the same pattern from his games, then his own moves; no questions of sense.
   const topicTask = block.kind === 'apply' && block.topic && concept?.task ? concept.task : null;
-  const topicNow: TopicTurn | null = (() => {
-    if (!topicTask || leaving || stretch) return null;
-    if (topicLatch.current?.index === testIndex) return topicLatch.current.turn;
-    const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
-    const drillsLeft = !!games && topicDrills(games, concept!).some((d) => !tried.has(d.id) && !senseShown.current.has(d.id));
-    const moves = games ? movesToAsk(moveItems(games), learner.attempts, senseShown.current) : null;
-    // Counted practice (ADR-085) shares its positions as the timed one shared its minutes.
-    const turn = topicTurn({ spentSec: block.positions ? block.positionsDone ?? 0 : block.spentSec, budgetSec: block.positions ?? block.budgetSec, puzzlesLeft: !topicPuzzlesOut.current, drillsLeft, movesLeft: !!moves && moves.owed.length + moves.fresh.length > 0 });
-    topicLatch.current = { index: testIndex, turn };
-    return turn;
-  })();
-  // The day's play-out from one of his games (ADR-086): six of his moves, each checked for
-  // safety, as the first turn from his games in practice, once a day. Not in yesterday's
-  // carried-over part, and not while a run on one clock is open.
-  const playoutTurn: PlayoutPick | null = (() => {
-    if (block.kind !== 'apply' || block.carry || !games || leaving || stretch) return null;
-    if (playoutLatch.current?.index === testIndex) return playoutLatch.current.pick;
-    const first = testIndex - partStart.current!.at === (concept ? LESSON_LEAD : 0);
-    const pick = first && !runOpen() ? playoutForDay(games, learner.attempts, localDate(Date.now()), localDate, `${session.id}|${testIndex}`) : null;
-    playoutLatch.current = { index: testIndex, pick };
-    return pick;
-  })();
-  // The day's opening run (ADR-087): his side of a line he keeps losing early, from move 1, against
-  // the moves his opponents played or players at his level play, as the turn after the play-out.
-  // Once a day, not in a carried-over part, not while a run on one clock is open.
-  const openingTurn: OrunPick | null = (() => {
-    if (block.kind !== 'apply' || block.carry || !games || leaving || stretch || playoutTurn) return null;
-    if (orunLatch.current?.index === testIndex) return orunLatch.current.pick;
-    const at = testIndex - partStart.current!.at === (concept ? LESSON_LEAD : 0) + 1;
-    // Still loading the book or the repertoire: this turn goes to the next exercise, so nothing swaps mid-question.
-    const pick = at && !runOpen() && openingBook !== undefined && repertoire ? openingRunForDay(games, learner.attempts, localDate(Date.now()), localDate, `${session.id}|${testIndex}`) : null;
-    orunLatch.current = { index: testIndex, pick };
-    return pick;
-  })();
-  const drillTurn: DrillPosition | null = (() => {
-    if (block.kind !== 'apply' || !games || leaving || stretch || playoutTurn || openingTurn) return null;
-    if (drillLatch.current?.index === testIndex) return drillLatch.current.pick;
-    let pick: DrillPosition | null = null;
-    if (topicTask) {
-      if (topicNow === 'games') {
-        const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
-        const met = seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
-        pick = topicDrills(games, concept!).find((d) => !tried.has(d.id) && !senseShown.current.has(d.id) && !met.has(positionOf(d.id) ?? '')) ?? null;
-      }
-    } else if (ownTurn && ownSlot === 1 && !runOpen()) {
+  // The turn on screen, chosen once for its index by the day's rules (src/schedule/turns.ts,
+  // ADR-107): recording its attempt must not swap it for another mid-question. Not chosen while
+  // a test is on, on the day's last position, or while the part is being left. Until his games
+  // are loaded a turn is not kept (a topic day's is), so the first turn from his games can still
+  // come once they are.
+  const turn: DayTurn | null = (() => {
+    if ((block.kind !== 'apply' && block.kind !== 'test') || activeCheck || stretch || leaving) return null;
+    if (turnLatch.current?.index === testIndex && turnLatch.current.idx === idx) return turnLatch.current.turn;
+    const tried = () => new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
+    const met = () => seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
+    const fresh = (d: DrillPosition, t: Set<string>, m: Set<string>) => !t.has(d.id) && !senseShown.current.has(d.id) && !m.has(positionOf(d.id) ?? '');
+    const today = localDate(Date.now());
+    const turnSeed = `${session.id}|${testIndex}`;
+    const next = nextTurn<DayPicks>({
+      part: block.kind,
+      index: testIndex,
+      offset: testIndex - partStart.current!.at,
+      lesson: !!concept,
+      topic: !!topicTask,
+      carry: !!block.carry,
+      games: !!games,
+      runOpen: runOpen(),
+      lessonOutAt: partStart.current!.lessonOutAt,
+    }, {
+      topic: () => {
+        const t = tried();
+        const drillsLeft = !!games && topicDrills(games, concept!).some((d) => !t.has(d.id) && !senseShown.current.has(d.id));
+        const moves = games ? movesToAsk(moveItems(games), learner.attempts, senseShown.current) : null;
+        // Counted practice (ADR-085) shares its positions as the timed one shared its minutes.
+        return topicTurn({ spentSec: block.positions ? block.positionsDone ?? 0 : block.spentSec, budgetSec: block.positions ?? block.budgetSec, puzzlesLeft: !topicPuzzlesOut.current, drillsLeft, movesLeft: !!moves && moves.owed.length + moves.fresh.length > 0 });
+      },
+      // The day's play-out from one of his games (ADR-086): six of his moves, each checked for safety.
+      playout: () => playoutForDay(games!, learner.attempts, today, localDate, turnSeed),
+      // The day's opening run (ADR-087): his side of a line he keeps losing early, from move 1.
+      // Still loading the book or the repertoire: this turn goes to the next exercise.
+      opening: () => (openingBook !== undefined && repertoire ? openingRunForDay(games!, learner.attempts, today, localDate, turnSeed) : null),
       // Not one already tried, and not a position met in another exercise (see src/schedule/position.ts).
-      const tried = new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
-      const met = seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
-      pick = drillPositions(games).find((d) => !tried.has(d.id) && !senseShown.current.has(d.id) && !met.has(positionOf(d.id) ?? '')) ?? null;
-    }
-    drillLatch.current = { index: testIndex, pick };
-    return pick;
+      drill: (topic) => {
+        const t = tried();
+        const m = met();
+        return (topic ? topicDrills(games!, concept!) : drillPositions(games!)).find((d) => fresh(d, t, m)) ?? null;
+      },
+      // One shown and left without an answer is asked first (ADR-060); then the newest games, with some variety among them.
+      move: () => {
+        const { owed, fresh: left } = movesToAsk(moveItems(games!), learner.attempts, senseShown.current);
+        const item = owed.length ? owed[owed.length - 1] : left.length ? left[left.length - 1 - (hashOf(turnSeed) % Math.min(8, left.length))] : undefined;
+        return item ? { item, ...clockFor(item.id) } : null;
+      },
+      // If one kind has run out, the other is asked instead of ending the turn empty.
+      sense: (kind) => {
+        const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
+        const m = met();
+        const all = senseItemsFrom(games!).filter((x) => !m.has(`${x.gameId}:${x.ply}`));
+        const other = kind === 'safe-or-not' ? 'chance-or-not' : 'safe-or-not';
+        return pickSense(all, kind, seen, 2, turnSeed)[0] ?? pickSense(all, other, seen, 2, turnSeed)[0] ?? null;
+      },
+    });
+    if (games || topicTask) turnLatch.current = { idx, index: testIndex, turn: next };
+    return next;
   })();
-  const moveTurn: MovePick | null = (() => {
-    if (block.kind !== 'apply' || !games || leaving || stretch || drillTurn || playoutTurn || openingTurn) return null;
-    if (moveLatch.current?.index === testIndex) return moveLatch.current.pick;
-    // While a run on one clock is open (ADR-073) its next position comes now, whatever this
-    // turn would have been: a puzzle between two positions of one clock would break the run.
-    const inRun = runOpen();
-    let pick: MovePick | null = null;
-    // The slot of a missed move falls to his own move when no missed move is left to ask.
-    if (topicTask ? inRun || topicNow === 'move' : inRun || (ownTurn && ownSlot !== 3)) {
-      // A position already met in another exercise is not asked again as a new one (see
-      // src/schedule/position.ts); one that was shown and left without an answer is asked
-      // first (ADR-060); then the newest games, with some variety among them.
-      const { owed, fresh: left } = movesToAsk(moveItems(games), learner.attempts, senseShown.current);
-      const item = owed.length ? owed[owed.length - 1] : left.length ? left[left.length - 1 - (hashOf(`${session.id}|${testIndex}`) % Math.min(8, left.length))] : undefined;
-      if (item) pick = { item, ...clockFor(item.id) };
-    }
-    moveLatch.current = { index: testIndex, pick };
-    return pick;
-  })();
-  const senseTurn: SenseItem | null = (() => {
-    if ((block.kind !== 'test' && block.kind !== 'apply') || activeCheck || stretch || !games || leaving || moveTurn || drillTurn || playoutTurn || openingTurn || topicTask) return null;
-    // With no concept to practise, every turn of the practice block comes from the learner's games.
-    if (block.kind === 'apply' ? !ownTurn : testIndex % 2 === 1) return null;
-    const seen = new Set([...learner.attempts.filter((a) => a.exerciseKind === 'sense').map((a) => a.exerciseId), ...senseShown.current]);
-    // In practice a question of sense comes every fourth turn from his games: the two kinds take turns.
-    const kind = (block.kind === 'apply' && concept ? Math.floor(practice.ownBefore / 4) : Math.floor(testIndex / 2)) % 2 === 0 ? 'safe-or-not' : 'chance-or-not';
-    if (senseLatch.current?.index === testIndex) return senseLatch.current.item;
-    const met = seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
-    const all = senseItemsFrom(games).filter((x) => !met.has(`${x.gameId}:${x.ply}`));
-    const other = kind === 'safe-or-not' ? 'chance-or-not' : 'safe-or-not';
-    // If one kind has run out, the other is asked instead of ending the turn empty.
-    const item = pickSense(all, kind, seen, 2, `${session.id}|${testIndex}`)[0] ?? pickSense(all, other, seen, 2, `${session.id}|${testIndex}`)[0] ?? null;
-    senseLatch.current = { index: testIndex, item };
-    return item;
-  })();
+  const playoutTurn = turn?.kind === 'playout' ? turn.pick : null;
+  const openingTurn = turn?.kind === 'opening' ? turn.pick : null;
+  const drillTurn = turn?.kind === 'drill' ? turn.pick : null;
+  const moveTurn = turn?.kind === 'move' ? turn.pick : null;
+  const senseTurn = turn?.kind === 'sense' ? turn.pick : null;
 
   const leave = () => { setLeftByHand(idx); void finish(block.spentSec > 0 || spent > 0 ? 'done' : 'skipped'); };
   if (between && between.at === idx) {
@@ -854,7 +826,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
             <OwnMoveDrill key={moveTurn.item.id} item={moveTurn.item} sessionId={session.id} context="apply" pace={moveTurn.pace} bank={moveTurn.bank} onRecorded={onAttempt} onDone={nextTestItem} />
           ) : senseTurn ? (
             <SenseDrill key={senseTurn.id} item={senseTurn} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
-          ) : topicTask && topicNow === null ? (
+          ) : turn?.kind === 'topic-empty' ? (
             <div className="empty" data-testid="practice-empty">
               <p>No unseen positions are left on this topic.</p>
               <div className="actions"><button className="primary" onClick={() => void finish()}>Continue</button></div>
