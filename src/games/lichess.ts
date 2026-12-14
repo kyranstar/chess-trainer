@@ -44,7 +44,9 @@ export function lichessName(typed: string): string {
 
 interface LichessPlayer {
   user?: { name?: string; id?: string };
+  /** The rating going into the game; `ratingDiff` is what the game changed it by. */
   rating?: number;
+  ratingDiff?: number;
   aiLevel?: number;
 }
 interface LichessGame {
@@ -119,7 +121,8 @@ export async function convertLichessGame(raw: unknown, username: string): Promis
       termination: terminationText(g),
       // Classical games count with rapid ones, but their rating is a separate one on Lichess: a
       // rapid rating line that mixed the two would jump between them.
-      playerRating: g.speed === 'classical' ? null : (mine.rating ?? null),
+      // After the game, as Chess.com gives it: Lichess gives the rating going into the game and the change.
+      playerRating: g.speed === 'classical' || mine.rating === undefined ? null : mine.rating + (mine.ratingDiff ?? 0),
       opponentRating: theirs.rating ?? null,
       opponent: theirs.user.name ?? '',
       moves: line.moves,

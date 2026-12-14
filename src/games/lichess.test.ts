@@ -135,6 +135,11 @@ describe('a Lichess game', () => {
 });
 
 describe('syncing a Lichess account', () => {
+  it('keeps the rating after the game, as Chess.com gives it', async () => {
+    const g = lichessGame({ players: { white: { user: { name: ME }, rating: 1500, ratingDiff: 7 }, black: { user: { name: 'Opponent_One' }, rating: 1480, ratingDiff: -7 } } });
+    expect((await convertLichessGame(g, ME)).game?.playerRating).toBe(1507);
+  });
+
   it('reads the ratings and the last year of games, one request at a time', async () => {
     const db = fresh();
     const now = Date.UTC(2026, 11, 13, 12);

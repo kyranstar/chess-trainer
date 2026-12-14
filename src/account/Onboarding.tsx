@@ -7,6 +7,7 @@
 import Dexie from 'dexie';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { backupFileName, exportBackup, serializeBackup } from '../db/backup';
+import { runSyncRound } from '../app/useAutoSync';
 import { openDb, setMeta, type TrainerDB } from '../db/db';
 import { CHESSCOM_API } from '../games/chesscom';
 import { LICHESS, lichessName } from '../games/lichess';
@@ -212,6 +213,8 @@ export function LinkChessCom({ db, service, uid, onDone, skipLabel, compact = fa
   }
   async function confirm(p: Player) {
     await setMeta(db, 'chesscom.username', storedName(site, p.username));
+    // Read the new account now: the last read of another account or site would otherwise hold for hours.
+    void runSyncRound(db, true);
     // The profile notes that games are linked, not the name or the site (ADR-066): those stay in the person's own data.
     if (service && uid) void service.saveProfile(uid, { chesscom: 'linked' }).catch(() => {});
     onDone();

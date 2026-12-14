@@ -111,7 +111,7 @@ export interface WorldState {
   act: Act;
 }
 
-const lit = (s: ConceptStatus, now: number) => s.stage === 'demonstrated' && !(needsRefresh(s, now) && s.lastCheck && !s.lastCheck.passed);
+export const lit = (s: ConceptStatus, now: number) => s.stage === 'demonstrated' && !(needsRefresh(s, now) && s.lastCheck && !s.lastCheck.passed);
 const read = (s: ConceptStatus) => s.stage === 'taught' || s.stage === 'demonstrated';
 
 /** The world as it stands, from the topics' statuses and (if any) his games' motif events. */
@@ -137,21 +137,25 @@ export function worldState(statuses: ConceptStatus[], events: MotifEvent[] = [],
       ...def,
       index,
       topics,
-      walked: topics.length > 0 && topics.every(read),
+      // The road follows the lessons on the device, which the planner teaches in order before any
+      // that is only linked: a linked topic waits behind them all and would hold the pawn back for
+      // weeks (the owner read 17 topics and stood at Stop 5, whose two topics are linked). Linked
+      // topics are still needed to come home; a topic with no lesson at all is never needed.
+      walked: topics.length > 0 && topics.filter((t) => t.offlineLesson).every(read),
       lights: topics.filter((s) => lit(s, now)).length,
       letters: topics.flatMap((s) => letters.get(s.concept.id) ?? []).sort((a, b) => a.date.localeCompare(b.date)),
     };
   });
   const firstOpen = stops.findIndex((s) => !s.walked);
-  const home = firstOpen === -1;
-  const here = home ? stops.length - 1 : firstOpen;
+  const home = firstOpen === -1 && course.every((s) => !s.hasAnyLesson || read(s));
+  const here = firstOpen === -1 ? stops.length - 1 : firstOpen;
   const rules = statuses.filter((s) => s.concept.audience);
   return {
     stops,
     here,
     home,
     doorstep: newToChess && rules.some((s) => !read(s)),
-    road: home ? stops.length : firstOpen,
+    road: home ? stops.length : firstOpen === -1 ? stops.length - 1 : firstOpen,
     lights: stops.reduce((n, s) => n + s.lights, 0),
     letters: stops.reduce((n, s) => n + s.letters.length, 0),
     act: stops[here]!.act,

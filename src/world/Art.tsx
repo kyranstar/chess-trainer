@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { ART } from './art.gen';
-import { ACTS, type Act, type Costume, type StopState, type Who, type WorldState } from './season';
+import { ACTS, lit as isLit, type Act, type Costume, type StopState, type Who, type WorldState } from './season';
 
 /** Pauses an SVG's animation when the phone asks for reduced motion (SMIL does not follow the CSS media query). */
 function useStill<T extends SVGSVGElement>() {
@@ -154,7 +154,8 @@ function MapStop({ stop, at, state }: { stop: StopState; at: { x: number; y: num
       <rect x={rx0} y={y - 10} width={tw} height="21" rx="10.5" fill="#FFFDF7" opacity={known ? 0.95 : night ? 0.25 : 0.6} />
       <text className="map-label" x={lx} y={y + 5} textAnchor={side > 0 ? 'start' : 'end'} fill={known ? '#2B3A35' : night ? '#C9CCEA' : '#9A8C70'}>{label}</text>
       {stop.topics.map((t, k) => {
-        const lit = t.stage === 'demonstrated';
+        // As the light count has it: a refresh test failed puts the lantern out (src/world/season.ts).
+        const lit = isLit(t, Date.now());
         const lxk = lamp0 + k * 12;
         return (
           <g key={t.concept.id} transform={`translate(${lxk},${y + 3}) scale(.85)`} opacity={known || lit ? 1 : 0.55}>

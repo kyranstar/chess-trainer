@@ -54,6 +54,19 @@ describe('the season', () => {
     expect(w).toMatchObject({ home: true, road: 12, here: 11, act: 3 });
   });
 
+  it('follows the lessons on the device: a topic only linked does not hold the pawn back, but is needed to come home', () => {
+    const local = order.filter((id) => CONCEPTS.find((c) => c.id === id)!.localLessons.length > 0);
+    const linked = order.filter((id) => { const c = CONCEPTS.find((x) => x.id === id)!; return c.localLessons.length === 0 && c.links.length > 0; });
+    expect(linked.length).toBeGreaterThan(0);
+    // Every lesson on the device read and none of the linked ones: at the last stop, not home.
+    let w = worldState(conceptStatuses(CONCEPTS, local.map((id) => ev(id, 'local-completed')), []));
+    expect(w).toMatchObject({ home: false, here: 11, road: 11 });
+    // The linked ones read too: home, though a topic with no lesson at all was never read.
+    w = worldState(conceptStatuses(CONCEPTS, [...local, ...linked].map((id) => ev(id, 'local-completed')), []));
+    expect(w).toMatchObject({ home: true, road: 12 });
+    expect(order.length).toBeGreaterThan(local.length + linked.length);
+  });
+
   it('keeps the pawn at the door for someone new to chess until the rules are read', () => {
     const w = worldState(conceptStatuses(CONCEPTS, [], []), [], Date.now(), true);
     expect(w.doorstep).toBe(true);

@@ -126,3 +126,8 @@ The next turn of practice and the test is one pure rule (`nextTurn`, `afterTurn`
 ## The warm-up — BUILT 2026-12-14 (ADR-108, owner "Both")
 
 A day with reviews opens on two easy positions and one review; the practice asks the rest one after each of its positions. To read after 20 days: days stopped before the lesson (9 of 18 unfinished before), review accuracy (49% before).
+
+## Faults found by reviews of the code — FIXED 2026-12-14 (ADR-108's last list, ADR-109)
+
+Two reviews of the code overnight: five faults in the warm-up, four in the river and the Lichess import, all fixed. Open for the owner: whether the crossing should be asked each day.
+
