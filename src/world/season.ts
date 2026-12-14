@@ -174,6 +174,13 @@ export function letterLine(l: Letter): string {
 /** The day's crossing: the ferry is the day as planned; the bridge aims its practice higher. */
 export type Route = 'ferry' | 'bridge';
 export const ROUTE_KEY = 'world.route';
+/** The crossing as kept: the day it was chosen for (owner, 14 December: asked every day). */
+export interface KeptRoute { route: Route; date: string }
+/** Today's crossing: the one chosen today, else the ferry. A choice kept before it had a date (a bare string) is a past day's. */
+export function routeToday(kept: unknown, today: string): Route {
+  const k = kept as Partial<KeptRoute> | null | undefined;
+  return k && typeof k === 'object' && k.date === today && (k.route === 'bridge' || k.route === 'ferry') ? k.route : 'ferry';
+}
 /**
  * How much higher the bridge aims new practice positions, in rating points: one step of the
  * ladder down (DOWN, ../puzzles/ladder.ts), so one miss on the bridge brings the next position

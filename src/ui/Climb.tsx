@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import { href } from '../app/router';
 import { type Learner, usePool } from '../app/store';
 import type { Attempt } from '../db/types';
-import { CLIMB, climbBest, climbId, climbStart, climbState } from '../puzzles/climb';
+import { CLIMB, climbBest, climbId, climbStart, climbState, resumableClimb } from '../puzzles/climb';
 import { selectPuzzles } from '../puzzles/select';
 import { localDate } from '../schedule/session';
 import { PuzzleStream } from './runners';
@@ -19,13 +19,15 @@ export function ClimbRun({ learner }: { learner: Learner }) {
   const [round, setRound] = useState(0);
   if (!pool || !learner.ready) return <p className="muted">Loading positions</p>;
   // The pool is handed down: a new climb's own first render may not have it yet.
-  return <OneClimb key={round} pool={pool} learner={learner} onAgain={() => setRound((r) => r + 1)} />;
+  // A climb left a moment ago (a reload, an update) goes on where it was; "Climb again" starts a new one.
+  return <OneClimb key={round} pool={pool} learner={learner} resume={round === 0} onAgain={() => setRound((r) => r + 1)} />;
 }
 
-function OneClimb({ pool, learner, onAgain }: { pool: NonNullable<ReturnType<typeof usePool>>; learner: Learner; onAgain: () => void }) {
-  const [id] = useState(() => climbId(localDate(Date.now()), Date.now()));
-  const [start] = useState(() => climbStart(learner.level.level));
-  const [answers, setAnswers] = useState<Attempt[]>([]);
+function OneClimb({ pool, learner, resume, onAgain }: { pool: NonNullable<ReturnType<typeof usePool>>; learner: Learner; resume: boolean; onAgain: () => void }) {
+  const [left0] = useState(() => (resume ? resumableClimb(learner.attempts, localDate(Date.now()), Date.now()) : null));
+  const [start] = useState(() => left0?.start ?? climbStart(learner.level.level));
+  const [id] = useState(() => left0?.id ?? climbId(localDate(Date.now()), Date.now(), start));
+  const [answers, setAnswers] = useState<Attempt[]>(() => left0?.answers ?? []);
   const [ended, setEnded] = useState(false);
   const state = climbState(start, answers);
   const height = useRef(state.height);

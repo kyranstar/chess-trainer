@@ -35,7 +35,7 @@ async function picture(page: Page, info: TestInfo, name: string, fullPage = fals
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
 
-test('the first stop, the crossing kept from day to day, and the map with the pawn at the kitchen', async ({ page }, info) => {
+test('the first stop, the crossing kept for the day and asked again the next, and the map with the pawn at the kitchen', async ({ page }, info) => {
   await page.clock.install({ time: new Date(2026, 11, 2, 18, 0, 0) });
   await openApp(page, '#/today');
   const head = page.getByTestId('world-head');
@@ -43,7 +43,7 @@ test('the first stop, the crossing kept from day to day, and the map with the pa
   await expect(page.getByTestId('world-scene')).toBeVisible();
   await expect(page.getByTestId('world-stop')).toHaveText('Stop 1 of 12 · The kitchen');
   await expect(page.getByTestId('world-line')).not.toBeEmpty();
-  // Two cards, the ferry chosen until he says otherwise; the choice stays on this device.
+  // Two cards, the ferry chosen until he says otherwise; the choice holds for the day (owner, 14 December).
   await expect(page.getByTestId('route-choice')).toHaveAttribute('data-route', 'ferry');
   await expect(page.getByTestId('route-ferry')).toHaveAttribute('aria-checked', 'true');
   expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
@@ -55,6 +55,11 @@ test('the first stop, the crossing kept from day to day, and the map with the pa
   await page.reload();
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByTestId('route-bridge')).toHaveAttribute('aria-checked', 'true');
+  // The next day starts on the ferry again.
+  await page.clock.setSystemTime(new Date(2026, 11, 3, 18, 0, 0));
+  await page.reload();
+  await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
+  await expect(page.getByTestId('route-ferry')).toHaveAttribute('aria-checked', 'true');
 
   await page.getByTestId('tab-learn').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Map');

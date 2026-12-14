@@ -10,7 +10,8 @@ import { getMeta, setMeta } from '../db/db';
 import { motifEvents } from '../games/motifs';
 import type { GameRecord } from '../games/types';
 import { Crossing, Scene } from './Art';
-import { PEOPLE, type Route, ROUTE_KEY, type WorldState, worldState } from './season';
+import { PEOPLE, type Route, type KeptRoute, ROUTE_KEY, routeToday, type WorldState, worldState } from './season';
+import { localDate } from '../schedule/session';
 
 /** The world as it stands for this learner. */
 export function useWorld(learner: Learner, games: GameRecord[] | undefined, now: number): WorldState {
@@ -55,11 +56,12 @@ export function WorldHead({ world, children }: { world: WorldState; children: Re
   );
 }
 
-/** The crossing chosen for today's training, kept on this device. */
+/** The crossing chosen for today's training, kept on this device for the day: each new day starts on the ferry (owner, 14 December). */
 export function useRoute(): [Route | undefined, (r: Route) => void] {
   const db = useDb();
-  const route = useLiveQuery(async () => ((await getMeta<Route>(db, ROUTE_KEY)) ?? 'ferry'), [db]);
-  return [route, (r: Route) => void setMeta(db, ROUTE_KEY, r)];
+  const today = localDate(Date.now());
+  const route = useLiveQuery(async () => routeToday(await getMeta<unknown>(db, ROUTE_KEY), today), [db, today]);
+  return [route, (r: Route) => void setMeta(db, ROUTE_KEY, { route: r, date: localDate(Date.now()) } satisfies KeptRoute)];
 }
 
 /** Two cards: the ferry (the day as it is) and the bridge (the same parts, its practice harder). */

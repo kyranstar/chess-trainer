@@ -1119,3 +1119,11 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Left as they are, for the owner.** "Today counts" counts every answer of the day, climbs included, while "Share today" sends the session's (a day of climbing only reads "7 positions" but shares "0 of 1"); a session begun before midnight is shared under its own date while the row counts from midnight; a climb is not kept across a reload (ADR-091 stores nothing).
 - **Tests.** `src/app/router.test.ts` (new), `src/share/tryLink.test.ts`, `src/progress/streak.test.ts`.
 
+## ADR-111 The owner's three choices from the night: the crossing each day, sharing the whole day, a climb kept over a reload — accepted 2026-12-14
+
+- **Context.** ADR-110 left three questions for the owner. His answer: "everyday, and idk sure": ask the crossing every day, and the agent's pick for the rest.
+- **1. The ferry or the bridge is asked every day.** The choice is kept with the day it was made (`{route, date}` under the same key); on a new day it reads as the ferry until he picks again (`routeToday` in `src/world/season.ts`). A choice kept the old way, with no date, reads as the ferry. Why: his word; the ferry as the start keeps one tap to begin.
+- **2. "Share today" sends every answer of today, under today's date**, climbs and "Just practise" included, as "Today counts" and the run of days count them (`shareOfDay` in `src/share/day.ts`). Only when nothing was answered today does it send the session's own answers under its date. Why: the card and the row then agree, and a session begun before midnight and finished after is shared as the day it counts for.
+- **3. A climb left by a reload goes on where it was** if its last answer was today and less than 30 minutes ago and it had not ended: the same height, misses and number (`resumableClimb` in `src/puzzles/climb.ts`; a climb's id now carries its starting height). Why: an update or the phone putting the app away should not throw away a climb, and after half an hour a fresh one is the fairer start.
+- **Tests.** `src/world/season.test.ts`, `src/share/day.test.ts` (2 new), `src/puzzles/climb.test.ts` (2 new); `e2e/world.spec.ts` asks again on a new day; `e2e/climb.spec.ts` reloads after the first miss.
+

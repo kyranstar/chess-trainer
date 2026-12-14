@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../db/types';
-import { CLIMB, climbBest, climbId, climbResults, climbStart, climbState, isClimb } from './climb';
+import { CLIMB, CLIMB_RESUME_MS, climbBest, climbId, climbResults, climbStart, climbState, isClimb, resumableClimb } from './climb';
 
 let n = 0;
 const at = (o: Partial<Attempt>): Attempt => ({
@@ -39,5 +39,22 @@ describe('the climb', () => {
     expect(climbBest(list)?.top).toBe(1400);
     expect(climbBest(list, b)?.top).toBe(1350);
     expect(climbBest([])).toBeNull();
+  });
+});
+
+describe('a climb left by a reload (ADR-111)', () => {
+  const T = new Date(2026, 11, 14, 20).getTime();
+  const id = climbId('2026-12-14', T, 1200);
+  const ans = (ts: number, outcome: Attempt['outcome'], sessionId = id) => ({ uuid: String(ts), ts, sessionId, outcome, rating: 1200 }) as Attempt;
+  it('goes on from its answers: the same id, start and height', () => {
+    const r = resumableClimb([ans(T + 1000, 'success'), ans(T + 2000, 'fail')], '2026-12-14', T + 60_000);
+    expect(r).toMatchObject({ id, start: 1200 });
+    expect(climbState(r!.start, r!.answers)).toMatchObject({ height: 1250, misses: 1 });
+  });
+  it('not one that is over, left long ago, from another day, or begun before its start was kept', () => {
+    expect(resumableClimb([ans(T + 1, 'fail'), ans(T + 2, 'fail'), ans(T + 3, 'fail')], '2026-12-14', T + 60_000)).toBeNull();
+    expect(resumableClimb([ans(T + 1, 'success')], '2026-12-14', T + CLIMB_RESUME_MS + 10)).toBeNull();
+    expect(resumableClimb([ans(T + 1, 'success')], '2026-12-15', T + 60_000)).toBeNull();
+    expect(resumableClimb([ans(T + 1, 'success', climbId('2026-12-14', T))], '2026-12-14', T + 60_000)).toBeNull();
   });
 });

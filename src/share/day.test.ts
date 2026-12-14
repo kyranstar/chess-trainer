@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../db/types';
-import { cardDate, dayCard, factsLine, gridLines, shareText } from './day';
+import { cardDate, dayCard, factsLine, gridLines, shareOfDay, shareText } from './day';
+import type { SessionRecord } from '../db/types';
 
 let n = 0;
 const at = (o: Partial<Attempt>): Attempt => ({
@@ -63,5 +64,23 @@ describe('the warm-up on the card (ADR-108)', () => {
     const c = dayCard([at({ context: 'review' }), at({ context: 'warmup' }), at({ context: 'warmup', outcome: 'fail' })], { date: '2026-12-08', streak: 0 });
     expect(c.rows.map((r) => r.part)).toEqual(['warm-up', 'review']);
     expect(c.rows[0]!.marks).toEqual(['hit', 'miss']);
+  });
+});
+
+describe('what Share today sends (ADR-111)', () => {
+  const at = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
+  const a = (uuid: string, ts: number, sessionId: string | null, outcome: Attempt['outcome'] = 'success') => ({ uuid, ts, sessionId, outcome }) as Attempt;
+  const session = { id: 's1', date: '2026-12-13' } as SessionRecord;
+  it('every answer of today, a climb included, under today\'s date; a session begun before midnight shares only today\'s', () => {
+    const list = [a('1', at(13, 23), 's1'), a('2', at(14, 0), 's1'), a('3', at(14, 1), 'climb:2026-12-14:1')];
+    const day = shareOfDay(list, session, new Set(), at(14, 2));
+    expect(day.date).toBe('2026-12-14');
+    expect(day.attempts.map((x) => x.uuid)).toEqual(['2', '3']);
+  });
+  it('with nothing answered today yet, the session\'s own answers under its own date', () => {
+    const list = [a('1', at(13, 22), 's1'), a('2', at(13, 23), 'other')];
+    const day = shareOfDay(list, session, new Set(), at(14, 9));
+    expect(day).toMatchObject({ date: '2026-12-13' });
+    expect(day.attempts.map((x) => x.uuid)).toEqual(['1']);
   });
 });

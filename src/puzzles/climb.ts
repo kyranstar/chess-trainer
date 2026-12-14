@@ -7,7 +7,8 @@
  * means more than a lucky day.
  *
  * Nothing is stored apart from the answers: a climb's answers carry a session id that starts
- * with "climb:", so the best is read from the history every device of an account shares.
+ * with "climb:", so the best is read from the history every device of an account shares. The id
+ * also holds the climb's start, so a climb left by a reload goes on from its answers (ADR-111).
  */
 import type { Attempt } from '../db/types';
 
@@ -16,9 +17,27 @@ export const CLIMB_PREFIX = 'climb:';
 
 export const isClimb = (a: Pick<Attempt, 'sessionId'>) => !!a.sessionId?.startsWith(CLIMB_PREFIX);
 
-/** A new climb's id: its day and its start, so two climbs never share one. */
-export function climbId(date: string, now: number): string {
-  return `${CLIMB_PREFIX}${date}:${now}`;
+/** A new climb's id: its day and the moment it began, so two climbs never share one, and the height it starts at. */
+export function climbId(date: string, now: number, start?: number): string {
+  return `${CLIMB_PREFIX}${date}:${now}${start === undefined ? '' : `:${start}`}`;
+}
+
+/** A climb left within this long (a reload, the app put away) is gone on with; after it a new one starts. */
+export const CLIMB_RESUME_MS = 30 * 60_000;
+
+/**
+ * The climb to go on with (ADR-111): today's last one, if it is not over, its last answer is
+ * less than CLIMB_RESUME_MS old, and its id holds its start (climbs begun before did not keep it).
+ */
+export function resumableClimb(attempts: Attempt[], today: string, now: number): { id: string; start: number; answers: Attempt[] } | null {
+  const mine = attempts.filter((a) => isClimb(a) && a.sessionId!.startsWith(`${CLIMB_PREFIX}${today}:`));
+  const last = mine.reduce<Attempt | null>((m, a) => (m && m.ts >= a.ts ? m : a), null);
+  if (!last || now - last.ts > CLIMB_RESUME_MS) return null;
+  const id = last.sessionId!;
+  const start = Number(id.slice(CLIMB_PREFIX.length).split(':')[2]);
+  if (!Number.isFinite(start)) return null;
+  const answers = mine.filter((a) => a.sessionId === id).sort((x, y) => x.ts - y.ts);
+  return climbState(start, answers).over ? null : { id, start, answers };
 }
 
 export function climbStart(level: number): number {

@@ -10,6 +10,7 @@ import { defaultLength, LENGTH_KEY } from '../app/firstDay';
 import { ShareButton } from './Share';
 import { climbBest } from '../puzzles/climb';
 import { ShareDay } from './ShareDay';
+import { shareOfDay } from '../share/day';
 import { daysInARow, HomeTiles, StreakRow, Tick, useTrainedDays, WeekRow } from './Home';
 import { dayLine } from '../schedule/dayLine';
 import { DAY_POSITIONS, streakOf } from '../progress/streak';
@@ -220,7 +221,7 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
       </ul>
       <div className="actions">
         {/* The day itself, to send (ADR-089), and the one filled button (ADR-105); the plain link to the app stays on the account page. */}
-        <ShareDay attempts={mine} date={session.date} streak={run} />
+        {(() => { const day = shareOfDay(learner.attempts, session, ids, now); return <ShareDay attempts={day.attempts} date={day.date} streak={run} />; })()}
         <div className="done-more">
           {/* A personal best to go after once the day is done (ADR-091). */}
           <a className="button" data-testid="summary-climb" href={href('practice/run', { mode: 'climb' })}>Climb{climbTop !== null ? ` · best ${climbTop}` : ''}</a>
@@ -433,7 +434,7 @@ export function Today({ learner }: { learner: Learner }) {
   const answeredNow = answeredToday(learner.attempts, now);
   const study = (session.kind ?? 'study') === 'study';
   const todayIds = new Set(session.blocks.flatMap((b) => b.attemptUuids));
-  const todayMine = learner.attempts.filter((a) => todayIds.has(a.uuid) || a.sessionId === session.id);
+  const shared = shareOfDay(learner.attempts, session, todayIds, now);
   return (
     <div className="page home is-world" data-testid="today" data-state={session.status}>
       <WorldHead world={world}>{head}</WorldHead>
@@ -461,7 +462,7 @@ export function Today({ learner }: { learner: Learner }) {
           <span className={`done-mark${answeredNow >= DAY_POSITIONS ? ' is-on' : ''}`} aria-hidden="true">{answeredNow >= DAY_POSITIONS ? <Tick size={15} /> : answeredNow}</span>
           <p>{answeredNow >= DAY_POSITIONS ? <><strong>Today counts</strong> {answeredNow} positions so far</> : <><strong>{answeredNow} of {DAY_POSITIONS} positions</strong> for the day to count</>}</p>
           {/* Once the day counts it has something to show (ADR-105): the answers so far, as the done card shares them. */}
-          {answeredNow >= DAY_POSITIONS && <ShareDay attempts={todayMine} date={session.date} streak={trained ? streakOf(trained, now).current : 0} look="row" />}
+          {answeredNow >= DAY_POSITIONS && <ShareDay attempts={shared.attempts} date={shared.date} streak={trained ? streakOf(trained, now).current : 0} look="row" />}
           {/* Offered once something was done: a day with nothing in it is not closed from here. */}
           {(answeredNow > 0 || doneParts.length > 0) && <button className="link" data-testid="enough-today" onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
         </div>

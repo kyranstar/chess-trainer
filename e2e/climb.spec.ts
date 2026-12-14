@@ -30,6 +30,13 @@ test('a climb goes up after a solve, holds after a miss, ends at the third miss,
 
   const asked: number[] = [];
   for (let miss = 1; miss <= 3; miss++) {
+    if (miss === 2) {
+      // A reload in the middle (an update, the app put away): the climb goes on where it was (ADR-111).
+      await page.reload();
+      await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
+      await expect(climb).toHaveAttribute('data-misses', '1');
+      await expect(climb).toHaveAttribute('data-height', '550');
+    }
     await expect(page.getByTestId('puzzle')).toHaveAttribute('data-phase', 'solving');
     asked.push(await ratingOnScreen(page));
     await failPuzzle(page);

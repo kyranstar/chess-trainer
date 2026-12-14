@@ -3,7 +3,7 @@ import { CONCEPTS, COURSE } from '../content';
 import type { LessonEvent } from '../db/types';
 import { conceptStatuses } from '../learn/curriculum';
 import type { MotifEvent } from '../games/motifs';
-import { BRIDGE_SHIFT, letterLine, routeShift, STOPS, stopTopics, worldState } from './season';
+import { BRIDGE_SHIFT, letterLine, routeShift, routeToday, STOPS, stopTopics, worldState } from './season';
 
 const T0 = Date.UTC(2026, 10, 10, 12);
 let k = 0;
@@ -97,5 +97,13 @@ describe('the crossing', () => {
     expect(routeShift(undefined)).toBe(0);
     expect(routeShift('bridge')).toBe(BRIDGE_SHIFT);
     expect(BRIDGE_SHIFT).toBeGreaterThan(0);
+  });
+
+  it('keeps the crossing for the day it was chosen, and starts each new day on the ferry', () => {
+    expect(routeToday({ route: 'bridge', date: '2026-12-14' }, '2026-12-14')).toBe('bridge');
+    expect(routeToday({ route: 'bridge', date: '2026-12-13' }, '2026-12-14')).toBe('ferry');
+    // Kept before it had a date: a past day's.
+    expect(routeToday('bridge', '2026-12-14')).toBe('ferry');
+    expect(routeToday(undefined, '2026-12-14')).toBe('ferry');
   });
 });

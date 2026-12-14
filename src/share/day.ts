@@ -4,7 +4,8 @@
  * right first time; the run of days; and the hardest Lichess puzzle solved, the only position
  * that may go on the card (never one from the person's own games). Misses stay on it.
  */
-import type { Attempt, AttemptContext } from '../db/types';
+import type { Attempt, AttemptContext, SessionRecord } from '../db/types';
+import { localDate } from '../schedule/session';
 
 export type Mark = 'hit' | 'help' | 'miss';
 export type Part = 'warm-up' | 'review' | 'lesson' | 'practice' | 'test';
@@ -70,4 +71,17 @@ export function gridLines(card: DayCard): { marks: Mark[]; part: Part | null }[]
 export function shareText(card: DayCard, url: string): string {
   const grid = gridLines(card).map((l) => l.marks.map((m) => SQUARE[m]).join('') + (l.part ? ` ${l.part}` : ''));
   return [`Chess Trainer · ${cardDate(card.date)}`, ...grid, factsLine(card), url].join('\n');
+}
+
+/**
+ * What "Share today" sends (ADR-111): every answer of today, the same ones that make the day
+ * count, climbs and "Just practise" included, under today's date. A session begun before
+ * midnight shares its answers of today. With none today yet (a finished day looked at after
+ * midnight), the session's own answers under its own date.
+ */
+export function shareOfDay(attempts: Attempt[], session: SessionRecord, sessionIds: Set<string>, now: number): { attempts: Attempt[]; date: string } {
+  const today = localDate(now);
+  const ofToday = attempts.filter((a) => localDate(a.ts) === today);
+  if (ofToday.some((a) => a.outcome !== 'skipped')) return { attempts: ofToday, date: today };
+  return { attempts: attempts.filter((a) => sessionIds.has(a.uuid) || a.sessionId === session.id), date: session.date };
 }
