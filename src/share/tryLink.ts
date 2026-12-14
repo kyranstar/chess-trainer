@@ -37,7 +37,8 @@ export function readTry(parts: string[]): Puzzle | null {
   if (bits.length !== 4 || !/^[1-8pnbrqkPNBRQK-]{15,71}$/.test(bits[0]!)) return null;
   const fen = `${bits[0]!.replace(/-/g, '/')} ${bits[1]} ${bits[2]} ${bits[3]} 0 1`;
   const moves = line.split('.');
-  if (moves.length < 2 || moves.length > MAX_MOVES || !moves.every((m) => UCI.test(m))) return null;
+  // The other side's move, then his and the reply by turns: a line that is solved ends on his move, so its length is even.
+  if (moves.length < 2 || moves.length > MAX_MOVES || moves.length % 2 !== 0 || !moves.every((m) => UCI.test(m))) return null;
   try {
     let pos = positionFromFen(fen);
     for (const m of moves) {

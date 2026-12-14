@@ -5,10 +5,22 @@ export interface Route {
   query: URLSearchParams;
 }
 
-function parse(): Route {
-  const raw = window.location.hash.replace(/^#\/?/, '');
+const parse = (): Route => parseHash(window.location.hash);
+
+/** The route an address's hash holds. */
+export function parseHash(hash: string): Route {
+  const raw = hash.replace(/^#\/?/, '');
   const [path = '', qs = ''] = raw.split('?');
-  return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(qs) };
+  // A part with a broken escape ("%E0") is kept as it was typed: it matches no route, and the app
+  // does not stop on an error screen that a reload brings back.
+  const decode = (p: string) => {
+    try {
+      return decodeURIComponent(p);
+    } catch {
+      return p;
+    }
+  };
+  return { parts: path.split('/').filter(Boolean).map(decode), query: new URLSearchParams(qs) };
 }
 
 export function useRoute(): Route {

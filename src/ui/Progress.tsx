@@ -63,6 +63,8 @@ const half = (x: number) => `${Math.floor(x)}${x % 1 ? '½' : ''}`.replace(/^0½
 
 /** Games won against what the ratings predicted (ADR-095): a bar for the wins, a mark for the prediction. */
 function SinceBar({ label, t, was }: { label: string; t: Tally; was?: boolean }) {
+  // No game with a rating and a result to count: no bar to draw.
+  if (t.games === 0) return null;
   const text = `${label}: won ${half(t.won)} of ${t.games} · ratings said ${t.predicted.toFixed(1)}`;
   return (
     <div className={`since-bar${was ? ' is-was' : ''}`} data-won={t.won} data-predicted={t.predicted.toFixed(1)} data-games={t.games}>

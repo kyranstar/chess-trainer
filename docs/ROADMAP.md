@@ -129,5 +129,5 @@ A day with reviews opens on two easy positions and one review; the practice asks
 
 ## Faults found by reviews of the code — FIXED 2026-12-14 (ADR-108's last list, ADR-109)
 
-Two reviews of the code overnight: five faults in the warm-up, four in the river and the Lichess import, all fixed. Open for the owner: whether the crossing should be asked each day.
+Three reviews of the code overnight: five faults in the warm-up, four in the river and the Lichess import (ADR-109), four in shared links, rest days and Progress (ADR-110), all fixed. Open for the owner: whether the crossing should be asked each day; whether "Today counts" should count climbs when the shared card does not; a session begun before midnight.
 

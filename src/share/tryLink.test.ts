@@ -19,8 +19,12 @@ describe('find-the-move links', () => {
   });
 
   it('keeps castling and en passant rights', () => {
-    const p = { id: 'x1', fen: 'r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1', moves: 'e5d6 e8g8 a1a8' };
+    const p = { id: 'x1', fen: 'r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1', moves: 'e5d6 e8g8 a1a8 f8a8' };
     expect(readTry(tryPath(p).split('/'))?.fen).toBe('r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1');
+  });
+
+  it('turns down a line that ends on the reply, which could never be solved', () => {
+    expect(readTry(tryPath({ ...P, moves: 'e6e7 f2g1 h1g1' }).split('/'))).toBeNull();
   });
 
   it('turns down an illegal move anywhere in the line', () => {

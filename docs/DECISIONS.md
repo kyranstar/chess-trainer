@@ -1109,3 +1109,13 @@ The owner asked for a look at the whole app for beginners and for people with on
 - **Left as it is.** The crossing (ferry or bridge) is kept on the device from day to day, as ADR-106 says, though the screen says "How to cross today": the owner's to say whether it should be asked each day.
 - **Tests.** `src/world/season.test.ts`: linked topics do not hold the pawn back but are needed to come home, and a topic with no lesson is not. `src/games/lichess.test.ts`: the rating after the game.
 
+## ADR-110 Four faults in shared links, rest days and Progress, found by a review of their code — accepted 2026-12-14
+
+- **Context.** The third review of the night, of ADR-089 to ADR-095, ADR-099 and ADR-105.
+- **1. A link with a broken escape (`#/try/%E0/…`) left the app on "This screen hit an error"**, and its Reload kept the address, so the error came back with no tabs to leave by. A part with a broken escape is now kept as typed and matches no route (`parseHash` in `src/app/router.ts`).
+- **2. A shared line of odd length could never be solved**: its last move is the reply, so after it every move and "Show the answer" did nothing, and on a new device there was no way past the board to the welcome. A line must now be of even length, as every pack puzzle's is (`readTry`); such a link opens as an unknown one.
+- **3. "Since you started training" drew its bar with a width of NaN** when no game since the start had both a rating and a result. The bar is left out then.
+- **4. Rest days were drawn on the first days of a gap that ended the run anyway** (two held, three days missed): rings said days were saved when none was. A gap's rest days are marked only when the run lived through it; the counts were already right.
+- **Left as they are, for the owner.** "Today counts" counts every answer of the day, climbs included, while "Share today" sends the session's (a day of climbing only reads "7 positions" but shares "0 of 1"); a session begun before midnight is shared under its own date while the row counts from midnight; a climb is not kept across a reload (ADR-091 stores nothing).
+- **Tests.** `src/app/router.test.ts` (new), `src/share/tryLink.test.ts`, `src/progress/streak.test.ts`.
+

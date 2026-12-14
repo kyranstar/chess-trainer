@@ -82,6 +82,8 @@ describe('rest days (ADR-092)', () => {
     // A third missed day ends it.
     const broken = new Set([...run('2026-11-01', 21), '2026-11-25']);
     expect(streakOf(broken, at(2026, 11, 25, 20))).toMatchObject({ current: 1, best: 21 });
+    // And its first two days are not drawn as rest days: they did not keep the run.
+    expect(restDays(broken, at(2026, 11, 25)).rests.size).toBe(0);
   });
 
   it('today is never used: it is still open', () => {

@@ -55,8 +55,16 @@ export function restDays(days: Set<string>, now: number): { rests: Set<string>; 
   const today = localDate(now);
   const first = [...days].sort()[0];
   if (!first) return { rests, held };
+  // The rest days of a gap are marked only if the run lived through it: a gap longer than the
+  // rests held ends the run, and its first days were not saved.
+  let gap: string[] = [];
+  const keep = () => {
+    for (const g of gap) rests.add(g);
+    gap = [];
+  };
   for (let d = first; d <= today; d = dayBefore(d, -1)) {
     if (days.has(d)) {
+      keep();
       if (++since === REST.EVERY) {
         since = 0;
         held = Math.min(REST.HOLD, held + 1);
@@ -64,9 +72,13 @@ export function restDays(days: Set<string>, now: number): { rests: Set<string>; 
     } else if (d === today) break;
     else if (held > 0) {
       held--;
-      rests.add(d);
-    } else since = 0;
+      gap.push(d);
+    } else {
+      gap = [];
+      since = 0;
+    }
   }
+  keep();
   return { rests, held };
 }
 
