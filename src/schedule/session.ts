@@ -22,8 +22,9 @@
 import type { Attempt, BlockKind, SessionBlock, SessionRecord, StudyBlockKind } from '../db/types';
 import { awaitingCheck, checkForSession, type ConceptStatus, nextToLearn } from '../learn/curriculum';
 import { DAY_REVIEW } from './review';
+import { warmupLength } from './turns';
 
-export const PLANNER_VERSION = 'planner-v5';
+export const PLANNER_VERSION = 'planner-v6';
 /** The practice part: this many positions, then it is done (ADR-085). */
 export const PRACTICE_POSITIONS = 8;
 export const BLOCK_MINUTES: Record<StudyBlockKind, number> = { review: 4, learn: 6, apply: 16, test: 4 };
@@ -153,9 +154,10 @@ export function planSession(input: PlanInput): SessionRecord {
   // Review
   let review: SessionBlock;
   if (dueCount > 0) {
-    // A fixed few (ADR-085): the part ends every day, and the rest of the pile waits.
+    // A fixed few (ADR-085): the part ends every day, and the rest of the pile waits. The part is
+    // the warm-up (ADR-108): two easy positions and the first of them; the practice asks the rest.
     const n = Math.min(dueCount, DAY_REVIEW);
-    review = block('review', { positions: n, reason: `${n} position${n === 1 ? '' : 's'} you missed before, from your own games first.` });
+    review = block('review', { positions: warmupLength(n), reviews: n, reason: `${n} position${n === 1 ? '' : 's'} you missed before, from your own games first.` });
   } else {
     b.apply += b.review;
     b.review = 0;

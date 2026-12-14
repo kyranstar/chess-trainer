@@ -6,12 +6,25 @@
  * six latched choices inside the run screen. Here they are one ordered function of the part's
  * state; what each exercise is comes from `sources`, which the screen fills from the stored
  * games, attempts and positions. The screen keeps one latch: the turn chosen for an index.
+ *
+ * The warm-up (ADR-108) is two rules over that: a day with reviews opens on two easy positions
+ * and one review, and the practice asks the rest of the day's reviews one after each of its own
+ * positions. The practice's own order is worked out without the review turns, so it is the same
+ * with them as without.
  */
 import { LESSON_LEAD, practiceTurn } from './practiceTurns';
 import type { TopicTurn } from './topicPractice';
 
 /** The payload types of the exercises a turn can carry (the screen's own types). */
-export type TurnPicks = { playout: unknown; opening: unknown; drill: unknown; move: unknown; sense: unknown };
+export type TurnPicks = { playout: unknown; opening: unknown; drill: unknown; move: unknown; sense: unknown; review: unknown };
+
+/** The warm-up's easy positions, before its one review (ADR-108). */
+export const WARMUP = 2;
+
+/** The warm-up's positions: the easy ones, and one review when the day has any. */
+export function warmupLength(reviews: number): number {
+  return WARMUP + (reviews > 0 ? 1 : 0);
+}
 
 export type SenseKind = 'safe-or-not' | 'chance-or-not';
 
@@ -29,10 +42,12 @@ export type TurnSources<T extends TurnPicks> = {
   move: () => T['move'] | null;
   /** A question of sense of this kind, or of the other when this one has run out. */
   sense: (kind: SenseKind) => T['sense'] | null;
+  /** The next of the day's reviews not yet asked (ADR-108). */
+  review: () => T['review'] | null;
 };
 
 export type TurnState = {
-  part: 'apply' | 'test';
+  part: 'warmup' | 'apply' | 'test';
   /** The turn's index in the session's run (it keeps counting across parts). */
   index: number;
   /** The turn's index within this part. */
@@ -47,8 +62,14 @@ export type TurnState = {
   games: boolean;
   /** A run on one clock is open (ADR-073): its next position comes now. */
   runOpen: boolean;
-  /** The turn of this part where the lesson's positions ran out, if they did. */
+  /** The turn of this part where the lesson's positions ran out, if they did, not counting its reviews. */
   lessonOutAt: number | null;
+  /** The day's reviews still to ask (ADR-108). */
+  reviewsLeft: number;
+  /** Reviews asked in this part so far. */
+  reviewsAsked: number;
+  /** The turn before this one, in this part, was a review. */
+  afterReview: boolean;
 };
 
 export type Turn<T extends TurnPicks> =
@@ -57,6 +78,10 @@ export type Turn<T extends TurnPicks> =
   | { kind: 'drill'; pick: T['drill'] }
   | { kind: 'move'; pick: T['move'] }
   | { kind: 'sense'; pick: T['sense'] }
+  /** One of the day's reviews (ADR-108). */
+  | { kind: 'review'; pick: T['review'] }
+  /** The warm-up's easy position, under his level (ADR-108). */
+  | { kind: 'warmup' }
   /** A topic's own position asked by name, from the pack. */
   | { kind: 'topic-puzzle' }
   /** A topic day with nothing left to ask. */
@@ -68,8 +93,25 @@ export type Turn<T extends TurnPicks> =
   /** The test's mix: a position from a topic already learned. */
   | { kind: 'mixed-puzzle' };
 
-/** The turn at `s.index`, in the order the decisions of ADR-074 to ADR-087 set. */
+/** The turn at `s.index`, in the order the decisions of ADR-074 to ADR-087 and ADR-108 set. */
 export function nextTurn<T extends TurnPicks>(s: TurnState, src: TurnSources<T>): Turn<T> {
+  // The warm-up: two easy positions, then one review.
+  if (s.part === 'warmup') {
+    if (s.offset < WARMUP) return { kind: 'warmup' };
+    const pick = s.reviewsLeft > 0 ? src.review() : null;
+    return pick !== null ? { kind: 'review', pick } : { kind: 'empty' };
+  }
+  // The rest of the day's reviews, one after each position of today's practice: never two in a
+  // row, never before its first position, never inside a run on one clock.
+  if (s.part === 'apply' && !s.carry && s.reviewsLeft > 0 && !s.afterReview && !s.runOpen && s.offset - s.reviewsAsked >= 1) {
+    const pick = src.review();
+    if (pick !== null) return { kind: 'review', pick };
+  }
+  return ownTurn({ ...s, index: s.index - s.reviewsAsked, offset: s.offset - s.reviewsAsked }, src);
+}
+
+/** The part's own turn, counted without its reviews. */
+function ownTurn<T extends TurnPicks>(s: TurnState, src: TurnSources<T>): Turn<T> {
   if (s.part === 'test') {
     // Questions of sense and positions take turns in the test's mix.
     if (s.games && s.index % 2 === 0) {
@@ -117,11 +159,11 @@ export function nextTurn<T extends TurnPicks>(s: TurnState, src: TurnSources<T>)
  * harder last position, or the end of the part.
  */
 export function afterTurn(o: {
-  part: 'apply' | 'test';
-  /** The part ends on a count of positions (practice since ADR-085). */
+  part: 'warmup' | 'apply' | 'test';
+  /** The part ends on a count of positions (practice since ADR-085, the warm-up). */
   positions: number | null;
   done: number;
-  /** The turn's worth in positions: 1, or a run's 1 to 3 (ADR-093). */
+  /** The turn's worth in positions: 1, or a run's 1 to 3 (ADR-093); a review in practice is worth none (ADR-108). */
   worth: number;
   timeUp: boolean;
   /** No part after this one is still to come. */
@@ -129,8 +171,9 @@ export function afterTurn(o: {
   /** The turn was the day's last, harder position. */
   stretch: boolean;
 }): 'next' | 'stretch' | 'end' {
-  const reached = o.part === 'apply' && o.positions !== null && !o.stretch && o.done + o.worth >= o.positions;
+  const reached = o.part !== 'test' && o.positions !== null && !o.stretch && o.done + o.worth >= o.positions;
   if (!o.timeUp && !reached) return 'next';
-  if (o.last && !o.stretch) return 'stretch';
+  // The warm-up is never the day's end, but it can be all that is left of it.
+  if (o.last && !o.stretch && o.part !== 'warmup') return 'stretch';
   return 'end';
 }

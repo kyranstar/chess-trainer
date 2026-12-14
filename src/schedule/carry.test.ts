@@ -13,13 +13,14 @@ const plan = (over: Partial<Parameters<typeof planSession>[0]> = {}) =>
   planSession({ id: 's1', now: T0, budgetMin: 15, statuses: conceptStatuses(CONCEPTS, [], []), dueCount: 40, online: true, ...over });
 
 describe('review and practice end on a count (ADR-085)', () => {
-  it('plans a review of five however long the pile is, and practice of eight', () => {
+  it('plans a review of five however long the pile is, and practice of eight; the warm-up asks one of them (ADR-108)', () => {
     const s = plan();
     const review = s.blocks.find((b) => b.kind === 'review')!;
-    expect(review.positions).toBe(5);
+    expect(review.reviews).toBe(5);
+    expect(review.positions).toBe(3);
     expect(review.reason).toBe('5 positions you missed before, from your own games first.');
     expect(s.blocks.find((b) => b.kind === 'apply')!.positions).toBe(PRACTICE_POSITIONS);
-    expect(plan({ dueCount: 2 }).blocks[0]!.positions).toBe(2);
+    expect(plan({ dueCount: 2 }).blocks[0]!.reviews).toBe(2);
   });
 
   it('counts each position, and never past the last', () => {

@@ -104,7 +104,7 @@ After ADR-089 to ADR-095. Three faults fixed first (ADR-096). The ideas, best fi
 1. "Share today" and the climb on Today once the day counts, and one main button on the done card (he finished 14 of 32 sessions, so the done card is seldom reached). "Share today" on Today once the day counts and one main button: BUILT (ADR-105); the climb stays after the day.
 2. The board for a screen reader and a keyboard: the position in words and the last move as the board's name, the reply announced, a typed move. BUILT (ADR-098).
 3. The training goals on the Progress overview: the play-out and opening measures, each with the games counted toward its 20. BUILT (ADR-097).
-4. A warm-up before review (owner): 9 of his 18 unfinished days stopped in or just after review, where he answers 41 to 51%.
+4. A warm-up before review (owner): 9 of his 18 unfinished days stopped in or just after review, where he answers 41 to 51%. BUILT (ADR-108), on days with reviews.
 5. The king-and-pawn practice as a ladder by distance to queening (owner): 5 wins in 28 starts, most lost on the first move; the test unchanged.
 6. "Find the move" as a loop: pass a solved position on; a page of its own for the link preview (owner, for the words strangers see). Passing on: BUILT (ADR-099).
 7. Move, capture and solve sounds made on the device, with a switch. BUILT (ADR-101).
@@ -122,3 +122,7 @@ The course as a river of twelve stops, the day's crossing (ferry or bridge), the
 ## The day as one stream of turns — BUILT 2026-12-14 (ADR-107, owner "Both")
 
 The next turn of practice and the test is one pure rule (`nextTurn`, `afterTurn`) with unit tests, replacing six linked checks in the run screen. Next on it: the warm-up and the day's reviews between practice turns (report "Start the day on a win"), added as rules.
+
+## The warm-up — BUILT 2026-12-14 (ADR-108, owner "Both")
+
+A day with reviews opens on two easy positions and one review; the practice asks the rest one after each of its positions. To read after 20 days: days stopped before the lesson (9 of 18 unfinished before), review accuracy (49% before).

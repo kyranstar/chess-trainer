@@ -89,8 +89,8 @@ export function unseenAccuracy(attempts: Attempt[], f: UnseenFilter = {}): Unsee
   const excluded = { repeats: 0, skipped: 0, guided: 0 };
   const rows: Attempt[] = [];
   for (const a of inScope) {
-    // A named answer (ADR-083) was helped by its name: practice, not a measure.
-    if (a.exerciseKind !== 'puzzle' || a.named) excluded.guided++;
+    // A named answer (ADR-083) was helped by its name, a warm-up was chosen easy (ADR-108): practice, not a measure.
+    if (!measures(a)) excluded.guided++;
     else if (!a.fresh) excluded.repeats++;
     else if (a.outcome === 'skipped') excluded.skipped++;
     else rows.push(a);
@@ -139,7 +139,13 @@ export const LEVEL_START_KEY = 'level.start';
 /** The starts a person can choose on the way in ("How much chess have you played?"). */
 export const LEVEL_STARTS = { new: 500, rules: LEVEL_NEW, often: LEVEL_PRIOR } as const;
 
-const moves = (a: Attempt) => a.exerciseKind === 'puzzle' && !a.named && a.fresh && (a.outcome === 'success' || a.outcome === 'fail') && a.rating !== null;
+/**
+ * An answer that measures him: a position of the pack asked without help. Not one asked by its
+ * name (ADR-083), and not a warm-up position, chosen 200 under his level to be easy (ADR-108).
+ */
+export const measures = (a: Attempt) => a.exerciseKind === 'puzzle' && !a.named && a.context !== 'warmup';
+
+const moves = (a: Attempt) => measures(a) && a.fresh && (a.outcome === 'success' || a.outcome === 'fail') && a.rating !== null;
 
 /**
  * The level a person's estimate starts from: what they chose on the way in, else LEVEL_NEW,

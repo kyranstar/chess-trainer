@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TopicTurn } from './topicPractice';
-import { afterTurn, nextTurn, type SenseKind, type TurnSources, type TurnState } from './turns';
+import { afterTurn, nextTurn, type SenseKind, type Turn, type TurnSources, type TurnState, WARMUP, warmupLength } from './turns';
 
-type P = { playout: string; opening: string; drill: string; move: string; sense: string };
+type P = { playout: string; opening: string; drill: string; move: string; sense: string; review: string };
 
 /** Sources that always have something, unless told otherwise. */
-function sources(o: Partial<{ topic: TopicTurn | null; playout: boolean; opening: boolean; drill: boolean; move: boolean; sense: boolean }> = {}): TurnSources<P> {
+function sources(o: Partial<{ topic: TopicTurn | null; playout: boolean; opening: boolean; drill: boolean; move: boolean; sense: boolean; review: boolean }> = {}): TurnSources<P> {
   return {
     topic: () => (o.topic === undefined ? 'named' : o.topic),
     playout: () => (o.playout === false ? null : 'playout'),
@@ -13,10 +13,29 @@ function sources(o: Partial<{ topic: TopicTurn | null; playout: boolean; opening
     drill: (topic) => (o.drill === false ? null : topic ? 'topic-drill' : 'drill'),
     move: () => (o.move === false ? null : 'move'),
     sense: (kind: SenseKind) => (o.sense === false ? null : kind),
+    review: () => (o.review === false ? null : 'due'),
   };
 }
 
-const state = (o: Partial<TurnState> = {}): TurnState => ({ part: 'apply', index: 0, offset: 0, lesson: false, topic: false, carry: false, games: true, runOpen: false, lessonOutAt: null, ...o });
+const state = (o: Partial<TurnState> = {}): TurnState => ({ part: 'apply', index: 0, offset: 0, lesson: false, topic: false, carry: false, games: true, runOpen: false, lessonOutAt: null, reviewsLeft: 0, reviewsAsked: 0, afterReview: false, ...o });
+
+/**
+ * A part played turn by turn as the screen does: each review asked lowers what is left and is
+ * counted, and the next turn knows whether the last was one.
+ */
+function play(n: number, o: Partial<TurnState> = {}, src = sources()): string[] {
+  let left = o.reviewsLeft ?? 0;
+  let asked = 0;
+  let after = false;
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const t: Turn<P> = nextTurn(state({ ...o, index: (o.index ?? 0) + i, offset: i, reviewsLeft: left, reviewsAsked: asked, afterReview: after }), src);
+    after = t.kind === 'review';
+    if (after) { left--; asked++; }
+    out.push('pick' in t ? `${t.kind}:${t.pick}` : t.kind);
+  }
+  return out;
+}
 
 /** The kinds (and picks) of the first `n` turns of a part, its index starting at `from`. */
 function run(n: number, o: Partial<TurnState> = {}, src = sources(), from = 0): string[] {
@@ -85,6 +104,36 @@ describe('the next turn of the day (ADR-107)', () => {
   });
 });
 
+describe('the warm-up and the day\u2019s reviews (ADR-108)', () => {
+  it('the warm-up: two easy positions, then one review; with no review left, it ends there', () => {
+    expect(play(3, { part: 'warmup', reviewsLeft: 5 })).toEqual(['warmup', 'warmup', 'review:due']);
+    expect(warmupLength(5)).toBe(WARMUP + 1);
+    expect(warmupLength(0)).toBe(WARMUP);
+    expect(nextTurn(state({ part: 'warmup', offset: 2, reviewsLeft: 0 }), sources())).toEqual({ kind: 'empty' });
+    expect(nextTurn(state({ part: 'warmup', offset: 2, reviewsLeft: 3 }), sources({ review: false }))).toEqual({ kind: 'empty' });
+  });
+
+  it('the other four come one after each position of the practice, and its own order is unchanged by them', () => {
+    const own = run(6, { lesson: true });
+    const withReviews = play(10, { lesson: true, reviewsLeft: 4 });
+    expect(withReviews).toEqual([own[0], 'review:due', own[1], 'review:due', own[2], 'review:due', own[3], 'review:due', own[4], own[5]]);
+  });
+
+  it('without a lesson too: the play-out and the opening run keep their places among his own turns', () => {
+    expect(play(6, { reviewsLeft: 2 })).toEqual(['playout:playout', 'review:due', 'opening:opening', 'review:due', 'drill:drill', 'drill:drill']);
+  });
+
+  it('never inside a run on one clock, never in yesterday\u2019s carried practice, never in the test', () => {
+    expect(nextTurn(state({ offset: 3, reviewsLeft: 2, runOpen: true }), sources())).toEqual({ kind: 'move', pick: 'move' });
+    expect(play(3, { carry: true, reviewsLeft: 2 })).toEqual(run(3, { carry: true }));
+    expect(play(2, { part: 'test', reviewsLeft: 2 })).toEqual(['sense:safe-or-not', 'mixed-puzzle']);
+  });
+
+  it('a review that cannot be found is passed over for the part\u2019s own turn', () => {
+    expect(play(3, { reviewsLeft: 2 }, sources({ review: false }))).toEqual(run(3, {}, sources()));
+  });
+});
+
 describe('what follows a turn', () => {
   const base = { part: 'apply' as const, positions: 8, done: 0, worth: 1, timeUp: false, last: false, stretch: false };
   it('a counted part goes on until its positions are done, a run counting by its worth (ADR-093)', () => {
@@ -99,6 +148,11 @@ describe('what follows a turn', () => {
     expect(afterTurn({ ...base, done: 7, last: true, stretch: true })).toBe('next');
     // ...unless the time is up
     expect(afterTurn({ ...base, done: 7, last: true, stretch: true, timeUp: true })).toBe('end');
+  });
+  it('the warm-up ends on its count and never on the harder last position; a review in practice counts for nothing', () => {
+    expect(afterTurn({ ...base, part: 'warmup', positions: 3, done: 1, last: true })).toBe('next');
+    expect(afterTurn({ ...base, part: 'warmup', positions: 3, done: 2, last: true })).toBe('end');
+    expect(afterTurn({ ...base, done: 7, worth: 0 })).toBe('next');
   });
   it('a timed part ends when its time is up', () => {
     expect(afterTurn({ ...base, part: 'test', positions: null, timeUp: false })).toBe('next');

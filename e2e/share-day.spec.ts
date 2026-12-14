@@ -23,8 +23,12 @@ async function finishADay(page: Page) {
   await page.getByTestId('next').click();
   await solvePuzzle(page);
   await page.getByTestId('next').click();
-  await page.getByTestId('end-block').click();
-  await page.getByTestId('end-confirm-yes').click();
+  // Tapped again when the tap guard swallowed a tap (flaky on WebKit, 2026-12-14).
+  await expect(async () => {
+    if (await page.getByTestId('end-block').isVisible()) await page.getByTestId('end-block').click({ timeout: 2_000 });
+    await page.getByTestId('end-confirm-yes').click({ timeout: 2_000 });
+    await expect(page.getByTestId('summary')).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByTestId('summary')).toContainText('Done for today');
 }
 

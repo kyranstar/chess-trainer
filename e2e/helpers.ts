@@ -136,7 +136,7 @@ export async function seedLessonEvents(page: Page, events: { conceptId: string; 
 }
 
 /** The attempts stored in the guest's database. */
-export async function storedAttempts(page: Page): Promise<{ exerciseId: string; exerciseKind: string; outcome: string; named?: boolean; rating: number | null; conceptId: string | null }[]> {
+export async function storedAttempts(page: Page): Promise<{ exerciseId: string; exerciseKind: string; outcome: string; named?: boolean; rating: number | null; conceptId: string | null; context: string; ts: number }[]> {
   return page.evaluate(() => new Promise((resolve, reject) => {
     const open = indexedDB.open('chess-trainer');
     open.onerror = () => reject(open.error);

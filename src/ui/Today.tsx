@@ -13,7 +13,7 @@ import { ShareDay } from './ShareDay';
 import { daysInARow, HomeTiles, StreakRow, Tick, useTrainedDays, WeekRow } from './Home';
 import { dayLine } from '../schedule/dayLine';
 import { DAY_POSITIONS, streakOf } from '../progress/streak';
-import { levelBefore } from '../metrics/metrics';
+import { levelBefore, measures } from '../metrics/metrics';
 import { learnedCount } from '../learn/labels';
 import { gameComeback } from '../learn/comeback';
 import { courseSize } from '../content';
@@ -21,7 +21,7 @@ import { type Learner, useDb, useDueReviews, useFocusMode, useJournal, useAppCac
 import { CONCEPT_BY_ID } from '../content';
 import type { Concept } from '../content/types';
 import { getMeta, newUuid, saveSession, setMeta, updateSession } from '../db/db';
-import type { Attempt, BlockKind, GameJournalEntry, SessionBlock, SessionRecord } from '../db/types';
+import type { Attempt, BlockKind, GameJournalEntry, ReviewState, SessionBlock, SessionRecord } from '../db/types';
 import { CHECK, checkForSession, type ConceptStatus, KPK_CHECK, nextToLearn } from '../learn/curriculum';
 import { baselineProgress, DIAGNOSTIC, nextBaselineConcept } from '../learn/diagnostic';
 import { activeBlockIndex, addAttempt, carryFrom, completeBlock, countPosition, endEarly, isComeback, isRulesFirst, LEFT_FOR_LATER, localDate, pickTestConcept, planPlaySession, positionWeight, planSession, SESSION_LENGTHS, spend, suggestSessionKind } from '../schedule/session';
@@ -30,9 +30,9 @@ import { OwnGameDrill, useGames } from './Games';
 import { PlayBlock, ReflectBlock } from './PlayDay';
 import { SenseDrill, senseItemsFrom } from './Sense';
 import { pickSense, type SenseItem } from '../games/sense';
-import { ladderAim, levelAim, stretchAim } from '../puzzles/ladder';
+import { ladderAim, levelAim, stretchAim, warmupAim } from '../puzzles/ladder';
 import { CheckRunner, conceptPicker, PuzzleStream, ReviewRunner, topicPicker } from './runners';
-import { afterTurn, nextTurn, type Turn } from '../schedule/turns';
+import { afterTurn, nextTurn, type Turn, WARMUP, warmupLength } from '../schedule/turns';
 import { topicDrills, topicTurn } from '../schedule/topicPractice';
 import { useArmed, useScreenChange } from '../app/tapGuard';
 import { type MoveItem, moveItems } from '../games/ownmove';
@@ -59,7 +59,7 @@ function hashOf(text: string): number {
   return (h ^ (h >>> 15)) >>> 0;
 }
 
-const BLOCK_NAME: Record<BlockKind, string> = { review: 'Review', learn: 'Learn', apply: 'Practice', test: 'Test', play: 'Play', reflect: 'Reflect' };
+const BLOCK_NAME: Record<BlockKind, string> = { review: 'Warm-up', learn: 'Learn', apply: 'Practice', test: 'Test', play: 'Play', reflect: 'Reflect' };
 const mins = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 /** Positions answered today, in a session or out of one: what makes a day count without a finished session (see ../progress/streak.ts). */
@@ -81,13 +81,13 @@ function Focus() {
   return null;
 }
 
-const PART: Record<BlockKind, string> = { review: 'review', learn: 'the lesson', apply: 'the practice', test: 'the test', play: 'the game', reflect: 'the notes' };
+const PART: Record<BlockKind, string> = { review: 'the warm-up', learn: 'the lesson', apply: 'the practice', test: 'the test', play: 'the game', reflect: 'the notes' };
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** `ownGames`: whether the device holds games of the learner's own to ask about; without them the plan does not name any (ADR-066). */
 function blockSubject(b: SessionBlock, ownGames: boolean): string {
   const c = b.conceptId ? CONCEPT_BY_ID.get(b.conceptId) : null;
-  if (b.kind === 'review') return 'Positions you missed before';
+  if (b.kind === 'review') return b.reviews !== undefined ? 'Two easy positions, then one you missed' : 'Positions you missed before';
   if (b.carry) return `Yesterday’s last ${b.positions}`;
   if (b.kind === 'learn') return c ? c.title : 'No new lesson today';
   if (b.kind === 'apply') return ownGames ? (c ? `${c.title}, and your own games` : 'Your own games') : (c ? c.title : 'New positions');
@@ -161,7 +161,7 @@ function Summary({ session, learner, trained, now }: { session: SessionRecord; l
   const run = trained ? streakOf(trained, now).current : 0;
   const gained = learner.level.n > 0 ? learner.level.level - levelBefore(learner.attempts, learner.levelStart, session.createdAt) : 0;
   // Named answers (asked with the topic's name, ADR-083) never move the level.
-  const levelMoved = mine.some((a) => a.exerciseKind === 'puzzle' && !a.named && a.fresh && a.rating !== null && (a.outcome === 'success' || a.outcome === 'fail'));
+  const levelMoved = mine.some((a) => measures(a) && a.fresh && a.rating !== null && (a.outcome === 'success' || a.outcome === 'fail'));
   // The topic's practice after its lesson: how many of its own positions were solved, and the hardest.
   const named = (kind: 'puzzle' | 'own-game') => mine.filter((a) => a.named && a.exerciseKind === kind && a.conceptId === concept?.concept.id && a.outcome !== 'skipped');
   const onOwn = named('puzzle');
@@ -507,7 +507,7 @@ function useBlockClock(session: SessionRecord | null, index: number, running: bo
 /** A "Your move" position for a turn of the practice part, with its clock (see clockFor). */
 type MovePick = { item: MoveItem; pace: number; bank: { index: number; of: number; total: number } | null };
 /** What each kind of turn carries on this screen (see src/schedule/turns.ts). */
-type DayPicks = { playout: PlayoutPick; opening: OrunPick; drill: DrillPosition; move: MovePick; sense: SenseItem };
+type DayPicks = { playout: PlayoutPick; opening: OrunPick; drill: DrillPosition; move: MovePick; sense: SenseItem; review: ReviewState };
 type DayTurn = Turn<DayPicks>;
 
 export function SessionRun({ learner }: { learner: Learner }) {
@@ -554,11 +554,18 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const topicPuzzlesOut = useRef(false);
   // Where this part's turns start, and the turn where the lesson's positions ran out: from there
   // on the practice goes on with his games (ADR-084).
-  const partStart = useRef<{ idx: number; at: number; lessonOutAt: number | null } | null>(null);
+  // The warm-up's positions answered before this visit (it is counted, so a reload goes on from
+  // there), and this part's reviews so far, with whether the last turn was one (ADR-108).
+  const partStart = useRef<{ idx: number; at: number; lessonOutAt: number | null; doneAt: number; reviews: number; afterReview: boolean } | null>(null);
+  // The day's reviews asked on this visit: one failed now may fall due again within minutes.
+  const reviewShown = useRef(new Set<string>());
   // Review items due when the block started; kept stable for the whole block.
   const dueAtStart = useRef<typeof dueNow | null>(null);
   // The day's review is a fixed few, own games first (ADR-085); the rest of the pile waits.
-  if (block?.kind === 'review' && dueAtStart.current === null && learner.ready) dueAtStart.current = dayReview(dueNow, Date.now());
+  // Since ADR-108 the part is the warm-up, and the reviews come one at a time (see `warm`); a
+  // play day, and a day planned before, still ask them in a row.
+  const warm = block?.kind === 'review' && block.reviews !== undefined && (session?.kind ?? 'study') === 'study';
+  if (block?.kind === 'review' && !warm && dueAtStart.current === null && learner.ready) dueAtStart.current = dayReview(dueNow, Date.now());
   if (block?.kind !== 'review') dueAtStart.current = null;
 
   useEffect(() => {
@@ -622,13 +629,20 @@ export function SessionRun({ learner }: { learner: Learner }) {
     // Always move on first, also when the block's time is up: otherwise the question just
     // answered would still be the current one when the next block starts, and be asked again.
     senseShown.current.add(senseTurn?.id ?? moveTurn?.item.id ?? drillTurn?.id ?? '');
+    const reviewed = turn?.kind === 'review';
+    if (reviewed) reviewShown.current.add(turn.pick.itemId);
+    if (partStart.current) {
+      if (reviewed) partStart.current.reviews++;
+      partStart.current.afterReview = reviewed;
+    }
     setTestIndex((n) => n + 1);
     // Practice of a set number of positions (ADR-085): this one counts by its worth, on a day with a
     // lesson too (ADR-093, ADR-102), and the last one ends the part.
-    const worth = runWorth.current ?? 1;
+    // A review between practice positions is not one of the practice's (ADR-108).
+    const worth = reviewed && block.kind === 'apply' ? 0 : runWorth.current ?? 1;
     runWorth.current = null;
-    if (block.kind === 'apply' && block.positions && !stretch) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now(), worth));
-    const then = afterTurn({ part: block.kind === 'test' ? 'test' : 'apply', positions: block.positions || null, done: block.positionsDone ?? 0, worth, timeUp, last, stretch });
+    if (((block.kind === 'apply' && block.positions) || warm) && !stretch && worth > 0) void updateSession(db, session.id, (s) => countPosition(s, idx, Date.now(), worth));
+    const then = afterTurn({ part: warm ? 'warmup' : block.kind === 'test' ? 'test' : 'apply', positions: warm ? warmLen() : block.positions || null, done: block.positionsDone ?? 0, worth, timeUp, last, stretch });
     // The day does not end on whatever came up last: one harder position closes it. It follows
     // the last part, which is the practice when a topic's test led the day (ADR-070).
     if (then === 'stretch') return setStretch(true);
@@ -654,7 +668,14 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // never asked as new here: of 57 such positions in the owner's games, 11 had been asked.
   // The lesson's own positions come first, then his games and the lesson by turns (ADR-084).
   // Counted from the start of this part: the turns of a test earlier in the day do not count here.
-  if (partStart.current?.idx !== idx) partStart.current = { idx, at: testIndex, lessonOutAt: null };
+  if (partStart.current?.idx !== idx) partStart.current = { idx, at: testIndex, lessonOutAt: null, doneAt: block.positionsDone ?? 0, reviews: 0, afterReview: false };
+  // The day's reviews (ADR-108): as many as were planned, less those already answered today in
+  // this session, one at a time, own games first, none asked twice on this visit.
+  const reviewsPlanned = session.blocks.find((b) => b.kind === 'review' && b.reviews !== undefined)?.reviews ?? 0;
+  const reviewsLeft = reviewsPlanned && Math.max(0, reviewsPlanned - new Set(learner.attempts.filter((a) => a.sessionId === session.id && a.context === 'review').map((a) => a.exerciseId)).size);
+  const pickReview = () => dayReview(dueNow.filter((d) => !reviewShown.current.has(d.itemId)), Date.now(), 1)[0] ?? null;
+  // The warm-up's length: its review is asked when one is left to ask.
+  const warmLen = () => (turn?.kind === 'review' || (reviewsLeft > 0 && pickReview() !== null) ? warmupLength(1) : WARMUP);
   // A topic day (ADR-083): the lesson's topic asked by its name, from the pack from easy for two
   // thirds of the part, then the same pattern from his games, then his own moves; no questions of sense.
   const topicTask = block.kind === 'apply' && block.topic && concept?.task ? concept.task : null;
@@ -664,7 +685,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // are loaded a turn is not kept (a topic day's is), so the first turn from his games can still
   // come once they are.
   const turn: DayTurn | null = (() => {
-    if ((block.kind !== 'apply' && block.kind !== 'test') || activeCheck || stretch || leaving) return null;
+    if ((block.kind !== 'apply' && block.kind !== 'test' && !warm) || activeCheck || stretch || leaving) return null;
     if (turnLatch.current?.index === testIndex && turnLatch.current.idx === idx) return turnLatch.current.turn;
     const tried = () => new Set(learner.attempts.filter((a) => a.exerciseKind === 'own-game').map((a) => a.exerciseId));
     const met = () => seenPositions([...learner.attempts, ...[...senseShown.current].map((exerciseId) => ({ exerciseId }))]);
@@ -672,15 +693,18 @@ export function SessionRun({ learner }: { learner: Learner }) {
     const today = localDate(Date.now());
     const turnSeed = `${session.id}|${testIndex}`;
     const next = nextTurn<DayPicks>({
-      part: block.kind,
+      part: warm ? 'warmup' : block.kind === 'test' ? 'test' : 'apply',
       index: testIndex,
-      offset: testIndex - partStart.current!.at,
+      offset: partStart.current!.doneAt + testIndex - partStart.current!.at,
       lesson: !!concept,
       topic: !!topicTask,
       carry: !!block.carry,
       games: !!games,
       runOpen: runOpen(),
       lessonOutAt: partStart.current!.lessonOutAt,
+      reviewsLeft,
+      reviewsAsked: partStart.current!.reviews,
+      afterReview: partStart.current!.afterReview,
     }, {
       topic: () => {
         const t = tried();
@@ -714,8 +738,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
         const other = kind === 'safe-or-not' ? 'chance-or-not' : 'safe-or-not';
         return pickSense(all, kind, seen, 2, turnSeed)[0] ?? pickSense(all, other, seen, 2, turnSeed)[0] ?? null;
       },
+      review: pickReview,
     });
-    if (games || topicTask) turnLatch.current = { idx, index: testIndex, turn: next };
+    if (games || topicTask || warm || next.kind === 'review') turnLatch.current = { idx, index: testIndex, turn: next };
     return next;
   })();
   const playoutTurn = turn?.kind === 'playout' ? turn.pick : null;
@@ -767,7 +792,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
   return (
     <RunFrame testid="session-run" attrs={{ 'data-block': block.kind, 'data-stretch': String(stretch) }} back={{ href: href('today'), label: 'Today' }}
       title={`${idx + 1}. ${block.carry ? 'Yesterday' : BLOCK_NAME[block.kind]}`}
-      clock={stretch ? undefined : counted ? (block.kind === 'apply' && block.positions ? <RunDots done={Math.min(block.positionsDone ?? 0, block.positions)} total={block.positions} /> : undefined) : <span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
+      clock={stretch ? undefined : counted ? (block.kind === 'apply' && block.positions ? <RunDots done={Math.min(block.positionsDone ?? 0, block.positions)} total={block.positions} /> : warm ? <RunDots done={Math.min(block.positionsDone ?? 0, warmLen())} total={warmLen()} /> : undefined) : <span className={`run-clock${timeUp && !reading ? ' is-up' : ''}`} data-testid="block-clock" data-up={timeUp && !reading} aria-label={untimed || reading ? 'Time spent in this part' : 'Time left in this part'}>{untimed || reading ? mins(spent) : timeUp ? <span data-testid="time-up">time is up</span> : mins(left)}</span>}
       side={<button className="quiet" data-testid="end-block" disabled={!armed} onClick={() => (last ? setConfirmEnd(true) : leave())}>{last ? 'End' : 'Next part'}</button>}>
       {confirmEnd && (
         <div className="run-confirm" data-testid="end-confirm">
@@ -779,8 +804,33 @@ export function SessionRun({ learner }: { learner: Learner }) {
         </div>
       )}
 
-      {block.kind === 'review' && dueAtStart.current && (
+      {block.kind === 'review' && !warm && dueAtStart.current && (
         <ReviewRunner due={dueAtStart.current} sessionId={session.id} counted onAttempt={onAttempt} onFinished={() => void finish()} />
+      )}
+      {/* The warm-up (ADR-108): two positions well under the level, from topics he has met, that do not move it; then one review. */}
+      {warm && !leaving && pool && (
+        <KeepLast>
+          {turn?.kind === 'warmup' ? (
+            <PuzzleStream
+              key={`warm-${testIndex}`}
+              limit={1}
+              pick={(exclude, i) => {
+                const s = pickTestConcept(learner.statuses, lastTestConcept.current);
+                if (!s) return null;
+                lastTestConcept.current = s.concept.id;
+                return conceptPicker(pool.puzzles, s.concept, warmupAim(learner.level.level), `${seed}|warm|${testIndex}`)(exclude, i);
+              }}
+              context="warmup" conceptId={() => lastTestConcept.current}
+              sessionId={session.id} allowHints seen={learner.seen}
+              onAttempt={onAttempt} onFinished={nextTestItem}
+            />
+          ) : turn?.kind === 'review' ? (
+            <ReviewRunner key={`review-${turn.pick.itemId}`} due={[turn.pick]} sessionId={session.id} single onAttempt={onAttempt} onFinished={nextTestItem} />
+          ) : turn?.kind === 'empty' ? (
+            // Back after its two positions with no review left to ask: nothing more is in the part.
+            <div className="empty" data-testid="practice-empty"><div className="actions"><button className="primary" onClick={() => void finish()}>Continue</button></div></div>
+          ) : null}
+        </KeepLast>
       )}
 
       {block.kind === 'learn' && concept && (
@@ -816,7 +866,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
       {/* One exercise at a time; the one before it stays reachable through "Last" in the bar. */}
       {block.kind === 'apply' && !leaving && !stretch && (
         <KeepLast>
-          {playoutTurn ? (
+          {turn?.kind === 'review' ? (
+            <ReviewRunner key={`review-${turn.pick.itemId}`} due={[turn.pick]} sessionId={session.id} single onAttempt={onAttempt} onFinished={nextTestItem} />
+          ) : playoutTurn ? (
             <PlayoutDrill key={playoutTurn.item.id} item={playoutTurn.item} game={playoutTurn.game} start={playoutTurn.start} level={playoutTurn.level} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
           ) : openingTurn && games && repertoire && openingBook !== undefined ? (
             <OpeningRun key={`orun-${testIndex}`} side={openingTurn.side} script={openingTurn.script} seed={openingTurn.seed} book={openingBook} band={openingPrefs.band} entries={repertoire} games={games} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
@@ -850,7 +902,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
               onAttempt={onAttempt}
               onFinished={(why) => {
                 // No unseen position of the lesson is left: the part goes on with his games, and ends when they are used up too.
-                if (why === 'exhausted' && partStart.current) partStart.current.lessonOutAt = testIndex + 1 - partStart.current.at;
+                if (why === 'exhausted' && partStart.current) partStart.current.lessonOutAt = testIndex + 1 - partStart.current.at - partStart.current.reviews;
                 nextTestItem();
               }}
             />

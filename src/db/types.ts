@@ -1,7 +1,8 @@
 import type { PackManifest, Puzzle } from '../puzzles/types';
 
 /** Where in the product an attempt happened. */
-export type AttemptContext = 'review' | 'apply' | 'test' | 'practice' | 'check' | 'lesson' | 'diagnostic';
+/** `warmup`: the two easy positions that open a day with reviews (ADR-108); never a measure of him (see `measures`). */
+export type AttemptContext = 'review' | 'apply' | 'test' | 'practice' | 'check' | 'lesson' | 'diagnostic' | 'warmup';
 export type Outcome = 'success' | 'fail' | 'assisted' | 'skipped';
 export type ExerciseKind = 'puzzle' | 'lesson-try' | 'opening' | 'own-game' | 'endgame' | 'sense' | 'own-move' | 'playout' | 'opening-run';
 
@@ -137,6 +138,12 @@ export interface SessionBlock {
   positions?: number;
   /** How many of `positions` were answered. */
   positionsDone?: number;
+  /**
+   * The warm-up (ADR-108): the day's reviews, of which the warm-up asks one and the practice the
+   * rest, one after each of its positions. Absent on days planned before, whose review part asks
+   * all of them in a row.
+   */
+  reviews?: number;
   /** Practice: the positions left over from the day before, asked first (ADR-085). */
   carry?: true;
 }

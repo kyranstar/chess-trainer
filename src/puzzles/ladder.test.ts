@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../db/types';
-import { LADDER, ladderAim, ladderOffset, levelAim, stretchAim } from './ladder';
+import { LADDER, ladderAim, ladderOffset, levelAim, stretchAim, warmupAim } from './ladder';
 
 const NOW = Date.UTC(2026, 10, 30, 12);
 const MIN = 60_000;
@@ -93,5 +93,13 @@ describe('named answers (ADR-083)', () => {
   it('a named answer does not move the rung', () => {
     const sitting = [answer(5, 'success'), answer(3, 'fail')];
     expect(ladderOffset([...known, ...sitting, answer(1, 'success', { named: true })], NOW)).toBe(ladderOffset([...known, ...sitting], NOW));
+  });
+});
+
+describe('warm-up answers (ADR-108)', () => {
+  it('a warm-up answer does not move the rung, and the warm-up is aimed 200 under the level', () => {
+    const sitting = [answer(5, 'success'), answer(3, 'fail')];
+    expect(ladderOffset([...known, ...sitting, answer(1, 'success', { context: 'warmup' })], NOW)).toBe(ladderOffset([...known, ...sitting], NOW));
+    expect(warmupAim(800).target).toBe(600);
   });
 });

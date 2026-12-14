@@ -1,13 +1,13 @@
 /**
  * The day's result, to share (ADR-089). One row of marks per part of the day, in the order the
- * day runs (review, lesson, practice, test), one mark per answer in the order given; the count
+ * day runs (warm-up, review, lesson, practice, test), one mark per answer in the order given; the count
  * right first time; the run of days; and the hardest Lichess puzzle solved, the only position
  * that may go on the card (never one from the person's own games). Misses stay on it.
  */
 import type { Attempt, AttemptContext } from '../db/types';
 
 export type Mark = 'hit' | 'help' | 'miss';
-export type Part = 'review' | 'lesson' | 'practice' | 'test';
+export type Part = 'warm-up' | 'review' | 'lesson' | 'practice' | 'test';
 export interface DayRow { part: Part; marks: Mark[] }
 export interface DayCard {
   /** Local date, YYYY-MM-DD. */
@@ -21,8 +21,8 @@ export interface DayCard {
   hardest: { id: string; rating: number } | null;
 }
 
-export const PARTS: Part[] = ['review', 'lesson', 'practice', 'test'];
-const PART_OF: Record<AttemptContext, Part> = { review: 'review', lesson: 'lesson', apply: 'practice', practice: 'practice', test: 'test', check: 'test', diagnostic: 'test' };
+export const PARTS: Part[] = ['warm-up', 'review', 'lesson', 'practice', 'test'];
+const PART_OF: Record<AttemptContext, Part> = { review: 'review', lesson: 'lesson', apply: 'practice', practice: 'practice', test: 'test', check: 'test', diagnostic: 'test', warmup: 'warm-up' };
 export const ROW_LENGTH = 10;
 export const STREAK_FROM = 2;
 

@@ -30,19 +30,22 @@
  * (stretchAim), said to be so before it is asked.
  */
 import type { Attempt } from '../db/types';
+import { measures } from '../metrics/metrics';
 
 export const LADDER = {
   version: 'ladder-v2', START: -200, UP: 50, DOWN: 100, LO: -250, HI: 150, WINDOW: 60, FLOOR: -300, GAP_MS: 45 * 60_000,
   UNSURE: 12, UNSURE_UP: 150, UNSURE_HI: 400,
   /** The hard one that ends a session: this far over the level, and never under STRETCH_FLOOR over it. */
   STRETCH: 200, STRETCH_FLOOR: 100,
+  /** The warm-up's positions (ADR-108): this far under the level, the same on the bridge. */
+  WARMUP: 200,
 };
 
 /** What a puzzle is drawn by: the rating aimed at, how far from it to look first, and the rating not to go under. */
 export interface Aim { target: number; window: number; floor: number }
 
 /** The answers the level is worked out from (as in estimateLevel). */
-const counted = (a: Attempt) => a.exerciseKind === 'puzzle' && !a.named && !!a.fresh && (a.outcome === 'success' || a.outcome === 'fail');
+const counted = (a: Attempt) => measures(a) && !!a.fresh && (a.outcome === 'success' || a.outcome === 'fail');
 const onLadder = (a: Attempt) => counted(a) && (a.context === 'apply' || a.context === 'practice');
 
 /** Points above or below the level for the next puzzle, from the answers of this sitting. */
@@ -84,4 +87,9 @@ export function levelAim(level: number): Aim {
 /** The hard one a session ends with: over the level, whatever the sitting was like. */
 export function stretchAim(level: number): Aim {
   return { target: level + LADDER.STRETCH, window: LADDER.WINDOW, floor: level + LADDER.STRETCH_FLOOR };
+}
+
+/** The warm-up's easy positions (ADR-108): under the level, whatever the sitting was like; they do not move it. */
+export function warmupAim(level: number): Aim {
+  return { target: level - LADDER.WARMUP, window: LADDER.WINDOW, floor: level + LADDER.FLOOR - LADDER.WARMUP };
 }

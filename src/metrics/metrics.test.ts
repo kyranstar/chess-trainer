@@ -169,3 +169,13 @@ describe('named answers (ADR-083): asked with the topic named, right after its l
     expect(r.excluded.guided).toBe(1);
   });
 });
+
+describe('warm-up answers (ADR-108): easy positions that open a day with reviews', () => {
+  it('a warm-up answer does not move the level and is not unseen evidence', () => {
+    const base = [att({ rating: 1100, outcome: 'fail' }), att({ rating: 900 })];
+    expect(estimateLevel([...base, att({ rating: 700, context: 'warmup', ts: T0 + DAY })])).toEqual(estimateLevel(base));
+    const r = unseenAccuracy([att({ context: 'warmup', themes: ['fork'] })], { themes: ['fork'] });
+    expect(r.n).toBe(0);
+    expect(r.excluded.guided).toBe(1);
+  });
+});

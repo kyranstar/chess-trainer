@@ -14,7 +14,7 @@ export interface DayLine {
   parts: { kind: BlockKind; label: string; minutes: number; done: boolean }[];
 }
 
-const LABEL: Record<BlockKind, string> = { review: 'Review', learn: 'Lesson', apply: 'Practice', test: 'Test', play: 'Game', reflect: 'Notes' };
+const LABEL: Record<BlockKind, string> = { review: 'Warm-up', learn: 'Lesson', apply: 'Practice', test: 'Test', play: 'Game', reflect: 'Notes' };
 
 export function dayLine(session: SessionRecord): DayLine {
   const parts = session.blocks

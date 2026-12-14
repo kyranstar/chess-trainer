@@ -19,10 +19,10 @@ describe("today's training in a title and a sentence (ADR-069)", () => {
     expect(d.parts.map((p) => `${p.label} ${p.minutes}`)).toEqual(['Lesson 2', 'Practice 7', 'Test 1']);
   });
 
-  it('with something due the parts show the review', () => {
+  it('with something due the parts show the warm-up', () => {
     const d = dayLine(plan([], { dueCount: 4, budgetMin: 30 }));
     expect(d.line).toBe('');
-    expect(d.parts.map((p) => p.label)).toEqual(['Review', 'Lesson', 'Practice', 'Test']);
+    expect(d.parts.map((p) => p.label)).toEqual(['Warm-up', 'Lesson', 'Practice', 'Test']);
     expect(d.parts.map((p) => p.minutes)).toEqual([4, 6, 16, 4]);
   });
 
@@ -38,7 +38,7 @@ describe("today's training in a title and a sentence (ADR-069)", () => {
     const d = dayLine(plan([ev(first.id, 'local-completed', T0 - 2 * 86_400_000)], { dueCount: 3, budgetMin: 15 }));
     expect(d.line).toBe(`First the test on “${first.title}”.`);
     expect(d.title).not.toBe(first.title); // the title is the day's new lesson
-    expect(d.parts.map((p) => `${p.label} ${p.minutes}`)).toEqual(['Review 2', 'Test 2', 'Lesson 3', 'Practice 8']);
+    expect(d.parts.map((p) => `${p.label} ${p.minutes}`)).toEqual(['Warm-up 2', 'Test 2', 'Lesson 3', 'Practice 8']);
     expect(d.parts.every((p) => !p.done)).toBe(true);
   });
 

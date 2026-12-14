@@ -57,3 +57,11 @@ describe("the day's card", () => {
     );
   });
 });
+
+describe('the warm-up on the card (ADR-108)', () => {
+  it('has its own row, first', () => {
+    const c = dayCard([at({ context: 'review' }), at({ context: 'warmup' }), at({ context: 'warmup', outcome: 'fail' })], { date: '2026-12-08', streak: 0 });
+    expect(c.rows.map((r) => r.part)).toEqual(['warm-up', 'review']);
+    expect(c.rows[0]!.marks).toEqual(['hit', 'miss']);
+  });
+});
