@@ -1,0 +1,77 @@
+# Publish to GitHub Pages by itself (ADR-112): once Check has passed on a push to main, this job
+# runs scripts/deploy-pages.sh on that commit, so the phone picks up the new version the next time
+# the app comes into view (ADR-094). Nothing here skips the gate: the script still publishes only a
+# commit whose checks all passed on GitHub.
+#
+# The three build settings that are kept out of git (data/deploy.env, see the script) come from the
+# repository's Actions variables FIREBASE_CONFIG, APPCHECK_SITE_KEY and REVIEW_REPO. Until
+# FIREBASE_CONFIG is set the job publishes nothing and passes with a warning, so a build without
+# accounts is never published by accident.
+name: Publish
+
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  checks: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to GitHub Pages
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Skip unless this is still the newest commit on main
+        id: newest
+        run: |
+          HEAD_NOW="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$HEAD_NOW" != "$(git rev-parse HEAD)" ]; then
+            echo "::notice::main has moved on to $HEAD_NOW; its own Check run publishes it."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip until the build settings are set
+        id: settings
+        if: ${{ steps.newest.outputs.go == 'yes' }}
+        env:
+          FIREBASE_CONFIG: ${{ vars.FIREBASE_CONFIG }}
+        run: |
+          if [ -z "$FIREBASE_CONFIG" ]; then
+            echo "::warning::Not published: the repository variable FIREBASE_CONFIG is not set (Settings, Secrets and variables, Actions, Variables). Without it the app would be published with no accounts."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v6
+        if: ${{ steps.settings.outputs.go == 'yes' }}
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        if: ${{ steps.settings.outputs.go == 'yes' }}
+      - name: scripts/deploy-pages.sh
+        if: ${{ steps.settings.outputs.go == 'yes' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIREBASE_CONFIG: ${{ vars.FIREBASE_CONFIG }}
+          APPCHECK_SITE_KEY: ${{ vars.APPCHECK_SITE_KEY }}
+          REVIEW_REPO: ${{ vars.REVIEW_REPO }}
+          PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          # This job's own check run is on the commit too, still running; the gate leaves it out.
+          DEPLOY_SELF: Publish to GitHub Pages
+        run: |
+          scripts/deploy-pages.sh "${{ github.repository_owner }}" "${{ github.event.repository.name }}"

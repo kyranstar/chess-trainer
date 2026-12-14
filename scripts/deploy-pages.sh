@@ -6,6 +6,8 @@
 #   DRY_RUN=1 scripts/deploy-pages.sh <github-owner> [repo-name]   # build the bundle in data/deploy, publish nothing
 #   PUSH_URL=<url> scripts/deploy-pages.sh ...   # push gh-pages somewhere other than git@github.com:<owner>/<repo>.git
 #
+# It also runs by itself on GitHub once Check passes on main (.github/workflows/publish.yml, ADR-112).
+#
 # A real publish needs this commit pushed to GitHub and green there (ADR-088): every check run on it
 # (.github/workflows/check.yml: type check, unit tests, build, and the browser suite in both browsers)
 # finished and passed. There is no way to skip this: a red run is fixed, not published.
@@ -24,8 +26,9 @@ cd "$ROOT"
 [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first: the source snapshot is taken from HEAD." >&2; exit 1; }
 if [ "${DRY_RUN:-}" != "1" ]; then
   SHA="$(git rev-parse HEAD)"
-  # name and conclusion of every check run GitHub has for this commit, one per line
-  RUNS="$(gh api "repos/$OWNER/$REPO/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[] | "\(.status) \(.conclusion) \(.name)"')" \
+  # name and conclusion of every check run GitHub has for this commit, one per line; DEPLOY_SELF names
+  # a check run to leave out, the publishing job's own when .github/workflows/publish.yml runs this (ADR-112)
+  RUNS="$(gh api "repos/$OWNER/$REPO/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[] | select(.name != ($ENV.DEPLOY_SELF // "")) | "\(.status) \(.conclusion) \(.name)"')" \
     || { echo "Could not read GitHub's checks for $SHA. Push it to main and wait for its run." >&2; exit 1; }
   TOTAL="$(printf '%s\n' "$RUNS" | grep -c . || true)"
   GREEN="$(printf '%s\n' "$RUNS" | grep -c '^completed success ' || true)"
