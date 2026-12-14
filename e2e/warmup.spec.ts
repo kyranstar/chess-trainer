@@ -23,7 +23,8 @@ test('a day with reviews opens on two easy positions and one review, and the pra
   await page.goto('./#/today');
   await page.reload();
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
-  const contexts = async () => (await storedAttempts(page)).filter((a) => a.ts >= new Date(2026, 11, 4).getTime()).sort((x, y) => x.ts - y.ts).map((a) => a.context);
+  // The day's answers in the session (the climb's last position, left unanswered, is recorded outside it).
+  const contexts = async () => (await storedAttempts(page)).filter((a) => a.sessionId !== null).sort((x, y) => x.ts - y.ts).map((a) => a.context);
   await page.getByTestId('start-session').click();
 
   const run = page.getByTestId('session-run');
