@@ -229,6 +229,12 @@ export function planSession(input: PlanInput): SessionRecord {
     learn.budgetSec = b.learn + b.apply + b.test;
     learn.reason = '';
     for (const later of [apply, test]) Object.assign(later, { budgetSec: 0, status: 'skipped', conceptId: null, reason: RULES_FIRST });
+    // No warm-up either: its positions are from the course, and with no practice the other reviews
+    // would never be asked. The reviews (a missed try in a rules lesson) are asked in a row, as before ADR-108.
+    if (review.reviews !== undefined) {
+      review.positions = review.reviews;
+      delete review.reviews;
+    }
   }
 
   // Yesterday's practice, stopped partway: its last few come first, before anything new (ADR-085).

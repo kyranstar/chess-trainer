@@ -559,6 +559,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const partStart = useRef<{ idx: number; at: number; lessonOutAt: number | null; doneAt: number; reviews: number; afterReview: boolean } | null>(null);
   // The day's reviews asked on this visit: one failed now may fall due again within minutes.
   const reviewShown = useRef(new Set<string>());
+  // The warm-up's turns on this visit: the practice's order counts without them, as the review part before it did (ADR-108).
+  const warmTurns = useRef(0);
   // Review items due when the block started; kept stable for the whole block.
   const dueAtStart = useRef<typeof dueNow | null>(null);
   // The day's review is a fixed few, own games first (ADR-085); the rest of the pile waits.
@@ -635,6 +637,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
       if (reviewed) partStart.current.reviews++;
       partStart.current.afterReview = reviewed;
     }
+    if (warm) warmTurns.current++;
     setTestIndex((n) => n + 1);
     // Practice of a set number of positions (ADR-085): this one counts by its worth, on a day with a
     // lesson too (ADR-093, ADR-102), and the last one ends the part.
@@ -668,12 +671,17 @@ export function SessionRun({ learner }: { learner: Learner }) {
   // never asked as new here: of 57 such positions in the owner's games, 11 had been asked.
   // The lesson's own positions come first, then his games and the lesson by turns (ADR-084).
   // Counted from the start of this part: the turns of a test earlier in the day do not count here.
-  if (partStart.current?.idx !== idx) partStart.current = { idx, at: testIndex, lessonOutAt: null, doneAt: block.positionsDone ?? 0, reviews: 0, afterReview: false };
   // The day's reviews (ADR-108): as many as were planned, less those already answered today in
-  // this session, one at a time, own games first, none asked twice on this visit.
+  // this session, one at a time, own games first, none asked twice in the day (one missed falls
+  // due again within minutes; the answers are read again after a reload).
+  const sessionAttempts = learner.attempts.filter((a) => a.sessionId === session.id);
+  const reviewed = new Set(sessionAttempts.filter((a) => a.context === 'review').map((a) => a.exerciseId));
+  // A reload in the practice right after a review: the next turn is not a review too.
+  const lastAnswer = sessionAttempts.reduce<Attempt | null>((m, a) => (m && m.ts >= a.ts ? m : a), null);
+  if (partStart.current?.idx !== idx) partStart.current = { idx, at: testIndex, lessonOutAt: null, doneAt: block.positionsDone ?? 0, reviews: 0, afterReview: block.kind === 'apply' && lastAnswer?.context === 'review' };
   const reviewsPlanned = session.blocks.find((b) => b.kind === 'review' && b.reviews !== undefined)?.reviews ?? 0;
-  const reviewsLeft = reviewsPlanned && Math.max(0, reviewsPlanned - new Set(learner.attempts.filter((a) => a.sessionId === session.id && a.context === 'review').map((a) => a.exerciseId)).size);
-  const pickReview = () => dayReview(dueNow.filter((d) => !reviewShown.current.has(d.itemId)), Date.now(), 1)[0] ?? null;
+  const reviewsLeft = reviewsPlanned && Math.max(0, reviewsPlanned - reviewed.size);
+  const pickReview = () => dayReview(dueNow.filter((d) => !reviewShown.current.has(d.itemId) && !reviewed.has(d.itemId)), Date.now(), 1)[0] ?? null;
   // The warm-up's length: its review is asked when one is left to ask.
   const warmLen = () => (turn?.kind === 'review' || (reviewsLeft > 0 && pickReview() !== null) ? warmupLength(1) : WARMUP);
   // A topic day (ADR-083): the lesson's topic asked by its name, from the pack from easy for two
@@ -694,8 +702,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
     const turnSeed = `${session.id}|${testIndex}`;
     const next = nextTurn<DayPicks>({
       part: warm ? 'warmup' : block.kind === 'test' ? 'test' : 'apply',
-      index: testIndex,
-      offset: partStart.current!.doneAt + testIndex - partStart.current!.at,
+      index: testIndex - warmTurns.current,
+      // The warm-up is counted, so a reload goes on from its positions done; the practice's turns count from this visit, as before ADR-108.
+      offset: (warm ? partStart.current!.doneAt : 0) + testIndex - partStart.current!.at,
       lesson: !!concept,
       topic: !!topicTask,
       carry: !!block.carry,

@@ -138,6 +138,14 @@ describe('session plan', () => {
     expect(plan([], { dueCount: 0 }).blocks[1]!.conceptId).toBe('safety.hanging-pieces');
   });
 
+  it('a day of the rules with a missed try due: the reviews in a row, no warm-up (ADR-108)', () => {
+    const [review] = plan([], { newToChess: true, dueCount: 2, budgetMin: 10 }).blocks;
+    expect(review).toMatchObject({ kind: 'review', status: 'pending', positions: 2 });
+    expect(review!.reviews).toBeUndefined();
+    // Any other day with reviews opens on the warm-up.
+    expect(plan([], { dueCount: 2 }).blocks[0]).toMatchObject({ kind: 'review', positions: 3, reviews: 2 });
+  });
+
   it('offline with no local lesson available: no fake lesson, the time goes to practice', () => {
     // Every lesson on the device is read, and the first topic that only has links has its earlier topics' tests passed.
     const linkOnly = CONCEPTS.find((c) => c.localLessons.length === 0 && c.links.length > 0)!;

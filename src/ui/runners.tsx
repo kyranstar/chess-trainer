@@ -363,7 +363,7 @@ export function ReviewRunner({ due, sessionId, stop, onAttempt, onFinished, sing
     }
     if (itemId.startsWith('kpk:')) {
       const [, goal, ...rest] = itemId.split(':');
-      return <KpkDrill key={itemId} start={rest.join(':')} goal={goal as KpkGoal} sessionId={sessionId} onDone={advance} />;
+      return <KpkDrill key={itemId} start={rest.join(':')} goal={goal as KpkGoal} sessionId={sessionId} context="review" onDone={advance} />;
     }
     if (itemId.startsWith('opening:')) {
       // Not known to be gone until the repertoire has been read.
