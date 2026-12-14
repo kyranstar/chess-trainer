@@ -23,8 +23,12 @@ test('a day with reviews opens on two easy positions and one review, and the pra
   await page.goto('./#/today');
   await page.reload();
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
-  // The day's answers in the session (the climb's last position, left unanswered, is recorded outside it).
-  const contexts = async () => (await storedAttempts(page)).filter((a) => a.sessionId !== null).sort((x, y) => x.ts - y.ts).map((a) => a.context);
+  // The answers in today's session, the one the first warm-up answer belongs to (the climb's answers are from another).
+  const contexts = async () => {
+    const all = (await storedAttempts(page)).sort((x, y) => x.ts - y.ts);
+    const today = all.find((a) => a.context === 'warmup')?.sessionId;
+    return all.filter((a) => today && a.sessionId === today).map((a) => a.context);
+  };
   await page.getByTestId('start-session').click();
 
   const run = page.getByTestId('session-run');
