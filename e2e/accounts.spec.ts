@@ -1350,8 +1350,14 @@ test('someone with no Chess.com name is never told it is a play day and has no "
   // With a Chess.com name the play day is offered as before.
   await openApp(page, '#/account');
   await page.getByTestId('chesscom-change').click();
-  await page.getByTestId('chesscom-input').fill('samplays');
-  await page.getByTestId('chesscom-check').click();
+  // On the iPhone-size WebKit the look-up's first tap is sometimes lost (failed twice in one run
+  // on 14 December, flaky before): the name is typed and checked again until the player is found.
+  await expect(async () => {
+    await page.getByTestId('chesscom-input').fill('samplays');
+    await expect(page.getByTestId('chesscom-input')).toHaveValue('samplays');
+    await page.getByTestId('chesscom-check').click({ timeout: 2_000 });
+    await expect(page.getByTestId('chesscom-confirm')).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByTestId('chesscom-confirm').click();
   await openApp(page, '#/today');
   await expect(page.getByTestId('start-play')).toBeVisible();
