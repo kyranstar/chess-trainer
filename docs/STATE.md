@@ -9,7 +9,7 @@ Status: **M0 done. M1–M4 built; M5 started. Published: source at https://githu
 Built in a cloud session at the owner's request; the live app is unchanged until he says to merge.
 - `pipeline/trainer_pipeline/maia_curves.py` scores every pack puzzle with Maia-2 (rapid, official weights, sha256 checked) at 11 ratings from 1000 to 2100; `.github/workflows/maia-curves.yml` runs it on GitHub and commits `public/packs/maia-curves.json` (8,219 curves, 785 KB) and its manifest.
 - `src/puzzles/maia.ts`: the two kinds (step up, common mistake), a rating from his first answers to pack puzzles with the curves as items, and the pick. `src/ui/MaiaPuzzle.tsx` asks it like any puzzle and draws the curve after the answer.
-- Practice turns 3, 6, … (offsets 2, 5) are Maia puzzles on a day without a topic or a run, the kinds in turn.
+- Practice offsets 2, 5, … are Maia puzzles on a day without a topic or a run, the kinds in turn, where the turn would be a new pack position or one of his "Your move" positions (about two on a day of eight).
 - Checks: type check and 1,205 unit tests pass in New York and Auckland time; the browser suite was run on GitHub on the branch (see the run for its result). The owner's flags could not be read in that session (no access to the review repository).
 - Next: the owner tries it; a third kind (moves stronger players play less, or moves almost nobody finds) waits on his word.
 

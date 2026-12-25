@@ -19,10 +19,11 @@ import type { TopicTurn } from './topicPractice';
 export type TurnPicks = { playout: unknown; opening: unknown; drill: unknown; move: unknown; sense: unknown; review: unknown; maia?: unknown };
 
 /**
- * The Maia puzzles in practice (ADR-113): the third of every three of the part's own turns, after
- * the play-out and the opening run's places, on a day that is not a topic's: positions where the
- * answer is rare at his rating and common a few hundred above it, and where his peers mostly play
- * one wrong move, by turns. A day of eight practice positions asks two.
+ * The Maia puzzles in practice (ADR-113): at every third turn of the part, after the play-out and
+ * the opening run's places, on a day that is not a topic's, where the turn would be a new pack
+ * position or one of his "Your move" positions: positions where the answer is rare at his rating and
+ * common a few hundred above it, and where his peers mostly play one wrong move, by turns. A day of
+ * eight practice positions without a lesson asks about two.
  */
 export const MAIA_FIRST = 2;
 export const MAIA_EVERY = 3;
@@ -153,15 +154,19 @@ function ownTurn<T extends TurnPicks>(s: TurnState, src: TurnSources<T>): Turn<T
       if (pick !== null) return { kind: 'opening', pick };
     }
   }
-  // A Maia puzzle in its place, with or without his games; not on a topic's day, not inside a run on one clock.
-  const slot3 = !s.topic && !s.runOpen && src.maia ? maiaSlot(s.offset, s.lesson) : null;
+  // His games four by four: his move, a move he missed, his move, a question of sense (ADR-074).
+  const slot = s.lesson ? practice.ownBefore % 4 : Math.floor(s.index / 2) % 4;
+  // A Maia puzzle in its place, where the turn would be a new pack position or one of his "Your move"
+  // positions: the lesson's positions, a move he missed and a question of sense keep theirs. Not on a
+  // topic's day, not inside a run on one clock.
+  const lessonsTurn = s.lesson && s.lessonOutAt === null && (!s.games || !practice.own);
+  const gamesOwn = s.games && practice.own && (slot === 1 || slot === 3);
+  const slot3 = !s.topic && !s.runOpen && !lessonsTurn && !gamesOwn && src.maia ? maiaSlot(s.offset, s.lesson) : null;
   if (slot3 !== null) {
     const pick = src.maia!(slot3);
     if (pick !== null && pick !== undefined) return { kind: 'maia', pick: pick as NonNullable<T['maia']> };
   }
   if (s.games) {
-    // His games four by four: his move, a move he missed, his move, a question of sense (ADR-074).
-    const slot = s.lesson ? practice.ownBefore % 4 : Math.floor(s.index / 2) % 4;
     if (s.topic ? topic === 'games' : practice.own && slot === 1 && !s.runOpen) {
       const pick = src.drill(s.topic);
       if (pick !== null) return { kind: 'drill', pick };

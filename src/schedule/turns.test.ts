@@ -181,4 +181,17 @@ describe('the Maia puzzles in practice (ADR-113)', () => {
     expect(nextTurn({ ...base, index: 2, offset: 2 }, src()).kind).toBe('empty');
     expect(nextTurn({ ...base, index: 2, offset: 2 }, src(() => null)).kind).toBe('empty');
   });
+
+  it('take a new position or one of his own moves, never a missed move, a question of sense or the lesson\'s positions', () => {
+    const games = { ...src((n) => `m${n}`), drill: () => 'd', move: () => 'v', sense: () => 's' };
+    // After a warm-up of three, eight practice turns with his games: two Maia puzzles, the missed move and the question of sense kept.
+    const day = Array.from({ length: 8 }, (_, i) => nextTurn({ ...base, games: true, index: 3 + i, offset: i }, games).kind);
+    expect(day.filter((k) => k === 'maia')).toHaveLength(2);
+    expect(day).toContain('drill');
+    expect(day).toContain('sense');
+    // A lesson day: the turn that would be the missed move, and a lesson's own position, stay as they were.
+    expect(nextTurn({ ...base, lesson: true, games: true, index: 5, offset: 5 }, games).kind).toBe('drill');
+    expect(nextTurn({ ...base, lesson: true, games: true, index: 8, offset: 8 }, games).kind).toBe('lesson-puzzle');
+    expect(nextTurn({ ...base, lesson: true, index: 5, offset: 5 }, games).kind).toBe('lesson-puzzle');
+  });
 });
