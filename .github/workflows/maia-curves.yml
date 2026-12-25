@@ -1,0 +1,50 @@
+# Builds public/packs/maia-curves.json (ADR-113): Maia-2's rapid model asked, at eleven ratings,
+# how often people play each puzzle's answer and its most played wrong move. Runs on GitHub
+# because the model's weights are published on Google Drive, which a cloud session cannot reach;
+# the maia2 package checks them against its pinned sha256. The result is committed back to the
+# branch that asked for it. Never runs on main by itself, and never publishes the app.
+name: Maia curves
+
+on:
+  push:
+    branches: [maia-puzzles]
+    paths:
+      - pipeline/trainer_pipeline/maia_curves.py
+      - .github/workflows/maia-curves.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: maia-curves-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install Maia-2 (CPU)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          python -m pip install maia2==0.11.0 chess==1.11.2
+      - name: Pipeline tests
+        run: |
+          python -m pip install pytest==8.4.2 zstandard==0.25.0
+          cd pipeline && python -m pytest tests/test_maia_curves.py -q
+      - name: Ask Maia-2 about every puzzle of the pack
+        run: cd pipeline && python -m trainer_pipeline.maia_curves
+      - name: Commit the curves to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          git add public/packs/maia-curves.json public/packs/maia-curves.manifest.json
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -m "Maia curves for the puzzle pack (ADR-113)"
+          git push origin HEAD:${GITHUB_REF_NAME}
