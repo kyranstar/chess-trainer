@@ -4,6 +4,15 @@ Updated: 2026-12-14 (sixty-sixth round, ADR-112: a commit on `main` that passes 
 Branch: `main` (same as `build/trainer`). Commit: see `git log -1`; this file is committed with the work it describes.
 Status: **M0 done. M1–M4 built; M5 started. Published: source at https://github.com/kyranstar/chess-trainer (public, `main`), app at https://kyranstar.github.io/chess-trainer/ (`gh-pages`). Second round: games and ratings arrive by themselves and are analysed on the device; five audits and two passes by an outside reviewer were worked through (ADR-026 to ADR-033). Third round (ADR-034, owner decisions): the product is phone only, must work offline on the subway, the session is 5 / 8 / 11 / 6 with practice from the owner's own games, the curriculum is reordered around piece safety, the Mac game route and the 30-day projection are gone. Fourth round (ADR-036): the owner found a question that changed before he could answer; four independent reviews of everything written since the audits followed and their findings were fixed (sync losing games at month end, wrong grading of own-game answers in decided games, double taps acting on the next screen, a check lost on reload, lessons contradicting their book, and more). Not done: anything on the physical iPhone, which needs the owner's hands.** M6 (sync) is dropped.
 
+## On branch `maia-puzzles`, not on `main` (ADR-113, proposed 2026-12-25)
+
+Built in a cloud session at the owner's request; the live app is unchanged until he says to merge.
+- `pipeline/trainer_pipeline/maia_curves.py` scores every pack puzzle with Maia-2 (rapid, official weights, sha256 checked) at 11 ratings from 1000 to 2100; `.github/workflows/maia-curves.yml` runs it on GitHub and commits `public/packs/maia-curves.json` (8,219 curves, 785 KB) and its manifest.
+- `src/puzzles/maia.ts`: the two kinds (step up, common mistake), a rating from his first answers to pack puzzles with the curves as items, and the pick. `src/ui/MaiaPuzzle.tsx` asks it like any puzzle and draws the curve after the answer.
+- Practice turns 3, 6, … (offsets 2, 5) are Maia puzzles on a day without a topic or a run, the kinds in turn.
+- Checks: type check and 1,205 unit tests pass in New York and Auckland time; the browser suite was run on GitHub on the branch (see the run for its result). The owner's flags could not be read in that session (no access to the review repository).
+- Next: the owner tries it; a third kind (moves stronger players play less, or moves almost nobody finds) waits on his word.
+
 ## What works today (user-visible)
 
 - **The warm-up** (ADR-108, 2026-12-14): on a study day with reviews due, the first part is "Warm-up": two positions 200 under the level from topics the test draws on, which do not move the level, then the first of the day's reviews, three dots in the bar. The rest of the day's five reviews come in today's practice, one after each of its own positions, and do not count as practice positions. The shared card has a warm-up row. A play day and a day planned before keep the review in a row.
