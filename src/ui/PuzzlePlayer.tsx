@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { applyUci, fenAfter, fenOf, positionFromFen, sameMove, sanOf } from '../chess/rules';
 import { type Candidate, mergeLines } from '../chess/line';
 import { THEMES } from '../content';
@@ -6,6 +6,7 @@ import { recordAttempt } from '../db/db';
 import type { Attempt, AttemptContext, Outcome } from '../db/types';
 import { expectedMove, hintSquare, type PuzzleRun, remainingLine, startRun, submitMove, wrongMoveFor } from '../puzzles/run';
 import type { Puzzle } from '../puzzles/types';
+import type { MaiaKind } from '../puzzles/maia';
 import { useDb, useFocusMode } from '../app/store';
 import { Board } from './Board';
 import { bestLineFor } from '../engine/interactive';
@@ -38,6 +39,10 @@ export interface PuzzlePlayerProps {
   onRecorded?: (a: Attempt) => void;
   onNext: () => void;
   nextLabel?: string;
+  /** Asked as a Maia puzzle (ADR-113): kept on the attempt. */
+  maia?: MaiaKind;
+  /** Shown under the verdict once the position is solved or its answer shown (ADR-113: the Maia curve). */
+  after?: ReactNode;
 }
 
 type Phase = 'setup' | 'solving' | 'solved' | 'revealed';
@@ -122,6 +127,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
         conceptId: props.conceptId, themes: puzzle.themes, rating: puzzle.rating, ts: Date.now(), elapsedMs: Date.now() - startedAt.current,
         firstMove: null, played: [], mistakes: 0, hints: r.hints, outcome: 'skipped', acceptedAlternative: false,
         ...(props.task ? { named: true as const } : {}),
+        ...(props.maia ? { maia: props.maia } : {}),
       });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -150,6 +156,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
       outcome: o,
       acceptedAlternative: r.acceptedAlternative,
       ...(props.task ? { named: true as const } : {}),
+        ...(props.maia ? { maia: props.maia } : {}),
     });
     props.onRecorded?.(a);
   }
@@ -369,6 +376,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
             {shown.chips}
             {shown.ribbon}
             {shown.note}
+            {props.after}
           </div>
         )}
         {phase === 'revealed' && (
@@ -379,6 +387,7 @@ export function PuzzlePlayer(props: PuzzlePlayerProps) {
             {shown.chips}
             {shown.ribbon}
             {shown.note}
+            {props.after}
           </div>
         )}
         {/* Opened from the line under the verdict: each theme in Lichess's own words, and the puzzle's source. */}

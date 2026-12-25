@@ -43,6 +43,8 @@ export interface Attempt {
    * summary, never counted toward the level, the ladder or a topic's evidence.
    */
   named?: true;
+  /** Asked as a Maia puzzle in practice (ADR-113): which kind. */
+  maia?: 'step-up' | 'common-mistake';
   /** No earlier attempt at this exercise existed on this device. */
   fresh: boolean;
   /** The exercise was in the spaced-review queue and due when shown. */

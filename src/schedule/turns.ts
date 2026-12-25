@@ -16,7 +16,22 @@ import { LESSON_LEAD, practiceTurn } from './practiceTurns';
 import type { TopicTurn } from './topicPractice';
 
 /** The payload types of the exercises a turn can carry (the screen's own types). */
-export type TurnPicks = { playout: unknown; opening: unknown; drill: unknown; move: unknown; sense: unknown; review: unknown };
+export type TurnPicks = { playout: unknown; opening: unknown; drill: unknown; move: unknown; sense: unknown; review: unknown; maia?: unknown };
+
+/**
+ * The Maia puzzles in practice (ADR-113): the third of every three of the part's own turns, after
+ * the play-out and the opening run's places, on a day that is not a topic's: positions where the
+ * answer is rare at his rating and common a few hundred above it, and where his peers mostly play
+ * one wrong move, by turns. A day of eight practice positions asks two.
+ */
+export const MAIA_FIRST = 2;
+export const MAIA_EVERY = 3;
+
+/** The n-th Maia turn of the part at this own offset, if it is one (counted from the lesson's lead on a lesson day). */
+export function maiaSlot(offset: number, lesson: boolean): number | null {
+  const from = (lesson ? LESSON_LEAD : 0) + MAIA_FIRST;
+  return offset >= from && (offset - from) % MAIA_EVERY === 0 ? (offset - from) / MAIA_EVERY : null;
+}
 
 /** The warm-up's easy positions, before its one review (ADR-108). */
 export const WARMUP = 2;
@@ -44,6 +59,8 @@ export type TurnSources<T extends TurnPicks> = {
   sense: (kind: SenseKind) => T['sense'] | null;
   /** The next of the day's reviews not yet asked (ADR-108). */
   review: () => T['review'] | null;
+  /** The n-th Maia puzzle of the part (ADR-113); left out where the curves are not on the device. */
+  maia?: (n: number) => T['maia'] | null;
 };
 
 export type TurnState = {
@@ -91,7 +108,9 @@ export type Turn<T extends TurnPicks> =
   /** A practice part with nothing left to ask. */
   | { kind: 'empty' }
   /** The test's mix: a position from a topic already learned. */
-  | { kind: 'mixed-puzzle' };
+  | { kind: 'mixed-puzzle' }
+  /** A puzzle chosen by how players of each rating play it (ADR-113). */
+  | { kind: 'maia'; pick: NonNullable<T['maia']> };
 
 /** The turn at `s.index`, in the order the decisions of ADR-074 to ADR-087 and ADR-108 set. */
 export function nextTurn<T extends TurnPicks>(s: TurnState, src: TurnSources<T>): Turn<T> {
@@ -133,6 +152,14 @@ function ownTurn<T extends TurnPicks>(s: TurnState, src: TurnSources<T>): Turn<T
       const pick = src.opening();
       if (pick !== null) return { kind: 'opening', pick };
     }
+  }
+  // A Maia puzzle in its place, with or without his games; not on a topic's day, not inside a run on one clock.
+  const slot3 = !s.topic && !s.runOpen && src.maia ? maiaSlot(s.offset, s.lesson) : null;
+  if (slot3 !== null) {
+    const pick = src.maia!(slot3);
+    if (pick !== null && pick !== undefined) return { kind: 'maia', pick: pick as NonNullable<T['maia']> };
+  }
+  if (s.games) {
     // His games four by four: his move, a move he missed, his move, a question of sense (ADR-074).
     const slot = s.lesson ? practice.ownBefore % 4 : Math.floor(s.index / 2) % 4;
     if (s.topic ? topic === 'games' : practice.own && slot === 1 && !s.runOpen) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TopicTurn } from './topicPractice';
-import { afterTurn, nextTurn, type SenseKind, type Turn, type TurnSources, type TurnState, WARMUP, warmupLength } from './turns';
+import { afterTurn, maiaSlot, nextTurn, type SenseKind, type Turn, type TurnSources, type TurnState, WARMUP, warmupLength } from './turns';
 
 type P = { playout: string; opening: string; drill: string; move: string; sense: string; review: string };
 
@@ -158,5 +158,27 @@ describe('what follows a turn', () => {
     expect(afterTurn({ ...base, part: 'test', positions: null, timeUp: false })).toBe('next');
     expect(afterTurn({ ...base, part: 'test', positions: null, timeUp: true })).toBe('end');
     expect(afterTurn({ ...base, part: 'test', positions: null, timeUp: true, last: true })).toBe('stretch');
+  });
+});
+
+describe('the Maia puzzles in practice (ADR-113)', () => {
+  const base = { part: 'apply' as const, lesson: false, topic: false, carry: false, games: false, runOpen: false, lessonOutAt: null, reviewsLeft: 0, reviewsAsked: 0, afterReview: false };
+  const src = (maia?: (n: number) => string | null) => ({
+    topic: () => null, playout: () => null, opening: () => null, drill: () => null, move: () => null, sense: () => null, review: () => null,
+    ...(maia ? { maia } : {}),
+  });
+
+  it('come third of every three of the part\'s own turns, numbered for their kind', () => {
+    const kinds = Array.from({ length: 9 }, (_, i) => nextTurn({ ...base, index: i, offset: i }, src((n) => `m${n}`)));
+    expect(kinds.map((t) => (t.kind === 'maia' ? t.pick : t.kind))).toEqual(['empty', 'empty', 'm0', 'empty', 'empty', 'm1', 'empty', 'empty', 'm2']);
+    expect(maiaSlot(4, true)).toBe(null);
+    expect(maiaSlot(5, true)).toBe(0);
+  });
+
+  it('give way to the play-out and the opening run, a topic, a run on one clock, and curves not on the device', () => {
+    expect(nextTurn({ ...base, index: 2, offset: 2, topic: true }, src(() => 'm')).kind).not.toBe('maia');
+    expect(nextTurn({ ...base, index: 2, offset: 2, runOpen: true }, src(() => 'm')).kind).not.toBe('maia');
+    expect(nextTurn({ ...base, index: 2, offset: 2 }, src()).kind).toBe('empty');
+    expect(nextTurn({ ...base, index: 2, offset: 2 }, src(() => null)).kind).toBe('empty');
   });
 });

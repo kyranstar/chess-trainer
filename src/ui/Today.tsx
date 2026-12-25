@@ -52,6 +52,8 @@ import { OpeningRun } from './OpeningRun';
 import { useOpeningBook, useOpeningPrefs, useStoredRepertoire } from './Openings';
 import { Arrival, RouteChoice, useRoute, useWorld, WorldHead } from '../world/WorldHome';
 import { routeShift } from '../world/season';
+import { MaiaTurn, type MaiaPick, useMaiaCurves } from './MaiaPuzzle';
+import { kindOfTurn, maiaRating, pickMaia } from '../puzzles/maia';
 
 /** A small stable hash for choosing among a few candidates by turn. */
 function hashOf(text: string): number {
@@ -508,7 +510,7 @@ function useBlockClock(session: SessionRecord | null, index: number, running: bo
 /** A "Your move" position for a turn of the practice part, with its clock (see clockFor). */
 type MovePick = { item: MoveItem; pace: number; bank: { index: number; of: number; total: number } | null };
 /** What each kind of turn carries on this screen (see src/schedule/turns.ts). */
-type DayPicks = { playout: PlayoutPick; opening: OrunPick; drill: DrillPosition; move: MovePick; sense: SenseItem; review: ReviewState };
+type DayPicks = { playout: PlayoutPick; opening: OrunPick; drill: DrillPosition; move: MovePick; sense: SenseItem; review: ReviewState; maia: MaiaPick };
 type DayTurn = Turn<DayPicks>;
 
 export function SessionRun({ learner }: { learner: Learner }) {
@@ -539,6 +541,9 @@ export function SessionRun({ learner }: { learner: Learner }) {
   const openingBook = useOpeningBook();
   const repertoire = useStoredRepertoire();
   const openingPrefs = useOpeningPrefs();
+  // Maia's curves for the pack and his rating as they read his first answers (ADR-113).
+  const maiaCurves = useMaiaCurves();
+  const maiaAt = useMemo(() => (maiaCurves ? maiaRating(maiaCurves, learner.attempts).rating : null), [maiaCurves, learner.attempts]);
   const [testIndex, setTestIndex] = useState(0);
   const senseShown = useRef(new Set<string>());
   const learnShown = useRef(false);
@@ -749,8 +754,19 @@ export function SessionRun({ learner }: { learner: Learner }) {
         return pickSense(all, kind, seen, 2, turnSeed)[0] ?? pickSense(all, other, seen, 2, turnSeed)[0] ?? null;
       },
       review: pickReview,
+      // A Maia puzzle (ADR-113): an unseen one of the turn's kind at his Maia rating.
+      ...(maiaCurves && pool && maiaAt !== null
+        ? {
+            maia: (n: number): MaiaPick | null => {
+              const kind = kindOfTurn(n);
+              const puzzle = pickMaia(pool.puzzles, maiaCurves, maiaAt, kind, learner.seen, `${turnSeed}|maia`);
+              const curve = puzzle ? maiaCurves.byId.get(puzzle.id) : undefined;
+              return puzzle && curve ? { puzzle, curve, kind, rating: maiaAt, ratings: maiaCurves.ratings } : null;
+            },
+          }
+        : {}),
     });
-    if (games || topicTask || warm || next.kind === 'review') turnLatch.current = { idx, index: testIndex, turn: next };
+    if (games || topicTask || warm || next.kind === 'review' || next.kind === 'maia') turnLatch.current = { idx, index: testIndex, turn: next };
     return next;
   })();
   const playoutTurn = turn?.kind === 'playout' ? turn.pick : null;
@@ -878,6 +894,8 @@ export function SessionRun({ learner }: { learner: Learner }) {
         <KeepLast>
           {turn?.kind === 'review' ? (
             <ReviewRunner key={`review-${turn.pick.itemId}`} due={[turn.pick]} sessionId={session.id} single onAttempt={onAttempt} onFinished={nextTestItem} />
+          ) : turn?.kind === 'maia' ? (
+            <MaiaTurn key={`maia-${turn.pick.puzzle.id}`} pick={turn.pick} sessionId={session.id} onAttempt={onAttempt} onDone={nextTestItem} />
           ) : playoutTurn ? (
             <PlayoutDrill key={playoutTurn.item.id} item={playoutTurn.item} game={playoutTurn.game} start={playoutTurn.start} level={playoutTurn.level} sessionId={session.id} context="apply" onRecorded={onAttempt} onDone={nextTestItem} />
           ) : openingTurn && games && repertoire && openingBook !== undefined ? (
