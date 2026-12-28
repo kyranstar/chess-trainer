@@ -1,0 +1,44 @@
+{
+  "id": "maia-curves",
+  "schema": 1,
+  "file": "maia-curves.json",
+  "bytes": 784640,
+  "contentHash": "sha256:45e9f1f4ed432a1b9cd303a7d8df810bff3d6f1437a741c66b9df43b8199af86",
+  "count": 8219,
+  "withWrongMove": 6667,
+  "buildDate": "2026-12-25",
+  "seconds": 380,
+  "positions": {
+    "pack": "lichess-core@2026.11.10",
+    "packSha256": "eadf78ad1a4914f11fdc8449eb1323468c72c6391922c45a350730eaa98a9c94"
+  },
+  "ratings": [
+    1000,
+    1150,
+    1250,
+    1350,
+    1450,
+    1550,
+    1650,
+    1750,
+    1850,
+    1950,
+    2100
+  ],
+  "settings": {
+    "bothPlayersAt": "the rating asked",
+    "rounding": "thousandths",
+    "wrongMoveMin": 0.1
+  },
+  "maia": {
+    "model": "Maia-2 rapid",
+    "package": "maia2 0.11.0",
+    "torch": "2.8.0+cpu",
+    "weights": "rapid_model.pt",
+    "weightsSha256": "65aae8465eed5e65df66a24ea7370715579f9e5435098d06fe18bdb1e267e997",
+    "weightsLicense": "MIT (CSSLab, University of Toronto)",
+    "paper": "https://arxiv.org/abs/2409.20553",
+    "device": "cpu"
+  },
+  "policy": "Curves describe how often people play a move, never whether it is right: right is the pack's answer (and any mate in a mate in one), checked by Stockfish when the pack was built."
+}
