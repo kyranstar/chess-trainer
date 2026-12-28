@@ -1,6 +1,6 @@
 /** React bindings for the local database: live queries plus the derived learner state. */
 import { useLiveQuery } from 'dexie-react-hooks';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { isAdminLike } from '../account/role';
 import { LESSON_PUZZLES, topicsFor } from '../content';
 import type { TrainerDB } from '../db/db';
@@ -149,7 +149,8 @@ export function useNow(intervalMs = 60_000): number {
 let focusCount = 0;
 /** While a board task is on screen the tab bar is hidden so the board gets the room. */
 export function useFocusMode(): void {
-  useEffect(() => {
+  // Hide the desktop header before the board's first paint so the position stays put.
+  useLayoutEffect(() => {
     focusCount++;
     document.documentElement.classList.add('focus-mode');
     return () => {
