@@ -13,9 +13,6 @@ import { LessonPlayer } from './LessonPlayer';
 import { CheckRunner } from './runners';
 import { RunFrame } from './Stage';
 import { Ring, Tick } from './Home';
-import { useGames } from './Games';
-import { useWorld } from '../world/WorldHome';
-import { WorldMap } from '../world/WorldMap';
 
 const STAGE_LABEL: Record<ConceptStatus['stage'], string> = {
   new: 'Not started',
@@ -102,15 +99,10 @@ export function LearnHome({ learner }: { learner: Learner }) {
   });
   const learned = learnedCount(learner.statuses);
   const lesson = next ? LESSON_BY_ID.get(next.concept.localLessons[0] ?? '') : undefined;
-  // The course drawn as the river (ADR-106); the topics are listed under it as before.
-  const games = useGames();
-  const world = useWorld(learner, games, now);
   return (
-    <div className="page course is-world" data-testid="learn-home">
-      <h1 className="map-title">Map</h1>
-      <WorldMap world={world} />
+    <div className="page course" data-testid="learn-home">
       <div className="course-head">
-        <h2>Topics</h2>
+        <h1>Course</h1>
         <p data-testid="learn-counts"><Ring done={learned} of={courseSize(isAdminLike())} size={30} /><span><strong>{learned}</strong> of {courseSize(isAdminLike())} learned</span></p>
       </div>
       {!online && <p className="muted small">Offline.</p>}
@@ -211,7 +203,7 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded, 
     onTaught?.();
   }
 
-  const page = (inner: ReactNode) => (embedded ? inner : <div className="page"><a className="back" href={href('learn')}>Learn</a>{inner}</div>);
+  const page = (inner: ReactNode) => (embedded ? inner : <div className="page"><a className="back" href={href('learn')}>Course</a>{inner}</div>);
   const label = learnLabel(status);
   const local = concept.localLessons.map((id) => LESSON_BY_ID.get(id)!);
   // Several lessons: each is named, and the next one not yet finished is the one to go on with.
@@ -311,6 +303,6 @@ export function ConceptStudy({ concept, learner, sessionId, onTaught, embedded, 
 
 export function ConceptPage({ id, learner }: { id: string; learner: Learner }) {
   const concept = CONCEPT_BY_ID.get(id);
-  if (!concept) return <div className="page"><h1>Concept not found</h1><a className="back" href={href('learn')}>Learn</a></div>;
+  if (!concept) return <div className="page"><h1>Concept not found</h1><a className="back" href={href('learn')}>Course</a></div>;
   return <ConceptStudy concept={concept} learner={learner} sessionId={null} />;
 }

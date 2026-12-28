@@ -853,7 +853,7 @@ test('the admin flags any screen with a note', async ({ page }) => {
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('backup-download').click()]);
   const backup = JSON.parse(await (await download.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
   const flags = backup.data.settings.filter((r: { key: string }) => r.key.startsWith('flag:')).map((r: { value: unknown }) => r.value);
-  expect(flags).toContainEqual(expect.objectContaining({ kind: 'screen', route: '#/learn', heading: 'Map', note: 'Too much text at the top' }));
+  expect(flags).toContainEqual(expect.objectContaining({ kind: 'screen', route: '#/learn', heading: 'Course', note: 'Too much text at the top' }));
 });
 
 test('a member has no flag on any screen', async ({ page }) => {
@@ -1149,8 +1149,9 @@ test('a new person: Today offers ten minutes, promises nothing from games they d
   await expect(page.getByTestId('block-review')).toContainText('nothing due');
   await expect(page.getByTestId('block-review')).not.toContainText('skipped');
   const options = page.getByTestId('today-options');
-  await expect(options.locator('summary')).toHaveText('Session length');
+  await expect(options.locator('summary')).toHaveText('Settings');
   await options.locator('summary').click();
+  await expect(options.getByRole('group', { name: 'Session length' })).toBeVisible();
   await expect(options).toContainText('Skip what you know');
   await expect(options).not.toContainText(/baseline/i);
   // A length chosen is kept.

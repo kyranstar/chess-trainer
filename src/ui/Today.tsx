@@ -12,7 +12,7 @@ import { climbBest } from '../puzzles/climb';
 import { ShareDay } from './ShareDay';
 import { shareOfDay } from '../share/day';
 import { daysInARow, HomeTiles, StreakRow, Tick, useTrainedDays, WeekRow } from './Home';
-import { dayLine } from '../schedule/dayLine';
+import { DIFFICULTY_KEY, difficultyToday, type PracticeDifficulty, practiceOffset } from '../schedule/difficulty';
 import { DAY_POSITIONS, streakOf } from '../progress/streak';
 import { levelBefore, measures } from '../metrics/metrics';
 import { learnedCount } from '../learn/labels';
@@ -50,10 +50,9 @@ import { PlayoutDrill } from './Playout';
 import { type OrunPick, openingRunForDay } from '../openings/run';
 import { OpeningRun } from './OpeningRun';
 import { useOpeningBook, useOpeningPrefs, useStoredRepertoire } from './Openings';
-import { Arrival, RouteChoice, useRoute, useWorld, WorldHead } from '../world/WorldHome';
-import { routeShift } from '../world/season';
 import { MaiaTurn, type MaiaPick, useMaiaCurves } from './MaiaPuzzle';
 import { kindOfTurn, maiaRating, pickMaia } from '../puzzles/maia';
+import { DifficultyPicker, SessionCard, SessionIcon } from './SessionCard';
 
 /** A small stable hash for choosing among a few candidates by turn. */
 function hashOf(text: string): number {
@@ -262,7 +261,7 @@ export function Today({ learner }: { learner: Learner }) {
   const now = useNow();
   const session = useTodaySession();
   const due = useDueReviews(learner.reviews, now);
-  // The length offered: what was chosen on this device, else ten minutes for a new person, else thirty (ADR-066).
+  // Prefer the length previously chosen on this device.
   const chosen = useLiveQuery(async () => (await getMeta<number>(db, LENGTH_KEY)) ?? null, [db]);
   const finished = useLiveQuery(() => db.sessions.filter((s) => s.status === 'done').count(), [db]);
   const length = defaultLength({ finishedSessions: finished ?? 0, role: currentRole(), chosen: chosen ?? undefined });
@@ -289,27 +288,32 @@ export function Today({ learner }: { learner: Learner }) {
   const carry = useMemo(() => carryFrom(history, localDate(now)), [history, now]);
   const preview = useMemo(
     () => planSession({ id: 'preview', now, budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback, carry }),
-    [now, length, learner.statuses, due.length, online, ownGames, comeback, carry],
+    [now, length, learner.statuses, due.length, online, ownGames, learner.newToChess, comeback, carry],
   );
 
   const trained = useTrainedDays(learner);
-  // Where the pawn is on the river (ADR-106), and the crossing chosen for today.
-  const world = useWorld(learner, myGames, now);
-  const [route, setRoute] = useRoute();
-  // The day as the home screen says it: a play day is the game; otherwise the plan's own topic and parts.
-  const day = useMemo(
-    () => (suggestion.kind === 'play' ? dayLine(planPlaySession({ id: 'preview-play', now, dueCount: due.length })) : dayLine(preview)),
-    [suggestion.kind, preview, now, due.length],
-  );
+  const today = localDate(now);
+  const savedDifficulty = useLiveQuery(async () => difficultyToday(await getMeta(db, DIFFICULTY_KEY), today), [db, today]);
+  // Apply the radio selection immediately, including when Start is tapped before IndexedDB responds.
+  const [choice, setChoice] = useState<{ date: string; route: PracticeDifficulty }>();
+  const difficulty = choice?.date === today ? choice.route : savedDifficulty;
+  useEffect(() => {
+    if (choice && (choice.route === savedDifficulty || choice.date !== today)) setChoice(undefined);
+  }, [choice, savedDifficulty, today]);
+  function chooseDifficulty(route: PracticeDifficulty) {
+    const next = { date: today, route };
+    setChoice(next);
+    void setMeta(db, DIFFICULTY_KEY, next);
+  }
 
-  if (session === undefined || !learner.ready || chosen === undefined || finished === undefined || username === undefined || route === undefined) return <div className="page"><p className="muted">Loading</p></div>;
+  if (session === undefined || !learner.ready || chosen === undefined || finished === undefined || username === undefined || difficulty === undefined) return <div className="page"><p className="muted">Loading</p></div>;
 
   async function start(kind: 'study' | 'play') {
     if (starting.current) return; // a second tap must not plan a second session
     starting.current = true;
     const s = kind === 'play'
       ? planPlaySession({ id: newUuid(), now: Date.now(), dueCount: due.length })
-      : { ...planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback, carry }), route };
+      : { ...planSession({ id: newUuid(), now: Date.now(), budgetMin: length, statuses: learner.statuses, dueCount: due.length, online, ownGames, newToChess: learner.newToChess, comeback, carry }), route: difficulty };
     try {
       await saveSession(db, s);
       bumpTally('started');
@@ -321,155 +325,107 @@ export function Today({ learner }: { learner: Learner }) {
 
   const packReady = pack?.state === 'installed';
   const dateLabel = new Date(now).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-
-  if (!session) {
-    return (
-      <div className="page home is-world" data-testid="today" data-state="unplanned">
-        <WorldHead world={world}>
-          <div className="page-head home-head">
-            <div>
-              <p className="kicker">{dateLabel}</p>
-              {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
-            </div>
-            {account && <AccountLink name={account.name} guest={account.guest} />}
-          </div>
-        </WorldHead>
-        {trained && <StreakRow days={trained} now={now} />}
-        {/* The one filled block on the screen is the one thing to do (ADR-069): the day in a title
-            and a sentence, its parts as a strip, and the button. The plan with its reasons is one
-            tap away. On a play day the block is the game, and training is the link under it. */}
-        <section className="hero" data-testid="today-card" data-kind={suggestion.kind}>
-          <div className="hero-head">
-            <p className="hero-kicker">{suggestion.kind === 'play' ? 'Today is a play day' : 'Today’s training'}</p>
-            <span data-testid="today-length">{suggestion.kind === 'play' ? '' : `${length} min`}</span>
-          </div>
-          <h2>{day.title}</h2>
-          {day.line && <p className="hero-line" data-testid="today-line">{day.line}</p>}
-          {suggestion.kind === 'study' && (
-            <div className="hero-parts" role="img" aria-label={day.parts.map((p) => `${p.label} ${p.minutes} min`).join(', ')}>
-              {day.parts.map((p) => <span key={p.kind} style={{ flex: `${p.minutes} 1 0` }}><i />{p.label}</span>)}
-            </div>
-          )}
-          {/* The day's crossing (ADR-106): the same parts either way; the bridge aims the practice higher. */}
-          {suggestion.kind === 'study' && <RouteChoice value={route} onChange={setRoute} />}
-          {suggestion.kind === 'play'
-            ? <button className="hero-go" data-testid="start-play" onClick={() => void start('play')}>Play a game</button>
-            : <button className="hero-go" data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>Start training</button>}
-          <details className="hero-plan" data-testid="plan">
-            <summary>{suggestion.kind === 'play' ? 'The training instead' : 'What is in it'}</summary>
-            <Scoresheet session={preview} activeIndex={-1} why ownGames={ownGames} />
-          </details>
-        </section>
-        <HomeTiles learner={learner} games={myGames} now={now} course={false} />
-        <div className="home-links">
-          <a data-testid="start-mix" href={href('practice/run', { mode: 'mix' })}>Just practise</a>
-          {suggestion.kind === 'play'
-            ? <button className="link" data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>Start training</button>
-            : plays && <button className="link" data-testid="start-play" onClick={() => void start('play')}>Play a game</button>}
-        </div>
-        <p className="muted small" data-testid="suggestion" data-kind={suggestion.kind} hidden={suggestion.kind === 'study'}>{suggestion.reason}</p>
-        {/* The one next step for someone who has not set the app up: sign in, the Home Screen, then Chess.com (ADR-068). */}
-        {username !== undefined && <NextStep chesscom={username !== ''} newToChess={learner.newToChess} />}
-        {!packReady && (online
-          ? <p className="muted small" data-testid="pack-missing">Getting the practice positions ready…</p>
-          : <p className="note" data-testid="pack-missing">The practice positions are not on this device yet. Connect once to download them.</p>)}
-        {/* Said only when it needs attention: once the app is stored for offline use there is nothing to say. */}
-        {packReady && appCached === true
-          ? <p className="offline-ok" data-testid="offline-ready" data-ready="true">Ready offline</p>
-          : (
-            <p className="note" data-testid="offline-ready" data-ready="false">
-              {appCached === false
-                ? 'This browser cannot keep the app for use without a connection.'
-                : online
-                  ? 'Still saving the app for use without a connection. Keep it open a moment.'
-                  : 'The app is not fully saved on this device yet; it needs a connection once.'}
-            </p>
-          )}
-        {/* One thing to do on this screen: start. The length, the plan and the optional
-            baseline are a tap away for the day they are wanted. */}
-        <details className="today-options" data-testid="today-options">
-          <summary>Session length</summary>
-          <div className="length-picker" role="group" aria-label="Session length">
-            {SESSION_LENGTHS.map((m) => (
-              <button key={m} className={m === length ? 'chip is-on' : 'chip'} aria-pressed={m === length} onClick={() => setLength(m)}>{m} min</button>
-            ))}
-          </div>
-          {!baseline.complete && packReady && (
-            <div className="return-card" data-testid="baseline-card">
-              <p><strong>Skip what you know.</strong> {baseline.sampled} of {baseline.total} early topics sampled. Optional: about {baseline.positionsLeft} new positions, no hints.</p>
-              <div className="actions"><a className="button" data-testid="start-baseline" href={href('today/baseline')}>{baseline.sampled === 0 && learner.attempts.length === 0 ? 'Skip what you know (optional)' : 'Continue where you stopped'}</a></div>
-            </div>
-          )}
-        </details>
-      </div>
-    );
-  }
-
-  const idx = activeBlockIndex(session);
   const head = (
     <div className="page-head home-head">
       <div>
-        <p className="kicker">{dateLabel}</p>
         {account ? <h1 data-testid="greeting">{greeting(new Date(now), account.name)}</h1> : <h1>Today</h1>}
+        <p className="kicker">{dateLabel}</p>
       </div>
       {account && <AccountLink name={account.name} guest={account.guest} />}
     </div>
   );
-  if (session.status === 'done') {
-    // Evening at the stop; its lantern lights if a test was passed in today's session.
-    const lit = learner.events.some((e) => e.type === 'check-passed' && e.ts >= session.createdAt);
+
+  if (session?.status === 'done') {
     return (
-      <div className="page home is-world" data-testid="today" data-state="done">
-        <Arrival world={world} lit={lit} />
+      <div className="page home" data-testid="today" data-state="done">
         {head}
         {session.kind === 'play' ? <PlaySummary session={session} entry={journal.find((j) => j.sessionId === session.id)} /> : <Summary session={session} learner={learner} trained={trained} now={now} />}
       </div>
     );
   }
-  // A day begun and left (ADR-070; it was a button and the list of parts): the same filled block
-  // as before starting, saying what is done and what is left, with "Continue". A day can be
-  // closed from here too, and the line beside it says whether it counts yet.
-  const open = dayLine(session);
-  const begun = session.blocks.some((b) => b.spentSec > 0 || b.status === 'done');
-  const leftMin = Math.max(1, Math.round(session.blocks.filter((b) => b.status === 'pending' || b.status === 'active').reduce((t, b) => t + Math.max(0, b.budgetSec - b.spentSec), 0) / 60));
-  const doneParts = session.blocks.filter((b) => b.status === 'done').map((b) => PART[b.kind]);
+
+  const shown = session ?? (suggestion.kind === 'play' ? planPlaySession({ id: 'preview-play', now, dueCount: due.length }) : preview);
+  const study = shown.kind !== 'play';
+  const begun = !!session && session.blocks.some((b) => b.spentSec > 0 || b.status === 'done');
+  const hasPractice = preview.blocks.some((b) => b.kind === 'apply' && b.status !== 'skipped');
   const answeredNow = answeredToday(learner.attempts, now);
-  const study = (session.kind ?? 'study') === 'study';
-  const todayIds = new Set(session.blocks.flatMap((b) => b.attemptUuids));
-  const shared = shareOfDay(learner.attempts, session, todayIds, now);
-  return (
-    <div className="page home is-world" data-testid="today" data-state={session.status}>
-      <WorldHead world={world}>{head}</WorldHead>
-      {trained && <StreakRow days={trained} now={now} />}
-      <section className="hero" data-testid="today-card" data-kind={session.kind ?? 'study'}>
-        <div className="hero-head">
-          <p className="hero-kicker">{study ? 'Today’s training' : 'Today is a play day'}</p>
-          <span data-testid="today-left">{study ? `${leftMin} min left` : ''}</span>
+  const shared = session && answeredNow >= DAY_POSITIONS
+    ? shareOfDay(learner.attempts, session, new Set(session.blocks.flatMap((b) => b.attemptUuids)), now) : null;
+  const settings = !session && (
+    <>
+      <div className="length-picker" role="group" aria-label="Session length">
+        <strong>Session length</strong>
+        {SESSION_LENGTHS.map((m) => (
+          <button key={m} aria-pressed={m === length} onClick={() => setLength(m)}>{m} min</button>
+        ))}
+      </div>
+      {hasPractice && <DifficultyPicker value={difficulty} onChange={chooseDifficulty} />}
+      {!baseline.complete && packReady && (
+        <div className="session-diagnostic" data-testid="baseline-card">
+          <strong>Skip what you know</strong>
+          <p>{baseline.sampled} of {baseline.total} topics sampled. About {baseline.positionsLeft} positions left, without hints.</p>
+          <a data-testid="start-baseline" href={href('today/baseline')}>{baseline.sampled === 0 && learner.attempts.length === 0 ? 'Take the optional diagnostic' : 'Continue where you stopped'}</a>
         </div>
-        <h2>{open.title}</h2>
-        {!begun && open.line && <p className="hero-line" data-testid="today-line">{open.line}</p>}
-        {study && (
-          <div className="hero-parts" role="img" aria-label={open.parts.map((p) => `${p.label}${p.done ? ', done' : ` ${p.minutes} min`}`).join('; ')}>
-            {open.parts.map((p) => <span key={p.kind} className={p.done ? 'is-done' : undefined} style={{ flex: `${p.minutes} 1 0` }}><i />{p.label}</span>)}
-          </div>
-        )}
-        <a className="hero-go" data-testid="resume-session" href={href('today/run')}>{begun ? 'Continue' : 'Begin'}</a>
-        <details className="hero-plan" data-testid="plan">
-          <summary>What is in it</summary>
-          <Scoresheet session={session} activeIndex={idx} ownGames={ownGames} />
-        </details>
-      </section>
-      {study && begun && (
+      )}
+    </>
+  );
+  return (
+    <div className="page home" data-testid="today" data-state={session?.status ?? 'unplanned'}>
+      {head}
+      <SessionCard
+        session={shown} resume={!!session} begun={begun} harder={session ? session.route === 'bridge' : study && hasPractice && difficulty === 'bridge'}
+        action={session
+          ? <a className="button primary" data-testid="resume-session" href={href('today/run')}>{begun ? 'Continue' : 'Begin'}</a>
+          : study
+            ? <button className="primary" data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}>{packReady ? 'Start training' : online ? 'Preparing puzzles…' : 'Puzzles unavailable'}</button>
+            : <button className="primary" data-testid="start-play" onClick={() => void start('play')}>Play a game</button>}
+        plan={<Scoresheet session={shown} activeIndex={session ? activeBlockIndex(session) : -1} why ownGames={ownGames} />}
+        settings={study && settings}
+      />
+      {session && study && begun && (
         <div className="today-counts" data-testid="today-counts" data-counts={answeredNow >= DAY_POSITIONS}>
           <span className={`done-mark${answeredNow >= DAY_POSITIONS ? ' is-on' : ''}`} aria-hidden="true">{answeredNow >= DAY_POSITIONS ? <Tick size={15} /> : answeredNow}</span>
           <p>{answeredNow >= DAY_POSITIONS ? <><strong>Today counts</strong> {answeredNow} positions so far</> : <><strong>{answeredNow} of {DAY_POSITIONS} positions</strong> for the day to count</>}</p>
-          {/* Once the day counts it has something to show (ADR-105): the answers so far, as the done card shares them. */}
-          {answeredNow >= DAY_POSITIONS && <ShareDay attempts={shared.attempts} date={shared.date} streak={trained ? streakOf(trained, now).current : 0} look="row" />}
-          {/* Offered once something was done: a day with nothing in it is not closed from here. */}
-          {(answeredNow > 0 || doneParts.length > 0) && <button className="link" data-testid="enough-today" onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
+          {shared && <ShareDay attempts={shared.attempts} date={shared.date} streak={trained ? streakOf(trained, now).current : 0} look="row" />}
+          {(answeredNow > 0 || session.blocks.some((b) => b.status === 'done')) && <button className="link" data-testid="enough-today" onClick={() => void updateSession(db, session.id, (x) => endEarly(x, Date.now()))}>Enough for today</button>}
         </div>
       )}
-      <HomeTiles learner={learner} games={myGames} now={now} course={false} />
+      <section className="home-progress" aria-label="Training progress">
+        {trained && <StreakRow days={trained} now={now} />}
+        <HomeTiles learner={learner} games={myGames} now={now} />
+      </section>
+      {!session && (
+        <>
+          <p className="muted small" data-testid="suggestion" data-kind={suggestion.kind} hidden={study}>{suggestion.reason}</p>
+          <div className="home-links">
+            <a data-testid="start-mix" href={href('practice/run', { mode: 'mix' })}><SessionIcon name="mix" />Just practise</a>
+            {study
+              ? plays && <button className="link" data-testid="start-play" onClick={() => void start('play')}><SessionIcon name="play" />Play a game</button>
+              : <button className="link" data-testid="start-session" disabled={!packReady} onClick={() => void start('study')}><SessionIcon name="learn" />Start training</button>}
+          </div>
+          {!study && (
+            <details className="study-instead" data-testid="today-options">
+              <summary>Training plan and settings</summary>
+              <Scoresheet session={preview} activeIndex={-1} why ownGames={ownGames} />
+              {settings}
+            </details>
+          )}
+          <NextStep chesscom={username !== ''} newToChess={learner.newToChess} />
+          {!packReady && !online && <p className="note" data-testid="pack-missing">Connect once to download the practice positions.</p>}
+          {/* Vite's development server does not register an offline worker. */}
+          {packReady && !import.meta.env.DEV && (appCached === true
+            ? <p className="offline-ok" data-testid="offline-ready" data-ready="true">Ready offline</p>
+            : (
+              <p className="note" data-testid="offline-ready" data-ready="false">
+                {appCached === false
+                  ? 'This browser cannot keep the app for use without a connection.'
+                  : online
+                    ? 'Saving for offline use…'
+                    : 'The app is not fully saved on this device yet; it needs a connection once.'}
+              </p>
+            ))}
+        </>
+      )}
     </div>
   );
 }
@@ -916,7 +872,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
               key={`topic-${concept.id}-${testIndex}`}
               limit={1}
               task={topicTask}
-              pick={topicPicker(pool.puzzles, concept, learner.level.level + routeShift(session.route), learner.attempts, `${seed}|${testIndex}`)}
+              pick={topicPicker(pool.puzzles, concept, learner.level.level + practiceOffset(session.route), learner.attempts, `${seed}|${testIndex}`)}
               context="apply" conceptId={concept.id} sessionId={session.id} allowHints seen={learner.seen}
               onAttempt={onAttempt}
               onFinished={(why) => { if (why === 'exhausted') topicPuzzlesOut.current = true; nextTestItem(); }}
@@ -925,7 +881,7 @@ export function SessionRun({ learner }: { learner: Learner }) {
             <PuzzleStream
               key={`apply-${concept.id}-${testIndex}`}
               limit={1}
-              pick={conceptPicker(pool.puzzles, concept, ladderAim(learner.level.level + routeShift(session.route), learner.attempts, Date.now()), `${seed}|${testIndex}`)}
+              pick={conceptPicker(pool.puzzles, concept, ladderAim(learner.level.level + practiceOffset(session.route), learner.attempts, Date.now()), `${seed}|${testIndex}`)}
               context="apply" conceptId={concept.id} sessionId={session.id} allowHints seen={learner.seen}
               onAttempt={onAttempt}
               onFinished={(why) => {

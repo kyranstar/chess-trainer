@@ -22,13 +22,11 @@ import { DeepGamesList, DeepPage } from './ui/ProgressDeep';
 import { BaselineRun, SessionRun, Today } from './ui/Today';
 import { TryPage } from './ui/TryPage';
 
-/** The four places, each with an icon so they can be told apart at a glance (ADR-064). */
+/** Practice is part of Course. Keep the existing learn and practice addresses. */
 const TABS = [
-  { key: 'today', label: 'Today', icon: 'M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z' },
-  // Course is what Learn and Practice were (ADR-069): the address stays `learn`, and Practice's pages are reached from it.
-  // Since ADR-106 it is the Map: the course drawn as the river, with the topics under it.
-  { key: 'learn', label: 'Map', icon: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14' },
-  { key: 'progress', label: 'Progress', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
+  { key: 'today', label: 'Today', icon: 'M3 10l9-7 9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z' },
+  { key: 'learn', label: 'Course', icon: 'M12 6C9 4 6 4 2 4v14c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2zm0 0v14' },
+  { key: 'progress', label: 'Progress', icon: 'M4 20v-6M12 20V4M20 20V9' },
 ] as const;
 
 /** A failure on one screen must not blank the app: show what happened and a way back. Data is untouched. */
@@ -125,9 +123,8 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
           A new version is ready. <button className="link" onClick={applyUpdate}>Update now</button>
         </p>
       )}
-      <main><ScreenBoundary resetKey={window.location.hash}>{page}</ScreenBoundary></main>
-      {currentRole() === 'admin' && <ScreenFlag floating />}
       <nav className="tabs" aria-label="Main">
+        <span className="tab-brand"><img width="32" height="32" src="icon.svg" alt="" />Chess Trainer</span>
         {TABS.map((t) => (
           <a key={t.key} href={href(t.key)} className={tab === t.key || (t.key === 'learn' && tab === 'practice') ? 'is-on' : ''} aria-current={tab === t.key || (t.key === 'learn' && tab === 'practice') ? 'page' : undefined} data-testid={`tab-${t.key}`}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.icon} /></svg>
@@ -135,6 +132,8 @@ function Shell({ updateReady, applyUpdate }: { updateReady: boolean; applyUpdate
           </a>
         ))}
       </nav>
+      <main><ScreenBoundary resetKey={window.location.hash}>{page}</ScreenBoundary></main>
+      {currentRole() === 'admin' && <ScreenFlag floating />}
     </div>
   );
 }

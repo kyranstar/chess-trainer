@@ -281,7 +281,7 @@ test('the test for a studied concept leads a later day’s session, named and be
   await expect(page.getByTestId('app')).toHaveAttribute('data-ready', 'true');
   await expect(page.getByTestId('today-length')).toHaveText('15 min');
   await expect(page.getByTestId('today-line')).toHaveText('First the test on “Hanging pieces”.');
-  await expect(page.locator('.hero-parts span')).toHaveText(['Test', 'Lesson', 'Practice']);
+  await expect(page.getByRole('list', { name: 'Session order' }).getByRole('listitem')).toHaveText(['Test', 'Lesson', 'Practice']);
   const lesson = (await page.getByTestId('today-card').locator('h2').textContent())!;
   expect(lesson).not.toBe('Hanging pieces');
   await page.getByTestId('start-session').click();
@@ -326,7 +326,8 @@ test('the test for a studied concept leads a later day’s session, named and be
   await expect(page.getByTestId('today')).toHaveAttribute('data-state', 'active');
   await expect(page.getByTestId('today-line')).toHaveCount(0);
   await expect(page.getByTestId('today-left')).toHaveText('13 min left');
-  await expect(page.locator('.hero-parts span.is-done')).toHaveText(['Test']);
+  await expect(page.locator('.session-steps .is-done')).toHaveText(['Test completed']);
+  await expect(page.locator('.session-steps [aria-current="step"]')).toHaveText('Lesson');
   await expect(page.getByTestId('today-counts')).toHaveAttribute('data-counts', 'true');
   await expect(page.getByTestId('today-counts')).toContainText('Today counts 6 positions so far');
   // Once the day counts it can be shared from here (ADR-105).

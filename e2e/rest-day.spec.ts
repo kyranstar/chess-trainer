@@ -59,5 +59,5 @@ test('seven days trained earn a rest day, a missed day uses it and the run goes 
   // Wednesday and Thursday missed with no rest held: Friday the run is over.
   await at(page, new Date(2026, 11, 11, 8, 0, 0));
   await expect(streak).toHaveAttribute('data-current', '0');
-  await expect(streak).toContainText('Start a new run today');
+  await expect(streak.locator('.streak-chip')).toHaveCount(0);
 });

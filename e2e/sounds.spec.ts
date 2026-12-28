@@ -9,7 +9,10 @@ import { openApp, playMove } from './helpers';
 const LINK = '#/try/aEJz4/5r1k-p1R3pp-4Q3-3pP3-P4n2-1P6-5qPP-6RK_w_-_-/e6e7.f2g1.h1g1.f4e2.g1h1.f8f1';
 const KIND: Record<number, string> = { 520: 'move', 300: 'capture', 660: 'right', 196: 'wrong' };
 
-/** A stand-in for Web Audio that notes the first note of each sound (a test machine has no speaker). */
+// Start with the default preference only in this test, which replaces Web Audio before the app loads.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+/** A silent stand-in for Web Audio that records the first note of each sound. */
 async function listen(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { __heard: number[] };

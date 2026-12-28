@@ -86,7 +86,7 @@ test('Today has one thing to do, and Progress is one page of cards with every ot
   // reasons is one tap away, inside the same block.
   await expect(page.getByTestId('today-card').locator('h2')).toHaveText('Hanging pieces');
   await expect(page.getByTestId('today-line')).toHaveCount(0);
-  await expect(page.locator('.hero-parts span')).toHaveText(['Lesson', 'Practice', 'Test']);
+  await expect(page.getByRole('list', { name: 'Session order' }).getByRole('listitem')).toHaveText(['Lesson', 'Practice', 'Test']);
   await expect(page.getByTestId('today-card').getByTestId('scoresheet')).toBeHidden();
   await page.getByTestId('plan').locator('summary').click();
   await expect(page.getByTestId('today-card').getByTestId('scoresheet')).toBeVisible();

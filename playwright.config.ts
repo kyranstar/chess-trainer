@@ -4,6 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
  *  On GitHub (CI set, ADR-088): one retry, so a flaky test shows as "flaky" in the report instead of failing the run,
  *  two workers, a cap on the whole run, and an HTML report kept with the run. */
 const CI = !!process.env.CI;
+const baseURL = 'http://localhost:4173/';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -14,8 +15,12 @@ export default defineConfig({
   workers: CI ? 2 : undefined,
   globalTimeout: CI ? 40 * 60_000 : undefined,
   reporter: CI ? [['list'], ['github'], ['html', { open: 'never' }]] : [['list']],
-  use: { baseURL: 'http://localhost:4173/', trace: 'retain-on-failure' },
-  webServer: { command: 'npm run preview', url: 'http://localhost:4173', reuseExistingServer: true, timeout: 60_000 },
+  use: {
+    baseURL, trace: 'retain-on-failure',
+    // WebKit can play through the host speakers even when headless.
+    storageState: { cookies: [], origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: 'ct.sounds', value: 'off' }] }] },
+  },
+  webServer: { command: 'npm run preview', url: baseURL, reuseExistingServer: true, timeout: 60_000 },
   projects: [
     { name: 'iphone-webkit', use: { ...devices['iPhone 14'] }, testIgnore: /offline/ },
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },

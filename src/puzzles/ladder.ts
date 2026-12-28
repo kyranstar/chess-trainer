@@ -37,7 +37,7 @@ export const LADDER = {
   UNSURE: 12, UNSURE_UP: 150, UNSURE_HI: 400,
   /** The hard one that ends a session: this far over the level, and never under STRETCH_FLOOR over it. */
   STRETCH: 200, STRETCH_FLOOR: 100,
-  /** The warm-up's positions (ADR-108): this far under the level, the same on the bridge. */
+  /** The warm-up's positions (ADR-108): this far under the level at either practice difficulty. */
   WARMUP: 200,
 };
 

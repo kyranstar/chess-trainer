@@ -46,21 +46,22 @@ export function WeekRow({ days, now, big = false }: { days: Set<string>; now: nu
 
 export const daysInARow = (n: number) => `${n} day${n === 1 ? '' : 's'} in a row`;
 
-/** The run of days as a chip, beside this week. With no run yet it says what starts one. */
+/** Always show this week. Only show a run of days once the person has trained. */
 export function StreakRow({ days, now }: { days: Set<string>; now: number }) {
   const s: Streak = streakOf(days, now);
   return (
     <div className="streak-row" data-testid="streak" data-current={s.current} data-rest={s.rest}>
-      {s.current > 0
-        ? (
+      <div className="streak-head">
+        <h2>This week</h2>
+        {s.current > 0 && (
           <span className="streak-chip">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="var(--streak)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M12 2.5c.8 3.2 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-1.6.6-2.7 1.3-3.6.5 1.4 1.4 2 2 2.1C10.3 8 11 5.5 12 2.5z" /></svg>
             {daysInARow(s.current)}
             {/* Rest days held (ADR-092): a whole day missed uses one by itself. */}
             {s.rest > 0 && <span className="streak-rest" data-testid="streak-rest">· {s.rest} rest day{s.rest === 1 ? '' : 's'}</span>}
           </span>
-        )
-        : <span className="streak-none">{days.size === 0 ? 'Start your run today' : 'Start a new run today'}</span>}
+        )}
+      </div>
       <WeekRow days={days} now={now} />
     </div>
   );
@@ -94,24 +95,23 @@ export function lastRating(games: GameRecord[] | undefined): { rating: number; c
 
 /**
  * Puzzle level, course and (for someone with games) rating: each a link to where it is explained.
- * Today leaves the course out (`course={false}`, ADR-106): the river above it is the course.
  */
-export function HomeTiles({ learner, games, now, course = true }: { learner: Learner; games: GameRecord[] | undefined; now: number; course?: boolean }) {
+export function HomeTiles({ learner, games, now }: { learner: Learner; games: GameRecord[] | undefined; now: number }) {
   const week = learner.level.n > 0 ? learner.level.level - levelBefore(learner.attempts, learner.levelStart, weekStart(now)) : 0;
   const learned = learnedCount(learner.statuses);
   const rating = useMemo(() => lastRating(games), [games]);
   return (
-    <div className={`tiles${rating && course ? ' is-three' : ''}${!rating && !course ? ' is-one' : ''}`} data-testid="home-tiles">
+    <div className={`tiles${rating ? ' is-three' : ''}`} data-testid="home-tiles">
       <a className="tile" data-testid="tile-level" href={href('progress/more/level')}>
         <span className="tile-label">Puzzle level</span>
         <span className="tile-value is-level">{learner.level.level}</span>
         <span className={`tile-sub${week > 0 ? ' is-up' : ''}`}>{learner.level.n === 0 ? 'your starting level' : week !== 0 ? `${signed(week)} this week` : 'no change this week'}</span>
       </a>
-      {course && <a className="tile" data-testid="tile-course" href={href('learn')}>
+      <a className="tile" data-testid="tile-course" href={href('learn')}>
         <span className="tile-label">Course</span>
-        <span className="tile-ring"><Ring done={learned} of={courseSize(isAdminLike())} /><span className="tile-value is-course">{learned}<span className="tile-of"> / {courseSize(isAdminLike())}</span></span></span>
+        <span className="tile-value is-course">{learned}<span className="tile-of"> / {courseSize(isAdminLike())}</span></span>
         <span className="tile-sub">topics learned</span>
-      </a>}
+      </a>
       {rating && (
         <a className="tile" data-testid="tile-rating" href={href('progress')}>
           <span className="tile-label">Rapid rating</span>
